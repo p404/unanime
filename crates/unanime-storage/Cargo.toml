@@ -1,0 +1,18 @@
+[package]
+name = "unanime-storage"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "Write-ahead logging, durable replica metadata, and crash recovery for Unanime."
+documentation = "https://docs.rs/unanime-storage"
+keywords = ["raft", "replication", "wal", "storage"]
+categories = ["filesystem"]
+readme = "README.md"
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[dependencies]
+unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
+
+[lints]
+workspace = true

@@ -1,0 +1,19 @@
+[package]
+name = "unanime-net"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "Message encoding, peer queues, and stream I/O for Unanime replicas."
+documentation = "https://docs.rs/unanime-net"
+keywords = ["raft", "replication", "framing", "codec"]
+categories = ["network-programming", "encoding"]
+readme = "README.md"
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[dependencies]
+unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
+unanime-storage = { version = "0.1.0", path = "../unanime-storage" }
+
+[lints]
+workspace = true

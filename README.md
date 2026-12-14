@@ -1,0 +1,192 @@
+# Unanime
+
+Unanime is a Raft-based Rust library for services that manage their own
+storage and networking. It runs in your event loop without starting a
+background thread or requiring an async runtime.
+
+## Why Unanime if we already have Raft?
+
+Raft defines how replicas agree on a log. Unanime implements those rules
+in Rust. It tracks which messages your service can send while a disk
+write is still in progress.
+
+Consider a vote. A Raft replica can vote for only one candidate per term.
+If it replies before saving its vote, a crash could let it vote twice.
+
+Unanime gives your service a write request and holds the reply. In this
+example, write `42` stores the term and vote. Only after the write is
+durable can your service acknowledge `42` and collect the reply.
+
+```mermaid
+sequenceDiagram
+    accTitle: When can a replica send its vote?
+    accDescr: Unanime holds the vote reply until the service confirms that the term and vote are durable. A failed sync leaves the reply pending.
+    participant C as Candidate
+    participant H as Your service
+    participant U as Unanime
+    participant D as Storage
+
+    C->>H: Request a vote in term 7
+    H->>U: step_wire, then take_ready
+    U-->>H: Save term and vote (write ID 42)
+    Note over H,U: Unanime holds the vote reply
+    H->>D: Persist
+    alt Sync succeeds
+        D-->>H: Durable
+        H->>U: step_persist_ack for ID 42
+        H->>U: take_ready()
+        U-->>H: Release the vote reply
+        H-->>C: Vote granted
+    else Sync fails
+        D-->>H: Error
+        Note over H,U: No acknowledgement, no reply
+    end
+```
+
+Your service chooses how to store the vote and send the reply. Unanime
+also provides a write-ahead log, lease checks for local reads and a way
+to detect a leader that still sends heartbeats while writes stall. If
+your current Raft library already fits those needs, there's little
+reason to switch.
+
+## How a write commits
+
+A key-value store runs one replica in each of three availability zones.
+When a client sends `put("color", "blue")`, the leader can forward the entry
+to both followers while writing it to its own disk.
+
+In this group, a new write needs two durable copies to commit. The leader
+counts its own copy only after your application confirms that the write
+has reached durable storage.
+
+The log index returned by `propose` is tentative. If leadership changes, a
+different write can take that slot. Before reporting success, match the
+client's `(client_id, seq_no)` to the committed entry in `ReadyWork::applies`.
+
+Use a nonzero client ID for retries. The group tracks up to 64 request IDs
+across all clients. After eviction, an old request can execute again.
+
+## Changing voters
+
+To replace replica 3 with replica 4, add 4 as a learner and let it catch up.
+If the leader has compacted its log, the snapshot must include 4 before
+promotion. Include 3 in the target learners when you demote it.
+
+While both configurations are active, a quorum needs a majority of the old
+voters `{1, 2, 3}` and a majority of the new voters `{1, 2, 4}`.
+
+| Replicas with durable copies | Old group | New group | Quorum |
+| --- | --- | --- | --- |
+| 1 and 3 | 2 of 3 | 1 of 3 | No |
+| 1 and 2 | 2 of 3 | 2 of 3 | Yes |
+| 1, 3 and 4 | 2 of 3 | 2 of 3 | Yes |
+
+We use **Lean 4** to prove specific rules in the consensus kernel. One proof
+shows that any quorum accepted during this transition has both majorities.
+Another shows that a follower cannot authorize a local read under a lease.
+The host remains responsible for durable writes and clock accuracy.
+
+## Getting started
+
+The full library requires Rust 1.100 or later and Unix file APIs.
+The standalone `unanime-kernel` crate also works in `no_std` environments.
+
+To use a local checkout, run the following in your application directory,
+adjusting the path to the root of the Unanime workspace.
+
+```sh
+cargo add unanime --path ../unanime
+```
+
+For the registry package, use `cargo add unanime` once it is published.
+
+For a new group, give each replica a unique ID and the same initial set of
+voters. On restart, recover the replica's state and log payloads from disk
+instead of calling `bootstrap` again.
+
+<details>
+<summary>Open the first replica in a three-node group</summary>
+
+```rust
+use std::collections::BTreeMap;
+use unanime::{
+    ClockSource, ConfigError, FailSlowConfig, MonotonicClock, NoopLiveness, UnanimeReplica,
+};
+use unanime::kernel::{KernelConfig, NodeSet, PersistedState};
+use unanime::net::LaneLimits;
+
+fn main() -> Result<(), ConfigError> {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let clock = MonotonicClock::new();
+    let config = KernelConfig {
+        self_id: 1,
+        clock_mode: clock.mode(),
+        lease_delta: 100,
+        drift_epsilon: 5,
+        detect_ticks: 300,
+        rank_stagger_ticks: 20,
+        max_uncommitted_bytes: 8 * 1024 * 1024,
+        max_inflight_msgs: 16,
+        max_inflight_bytes: 1024 * 1024,
+        liveness_fabric_enabled: false,
+    };
+
+    let replica = UnanimeReplica::open(
+        config,
+        PersistedState::bootstrap(voters),
+        BTreeMap::new(),
+        NoopLiveness,
+        LaneLimits::default(),
+        FailSlowConfig::default(),
+        clock.now(),
+    )?;
+    println!("Replica 1 starts as {:?}", replica.role());
+    Ok(())
+}
+```
+
+The example uses a monotonic clock in milliseconds. Choose a drift bound that
+your clocks can uphold over the lease duration.
+
+</details>
+
+## Driving a replica
+
+Pass incoming messages to `step_wire`, advance time with `tick`, and submit
+client writes with `propose`. After each event, call `take_ready` to collect
+the writes, outbound messages, and committed entries your application needs
+to handle.
+
+**Acknowledge a write only after it is durable.** Persist the term and vote
+and acknowledge them before writing log entries for that term. After each
+`step_persist_ack`, call `take_ready` again to collect any messages or writes
+that were waiting for the acknowledgement.
+
+Apply committed entries in order and skip repeated effects for duplicates.
+Track the index your application has actually applied. The replica can
+advance `applied_index()` as it queues work, before your application runs it.
+
+For a local read, call `authorize_read` on the leader. If it returns
+`LocalImmediate`, serve the read from application state at the returned index.
+
+The host transfers snapshot data separately from the snapshot anchor.
+Acknowledge installation only after both are durable. Run
+`cargo doc --workspace --locked --no-deps --open` in the checkout and see
+`ReadyWork` for the full persistence order.
+
+## Limits
+
+A group supports up to seven replicas in one region, including learners and
+replicas involved in a membership change. The API, wire format, and on-disk
+format may change before 1.0.
+
+## License
+
+Apache-2.0
+
+---
+
+[Design guide][design] · [References][references]
+
+[design]: DESIGN.md
+[references]: DESIGN.md#references

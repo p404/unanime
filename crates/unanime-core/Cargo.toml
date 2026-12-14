@@ -1,0 +1,20 @@
+[package]
+name = "unanime-core"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+description = "A Raft-based replica driver for Rust services that manage their own storage and networking."
+documentation = "https://docs.rs/unanime-core"
+keywords = ["raft", "consensus", "replication", "sans-io"]
+categories = ["algorithms", "network-programming"]
+readme = "README.md"
+include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+
+[dependencies]
+unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
+unanime-storage = { version = "0.1.0", path = "../unanime-storage" }
+unanime-net = { version = "0.1.0", path = "../unanime-net" }
+
+[lints]
+workspace = true
