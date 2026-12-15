@@ -414,7 +414,7 @@ fn stateright_real_kernel_bfs_safety_and_nonvacuity() {
         .target_max_depth(20)
         .target_state_count(300_000)
         .threads(4)
-        .spawn_bfs()
+        .spawn_dfs()
         .join();
     eprintln!(
         "stateright positive: {} unique states explored (max_depth={}, leader={:?}, commit={:?})",

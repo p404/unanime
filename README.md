@@ -1,5 +1,11 @@
 # Unanime
 
+> **Early development (pre-1.0):** Unanime is under active early development.
+> Its Rust API, wire framing, and on-disk storage formats may change in
+> breaking ways before `1.0`. Review the [limits](#limits) and test thoroughly
+> under your own storage and network conditions before relying on it in
+> production.
+
 Unanime is a Raft-based Rust library for services that manage their own
 storage and networking. It runs in your event loop without starting a
 background thread or requiring an async runtime.
