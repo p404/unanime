@@ -1,4 +1,5 @@
-//! Read and write complete frames on streams implementing [`Read`] or [`Write`].
+//! Stream framing helpers over any `std::io::Read` / `std::io::Write`
+//! (plain TCP, TLS/mTLS streams, or in-memory test pipes).
 
 use std::io::{Read, Write};
 
@@ -8,20 +9,21 @@ use crate::codec::{
     FRAME_HEADER_LEN, NetError, WireEnvelope, decode_header, decode_payload, encode_envelope,
 };
 
-/// Writes one frame with header and body checksums and returns its size in bytes.
+/// Writes one complete CRC32C-verified binary frame to `writer`.
 pub fn write_frame<W: Write>(writer: &mut W, env: &WireEnvelope) -> Result<usize, NetError> {
     let encoded = encode_envelope(env);
     writer.write_all(&encoded)?;
     Ok(encoded.len())
 }
 
-/// Encoded length of a `ShadowProbe` with three `u64` fields.
+/// Fixed wire payload length for `WirePayload::ShadowProbe` (tag 2: 3 × `u64`).
 const SHADOW_PROBE_BODY_LEN: usize = 24;
-/// Encoded length of a `ShadowProbeAck` with four `u64` fields.
+/// Fixed wire payload length for `WirePayload::ShadowProbeAck` (tag 3: 4 × `u64`).
 const SHADOW_PROBE_ACK_BODY_LEN: usize = 32;
 
-/// Reads and verifies one frame. The reader checks the tag, fixed probe lengths,
-/// and `max_body_bytes` before allocating the payload buffer.
+/// Reads and verifies one complete binary frame from `reader`, rejecting frames
+/// with unknown tags, invalid fixed control sizes, or lengths larger than `max_body_bytes`
+/// BEFORE allocating their body buffer.
 pub fn read_frame<R: Read>(
     reader: &mut R,
     max_body_bytes: usize,

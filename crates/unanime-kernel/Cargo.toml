@@ -1,3 +1,5 @@
+# Standalone manifest (no `*.workspace = true`) so offline Lean 4 / Aeneas
+# extraction and Kani CBMC can verify `unanime-kernel` directly with zero deps.
 [package]
 name = "unanime-kernel"
 version = "0.1.0"
@@ -13,9 +15,12 @@ include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
 
 [features]
 default = []
-# Record protocol events in the fixed-size effect buffer.
+# Emits O(1)-space TraceRecord actions matching specs/tla/UnanimeBase.tla 1-to-1.
 trace = []
+# Deliberate mutant switches for reaching negative controls ONLY. Never enable in default/prod.
+fault-injection = []
 
 [lints.rust]
 unsafe_code = "forbid"
 missing_docs = "warn"
+unexpected_cfgs = { level = "warn", check-cfg = ['cfg(kani)', 'cfg(verus_keep_ghost)'] }

@@ -1,4 +1,5 @@
-//! Protocol messages, inputs, and the work a replica asks its host to perform.
+//! Pure `Copy` protocol messages, kernel inputs, outbound effects, and
+//! O(1) TLA+ trace records for `unanime-kernel`.
 
 #[cfg(feature = "trace")]
 use crate::types::Role;
@@ -16,7 +17,7 @@ pub enum CtrlSlotStatus {
     Nack,
     /// Peer's own copy of this slot is `.faulty` (or unsynced volatile; indeterminate).
     Faulty,
-    /// Peer has already compacted past this index into a snapshot. This does not count as a negative acknowledgement.
+    /// Peer has already compacted past this index into a snapshot (`P0-3a`: never a NACK!).
     Compacted,
 }
 
@@ -32,7 +33,7 @@ pub enum NetMsg {
         last_log_term: Term,
         /// Index of candidate's last durable log entry.
         last_log_idx: LogIndex,
-        /// True for a requested handoff or a rotation triggered by a slow leader.
+        /// True when triggered by explicit `TakeoverHandoff` or fail-slow proof.
         bypass_leader_stickiness: bool,
     },
     /// Reply to `PreVoteReq` carrying instant lagging-primary handoff & burned-term signals.
@@ -43,10 +44,10 @@ pub enum NetMsg {
         granted: bool,
         /// True iff voter has observed an active healthy leader within `T_detect`.
         has_active_leader: bool,
-        /// True if the voter's log is more up to date than the candidate's log.
+        /// True iff voter's log is strictly more up-to-date than the candidate (`RATIS-1265` fix).
         log_more_up_to_date: bool,
     },
-    /// Full election vote request (MUST NOT leave until HardState `PersistAck`).
+    /// Full election vote request (MUST NOT leave until HardState `PersistAck`!).
     VoteReq {
         /// Candidate's durable disjoint term.
         term: Term,
@@ -57,13 +58,13 @@ pub enum NetMsg {
         /// True if authorized by cooperative leadership transfer.
         force_transfer: bool,
     },
-    /// Reply to `VoteReq` (MUST NOT leave until voter's HardState `PersistAck`).
+    /// Reply to `VoteReq` (MUST NOT leave until voter's HardState `PersistAck`!).
     VoteResp {
         /// Voter's durable term.
         term: Term,
         /// True iff vote granted.
         granted: bool,
-        /// Voter's clock reading, used to advance the candidate's clock.
+        /// Voter's HLC/clock timestamp (CockroachDB Theorem 4.7 Lease Disjointness).
         voter_clock: u64,
     },
     /// Log replication / heartbeat message (normal entries may forward before leader WAL sync).
@@ -81,7 +82,7 @@ pub enum NetMsg {
         /// Leader's current `commit_index`.
         leader_commit: LogIndex,
     },
-    /// Follower acknowledgement (MUST NOT leave until follower WAL `PersistAck`).
+    /// Follower acknowledgement (MUST NOT leave until follower WAL `PersistAck`!).
     AppendResp {
         /// Follower's durable term.
         term: Term,
@@ -107,7 +108,7 @@ pub enum NetMsg {
     InstallSnapshot {
         /// Leader's term.
         term: Term,
-        /// Snapshot metadata with the log hash and lease time bound.
+        /// Durable snapshot + hash-chain + LeaseGuard anchor.
         anchor: SnapshotAnchor,
     },
     /// CTRL peer repair / global-commitment query for a `.faulty` slot.
@@ -184,7 +185,7 @@ pub enum ProposeError {
     Removed,
     /// Replica holds unrepaired CTRL `.faulty` uncommitted slots.
     FaultyUncommitted,
-    /// The uncommitted byte limit or the in-memory log window is full.
+    /// Leader `max_uncommitted_bytes` or hot window full (2-of-3 backpressure).
     Backpressure,
     /// Config change refused: requires `term(commit_index) == current_term`,
     /// no prior uncommitted config, and `LSU == MaxLSU` when Liveness Fabric enabled.
@@ -193,13 +194,13 @@ pub enum ProposeError {
     InvalidMembership,
 }
 
-/// Events handled by [`step`](crate::step).
+/// All external events entering `unanime-kernel::step` (zero hidden nondeterminism!).
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
-    /// Periodic tick supplied by the host.
+    /// Periodic virtual/monotonic tick with current clock reading.
     Tick {
-        /// Current clock reading in the configured clock mode.
+        /// Current clock reading (Mode A interval or Mode B monotonic).
         now: ClockInterval,
         /// Deterministic jitter draw in `[0, detect_ticks)` used only on retry attempts >= 1.
         retry_jitter: u64,
@@ -210,7 +211,7 @@ pub enum Input {
         client_id: ClientId,
         /// Retry-invariant per-client sequence number.
         seq_no: SeqNo,
-        /// Key affected by the proposal. Zero covers all keys.
+        /// Key hint for LeaseGuard Mode A limbo tracking (`0` = wildcard).
         key_hint: KeyId,
         /// Bulk payload digest (payload bytes stay in `unanime-core`).
         payload_digest: Digest,
@@ -230,7 +231,7 @@ pub enum Input {
         /// Timestamp.
         now: ClockInterval,
     },
-    /// Requests a leadership transfer for maintenance or to replace a slow leader.
+    /// Graceful leadership transfer request (Avicenna/ADR canary or planned maintenance).
     RequestTakeoverHandoff {
         /// Caught-up voter to receive leadership.
         target: NodeId,
@@ -257,20 +258,20 @@ pub enum Input {
     LocalCorruptSlot {
         /// Offending slot index.
         index: LogIndex,
-        /// Set only when storage has established that this is a torn write at the tail.
+        /// True ONLY if all 5 TigerBeetle `@TruncateTorn` conditions hold.
         is_proven_torn_tail: bool,
     },
-    /// The transport dropped a message from a peer's data queue.
+    /// External signal that a peer's outbound data queue dropped (Layer 4 flow control).
     PeerUnreachable {
         /// Peer whose data send was dropped.
         peer: NodeId,
     },
-    /// `LivenessProvider` tick update.
+    /// V2 `LivenessProvider` tick update (CockroachDB SIGMOD '26 `LSU`).
     UpdateLiveness {
         /// Current computed `LeadSupportUntil`.
         lsu: u64,
     },
-    /// Fail-slow canary rotation trigger on a follower: starts a
+    /// Fail-slow canary rotation trigger on a follower (Bug 17): starts a
     /// stickiness-bypassing PreVote (and matching `force_transfer` VoteReq).
     TriggerCanaryRotation {
         /// Current clock reading.
@@ -297,8 +298,8 @@ pub enum Effect {
         persist_id: PersistId,
         /// Entry metadata (paired with bulk payload by `payload_digest`).
         entry: EntryMeta,
-        /// True when `LogWindow` truncated or replaced a conflicting entry.
-        /// This is `false` for appends, duplicates, and in-place repairs.
+        /// True ONLY when `LogWindow` genuinely truncated/replaced a conflicting entry
+        /// (Bug 4: `false` for appends, duplicates, and CTRL/AppendReq in-place repairs).
         truncate_suffix: bool,
     },
     /// Persist snapshot anchor + rename + dir-fsync + truncate WAL `<= anchor.index`.
@@ -322,16 +323,16 @@ pub enum Effect {
         /// Protocol message.
         msg: NetMsg,
     },
-    /// Deliver committed entry to deterministic state machine (only when locally durable).
+    /// Deliver committed entry to deterministic state machine (only when locally durable!).
     ApplyCommitted {
         /// Committed entry metadata.
         entry: EntryMeta,
-        /// True if `(client_id, seq_no)` was already applied (at-most-once dedup).
+        /// True if `(client_id, seq_no)` was already applied (at-most-once dedup!).
         is_duplicate: bool,
     },
     /// Truncate WAL segments strictly `<= upto_index` (after snapshot persistence).
     TruncateWal {
-        /// Inclusive truncation ceiling (`idx <= upto_index`).
+        /// Inclusive truncation ceiling (`idx <= upto_index`, closing `etcd#22442`).
         upto_index: LogIndex,
     },
     /// Proposal rejected (backpressure / not leader / config guard).
@@ -350,14 +351,11 @@ pub enum Effect {
     },
 }
 
-/// A protocol event with the replica state at the time of the event.
-///
-/// The optional `trace` feature records events in memory. Arguments can
-/// include key hints or client sequence numbers. The host controls export.
+/// O(1)-space structured trace record matching `specs/tla/UnanimeTrace.tla` 1-to-1.
 #[cfg(feature = "trace")]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct TraceRecord {
-    /// Protocol action that produced the event.
+    /// Action name matching `UnanimeBase.tla`.
     pub action: &'static str,
     /// Acting replica ID.
     pub node: NodeId,
@@ -371,9 +369,9 @@ pub struct TraceRecord {
     pub vol_term: Term,
     /// Post-state role.
     pub role: Role,
-    /// Last durable log index.
+    /// Post-state durable WAL length.
     pub pers_log_len: LogIndex,
-    /// Last volatile log index.
+    /// Post-state volatile log length.
     pub vol_log_len: LogIndex,
     /// Post-state commit index.
     pub commit_index: LogIndex,
@@ -381,7 +379,7 @@ pub struct TraceRecord {
 
 const EMPTY_EFFECT: Effect = Effect::TruncateWal { upto_index: 0 };
 
-/// Fixed-capacity effect buffer returned by [`step`](crate::step).
+/// Fixed-capacity effect buffer returned by `step()` (zero heap allocation!).
 #[derive(Copy, Debug, PartialEq, Eq)]
 pub struct StepEffects {
     effects: [Effect; MAX_STEP_EFFECTS],
@@ -405,7 +403,7 @@ impl StepEffects {
         }
     }
 
-    /// True if `push` can accept at least one more effect without dropping.
+    /// True if `push` can accept at least one more effect without dropping (`P0-0`).
     #[inline]
     pub const fn has_room(&self) -> bool {
         self.len < MAX_STEP_EFFECTS
@@ -422,7 +420,7 @@ impl StepEffects {
         }
     }
 
-    /// Records a protocol event if the trace buffer has room.
+    /// Appends an O(1) TLA+ trace record emitted by this step.
     #[cfg(feature = "trace")]
     pub fn push_trace(&mut self, rec: TraceRecord) {
         if self.traces_len < 3 {
@@ -461,7 +459,7 @@ impl StepEffects {
         self.len == 0
     }
 
-    /// Returns the effect at `idx`, if any.
+    /// Indexed access without slice-iterator axioms (Aeneas/Kani-friendly).
     #[inline]
     pub const fn get(&self, idx: usize) -> Option<Effect> {
         if idx < self.len {

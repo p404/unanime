@@ -1,11 +1,21 @@
-//! Replica event handling and work for the host application.
-//!
-//! [`UnanimeReplica`] translates events into [`ReadyWork`]. The host owns
-//! the clock, storage, transport, and application state machine.
+//! Ergonomic sans-IO `UnanimeReplica<L>` runtime driver combining:
+//! - `unanime-kernel` deterministic consensus transitions,
+//! - `RemovalLatch` sticky removal fence,
+//! - Zero-unbounded-leader-RAM committed payload eviction,
+//! - Dual-lane `DualLanePeerRouter` isolation,
+//! - Safety-orthogonal `FailSlowCanary`,
+//! - Zero-cost pluggable `LivenessProvider` (`NoopLiveness` for V1).
 
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::fmt;
+#[cfg(not(loom))]
 use std::sync::{
+    Arc,
+    atomic::{AtomicBool, Ordering},
+};
+
+#[cfg(loom)]
+use loom::sync::{
     Arc,
     atomic::{AtomicBool, Ordering},
 };
@@ -26,14 +36,15 @@ use unanime_storage::payload_digest_128;
 use crate::fail_slow::{CanaryDecision, FailSlowCanary, FailSlowConfig};
 use crate::liveness::LivenessProvider;
 
-/// Maximum outstanding probes per replica. New probes evict the oldest.
+/// Maximum outstanding fail-slow `ShadowProbe` nonces tracked per replica (oldest evicted).
 pub const MAX_PENDING_SHADOW_PROBES: usize = 64;
 
-/// Largest payload accepted by [`UnanimeReplica::propose`]. The default
-/// wire size limit reserves 512 bytes for the message and entry metadata.
+/// Maximum client payload admitted by `UnanimeReplica::propose` (`DEFAULT_MAX_BODY_BYTES - 512`),
+/// reserving headroom for `AppendReq` + `EntryMeta` + `body_len` framing (163..187 B) so every
+/// admitted proposal decodes cleanly under `DEFAULT_MAX_BODY_BYTES` (`D-38`).
 pub const MAX_PROPOSE_PAYLOAD_BYTES: usize = DEFAULT_MAX_BODY_BYTES - 512;
 
-/// Configuration errors reported by [`UnanimeReplica::open`].
+/// Fail-closed configuration validation error (rejects dangerous zero/degenerate defaults).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ConfigError {
     /// `self_id` must be in `1..=MAX_PEERS`.
@@ -47,7 +58,7 @@ pub enum ConfigError {
         lease_delta: u64,
         drift_epsilon: u64,
     },
-    /// Flow limits, queue capacities, and bucket count thresholds must be nonzero.
+    /// Flow-control bounds (`max_inflight_msgs`, `max_inflight_bytes`, `max_uncommitted_bytes`) must be non-zero.
     ZeroFlowControlBound,
 }
 
@@ -71,11 +82,12 @@ impl fmt::Display for ConfigError {
 
 impl std::error::Error for ConfigError {}
 
-/// Shared flag for stopping network senders when this replica leaves the cluster.
-///
-/// Clones share the same flag. [`Self::close`] publishes removal with release
-/// ordering. Once [`Self::is_removed`] observes it with acquire ordering,
-/// the flag remains set.
+/**
+ * Sticky monotonic latch indicating permanent removal from cluster membership.
+ *
+ * Once `close()` executes with `Release` ordering, every subsequent `is_removed()` call
+ * with `Acquire` ordering MUST observe `true` permanently (monotonic sticky fence).
+ */
 #[derive(Clone, Debug, Default)]
 pub struct RemovalLatch(Arc<AtomicBool>);
 
@@ -98,62 +110,59 @@ impl RemovalLatch {
     }
 }
 
-/// Work returned by [`UnanimeReplica::take_ready`].
+/*
+ * Durability invariant: ready-work-hardstate-before-wal
+ * A host draining `ReadyWork` MUST fsync and acknowledge (`PersistAckKind::HardState`)
+ * every `persist_hard_states` update BEFORE writing any `persist_wal` entry of that term
+ * to disk (SPEC Rule P5 / `LogTermMonotonicity`). `UnanimeReplica` additionally enforces
+ * this barrier by withholding `PersistWalEntry` items with `entry.term > persisted_term()`
+ * from `ReadyWork::persist_wal` until the corresponding `HardState` ack completes.
+ */
+/// Sans-IO work batch drained by the host application.
 ///
-/// # Persistence order
+/// # Mandatory Persistence Ordering (Rule P5 / Bug 19)
 ///
-/// 1. Persist each term and vote in [`Self::persist_hard_states`] with
-///    [`unanime_storage::SuperblockStore::commit_update`]. After it succeeds,
-///    call [`UnanimeReplica::step_persist_ack`] with the matching persistence
-///    ID and [`PersistAckKind::HardState`]. Before writing any log entry,
-///    the host must persist and acknowledge a term at least as high as
-///    the entry's term. Call [`UnanimeReplica::take_ready`] again to
-///    collect WAL writes released by this acknowledgement.
-/// 2. If a snapshot arrives with a term update, persist the term before or
-///    atomically with the snapshot anchor. The anchor's term must never
-///    exceed the durable term. Acknowledge the snapshot only after the
-///    application checkpoint and its metadata are durable.
-/// 3. Complete any [`Self::truncate_wal_suffix_above`] request before
-///    writing new log entries. Pass the supplied `truncate_suffix` flag
-///    through for each write in [`Self::persist_wal`]. Acknowledge each
-///    entry with [`PersistAckKind::Wal`] only after syncing both rings.
-///
-/// The leader can send a new entry to its peers while syncing the same
-/// entry locally. The driver queues messages that depend on a durable write
-/// until it receives the corresponding acknowledgement. Never acknowledge
-/// a failed write or sync.
+/// Hosts MUST persist and acknowledge `persist_hard_states` (`SuperblockStore::commit_update`
+/// followed by `UnanimeReplica::step_persist_ack(pid, PersistAckKind::HardState { .. }, now)`)
+/// strictly **before** writing any `persist_wal` entry of that term to `TwoRingWal`, and MUST
+/// re-poll `take_ready()` after acknowledging `HardState` so any WAL entries gated behind that
+/// term are released. Likewise, when `InstallSnapshot` emits both `persist_hard_states` and
+/// `persist_snapshots` in the same batch, hosts MUST persist `HardState` before (or atomically
+/// with) `persist_snapshots` in the same `SuperblockRecord` update so `snapshot_anchor.term <=
+/// superblock.term` always holds on disk. Never execute `persist_hard_states` and `persist_wal`
+/// concurrently out of order: an entry of term `T` MUST NEVER reach durable WAL ahead of
+/// `superblock.term >= T`.
 #[derive(Clone, Debug, Default)]
 pub struct ReadyWork {
-    /// Pending `(persist_id, term, voted_for)` updates. The superblock store
-    /// requires four verified copies out of five before success.
+    /// Superblock `HardState` updates to persist via `SuperblockStore` (`4/5` verify).
+    /// MUST be fsynced and acknowledged BEFORE any `persist_wal` entry of the same or higher term.
     pub persist_hard_states: Vec<(PersistId, Term, NodeId)>,
-    /// Write-ahead log entries as `(persist_id, entry, body, truncate_suffix)`.
-    /// Use [`unanime_storage::TwoRingWal::append_and_sync_with_truncate`]
-    /// or stage the writes and sync both rings. The flag distinguishes a
-    /// conflicting overwrite from a repair or ordinary append.
+    /// WAL entries + payloads + explicit `truncate_suffix` flag (`(pid, entry, body, truncate_suffix)`)
+    /// to append via `TwoRingWal::append_and_sync_with_truncate` / `stage_append_with_truncate`
+    /// (`wal_prepares` -> `wal_headers` -> `fdatasync`).
+    /// Guaranteed by `UnanimeReplica` to contain ONLY entries whose `entry.term <= persisted_term()`,
+    /// with `truncate_suffix == true` ONLY on genuine conflicting overwrites (Bug 4).
     pub persist_wal: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
-    /// Snapshot requests as `(persist_id, anchor)`. Store the full anchor,
-    /// including its deduplication ring, with the corresponding checkpoint.
-    /// The host transfers checkpoint data separately from the snapshot anchor.
-    /// Acknowledge installation only after both are durable.
+    /// Snapshot anchors to persist (`SuperblockStore::commit_update` with `snapshot_anchor`,
+    /// including `anchor.dedup_ring`, plus application checkpoint fsync). Covers both inbound
+    /// follower `InstallSnapshot` transfers and deduplicated leader Bug 20 snapshot refreshes.
     pub persist_snapshots: Vec<(PersistId, SnapshotAnchor)>,
-    /// Outbound messages in send order, with control traffic first.
+    /// Framed messages ready for peer transmission (Control prioritized ahead of Data!).
     pub sends: Vec<WireEnvelope>,
-    /// Committed, locally durable entries in application order.
-    /// Each tuple contains `(entry, body, is_duplicate)`. Skip repeated
-    /// application effects for entries marked as duplicates.
+    /// Committed, locally durable entries ready to apply to the deterministic state machine.
     pub applies: Vec<(EntryMeta, Vec<u8>, bool)>,
-    /// Last index of the WAL prefix that can be discarded, inclusive.
+    /// Inclusive WAL prefix truncation ceiling (`idx <= upto_index`, closing `etcd#22442`).
     pub truncate_wal_upto: Option<LogIndex>,
-    /// Last WAL index to retain. Use [`unanime_storage::TwoRingWal::truncate_suffix_above`]
-    /// to durably remove all higher indices before writing newer entries.
+    /// Inclusive WAL suffix retention boundary (`idx > keep_upto` MUST be durably
+    /// tombstoned via `TwoRingWal::truncate_suffix_above` before persisting newer WAL
+    /// entries, closing CTRL NACK quorum truncation and incompatible snapshot suffix discard).
     pub truncate_wal_suffix_above: Option<LogIndex>,
     /// Proposals rejected due to backpressure, leadership loss, or config guard.
     pub rejected_proposals: Vec<(ClientId, SeqNo, ProposeError)>,
-    /// Messages waiting for evicted payloads, as `(index, peer, lane, message)`.
-    /// Read and validate the body from the WAL before sending the message.
+    /// Evicted payload indices needed from `TwoRingWal::read_payload` before transmitting
+    /// catch-up or CTRL repair messages (never sends a hollow 0-byte body!).
     pub missing_payload_fetches: Vec<(LogIndex, NodeId, Lane, NetMsg)>,
-    /// Reason the replica stopped processing consensus events, if any.
+    /// Fail-closed safe halt signal on unrecoverable CTRL storage corruption.
     pub safe_halt: Option<SafeHaltReason>,
 }
 
@@ -173,18 +182,19 @@ impl ReadyWork {
     }
 }
 
-/// A single replica driven by host events, with optional peer support tracking.
+/// Complete sans-IO Unanime replica driver parameterized by `L: LivenessProvider`.
 pub struct UnanimeReplica<L: LivenessProvider> {
     state: Box<NodeState>,
     liveness: L,
     latch: RemovalLatch,
     router: DualLanePeerRouter,
     canary: FailSlowCanary,
-    /// The digest distinguishes payloads from different terms at the same index.
+    /// Bounded hot payload cache keyed by `(LogIndex, Digest)` (`S5-P0-8`: prevents delayed
+    /// lower-term frames from overwriting a newer term's payload at the same index!).
     hot_payloads: BTreeMap<(LogIndex, Digest), Vec<u8>>,
-    /// Highest observed leader commit index, used to measure follower lag.
+    /// Highest `leader_commit` observed in valid `AppendReq` frames (`P1-11` fail-slow lag guard).
     last_leader_commit: LogIndex,
-    /// Last known term and leader, used to discard old latency samples.
+    /// Last observed `(staged_term, current_leader)` for fail-slow bucket reset on leader change (`P1-12`).
     last_observed_leader: (Term, NodeId),
     /// Count of inbound wire frames dropped for payload length, digest, or routing mismatch.
     rejected_corrupt_wire_frames: u64,
@@ -194,24 +204,21 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     pending_probes: BTreeMap<u64, (NodeId, u64)>,
     /// Count of oldest control frames evicted due to `LaneLimits::max_control_msgs` overflow.
     control_evicted_count: u64,
-    /// WAL writes waiting for the corresponding term to become durable.
+    /// WAL persistence items withheld behind SPEC Rule P5 (`LogTermMonotonicity` / Bug 19)
+    /// until `state.persisted.term >= entry.term`.
     deferred_wal_persists: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
-    /// Host work accumulated since the previous call to `take_ready`.
+    /// Accumulated sans-IO ready work waiting for `take_ready()`.
     ready: ReadyWork,
 }
 
 impl<L: LivenessProvider> UnanimeReplica<L> {
-    /// Opens a replica from recovered state and cached payloads.
-    ///
-    /// The host supplies the boot time and payloads indexed by log position.
-    /// Only bodies matching the recovered entries are cached. The liveness
-    /// provider sets `cfg.liveness_fabric_enabled` through `L::ENABLED`.
-    ///
-    /// # Errors
-    ///
-    /// Returns [`ConfigError`] for an invalid replica ID, zero detection or
-    /// lease duration, zero flow or bucket limits, or a local monotonic lease
-    /// that does not exceed the configured drift bound.
+    /**
+     * Opens a replica after validating all safety and flow-control bounds.
+     *
+     * `open` rejects zero/degenerate sharp-edge configs (`self_id` outside `1..=MAX_PEERS`,
+     * `detect_ticks == 0`, `lease_delta == 0`, `LocalMonotonic` with `lease_delta <= drift_epsilon`,
+     * or zero flow-control / lane / fail-slow bucket bounds) with `Err(ConfigError)` instead of failing open.
+     */
     pub fn open(
         mut cfg: KernelConfig,
         persisted: PersistedState,
@@ -253,7 +260,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if state.volatile.removal_latch {
             latch.close();
         }
-        // Check recovered payloads against the log before admitting them to the cache.
+        // Key initial payloads by `(LogIndex, Digest)` and verify each against recovered log!
         let mut keyed_payloads = BTreeMap::new();
         for (idx, body) in initial_payloads {
             if let Some(entry) = state.persisted.log.get(idx)
@@ -283,7 +290,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         })
     }
 
-    /// Number of frames rejected for an incorrect destination, length, or digest.
+    /// Count of inbound wire frames dropped for length/digest mismatch.
     pub const fn rejected_corrupt_wire_frames(&self) -> u64 {
         self.rejected_corrupt_wire_frames
     }
@@ -293,7 +300,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.control_evicted_count
     }
 
-    /// Number of WAL writes waiting for a durable term update.
+    /// Number of WAL persistence items currently gated behind `PersistAckKind::HardState`
+    /// under SPEC Rule P5 (`LogTermMonotonicity` / Bug 19).
     pub fn deferred_wal_persist_count(&self) -> usize {
         self.state
             .volatile
@@ -301,8 +309,12 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             .saturating_add(self.deferred_wal_persists.len())
     }
 
-    /// Returns the applied index needed to create a snapshot that includes
-    /// new members. The kernel requests the refresh through [`ReadyWork::persist_snapshots`].
+    /// Returns the committed, locally applied log index the leader should compact up to so
+    /// that snapshots sent to newly added members name them in `anchor.membership` (Bug 20).
+    ///
+    /// Delegates directly to `unanime_kernel::compaction_needed_for_members` so driver and
+    /// kernel agree on a single precondition. Automatic leader refreshes are triggered once
+    /// by the kernel via `ReadyWork::persist_snapshots` (zero duplicate snapshot triggers).
     pub fn compaction_needed_for_new_members(&self) -> Option<LogIndex> {
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
             return None;
@@ -310,13 +322,15 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         kernel_compaction_needed_for_members(&self.state)
     }
 
-    /// Builds a snapshot anchor for a checkpoint through `upto_index`.
+    /// Builds a durable `SnapshotAnchor` for local log compaction up through `upto_index`
+    /// (`anchor.index < upto_index <= applied_index`, zero unknown-header faulty slots `<= upto_index`),
+    /// delegating to `unanime_kernel::build_local_snapshot_anchor` so `anchor.dedup_ring`,
+    /// `anchor.membership`, and `max_compacted_ts_latest` are populated deterministically (Bug 6,
+    /// Bug 10, Bug 13, Bug 20).
     ///
-    /// The index must advance the current anchor and stay within the applied
-    /// log. The kernel requires known headers through that index. Persist
-    /// the application checkpoint and the entire returned anchor, including
-    /// membership and deduplication state, before calling
-    /// [`Self::complete_local_compaction`].
+    /// Hosts should persist the returned anchor (including its `dedup_ring`) into
+    /// `SuperblockRecord.snapshot_anchor` (plus application checkpoint state) and then call
+    /// `complete_local_compaction`.
     pub fn build_local_snapshot_anchor(
         &self,
         upto_index: LogIndex,
@@ -330,8 +344,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         Some(anchor)
     }
 
-    /// Reports that the local checkpoint and superblock are durable.
-    /// Ignores indices at or below the current anchor or above the applied index.
+    /// Completes a host-driven local compaction once the snapshot and `SuperblockRecord`
+    /// covering `anchor_index` are durable on disk (Bug 13 / Bug 20).
+    ///
+    /// Refuses compaction strictly above `applied_index` or at/below the current anchor.
     pub fn complete_local_compaction(
         &mut self,
         anchor_index: LogIndex,
@@ -352,17 +368,15 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Number of entries currently in the payload cache.
+    /// Number of payloads currently retained in the bounded hot payload cache.
     pub fn hot_payload_count(&self) -> usize {
         self.hot_payloads.len()
     }
 
-    /// Queues a control probe and returns its ID for correlation with a reply.
+    /// Allocates a monotonic `probe_id`, records `(peer, now_ms)` in the bounded pending table,
+    /// and enqueues a priority `Lane::Control` `WirePayload::ShadowProbe` to `peer`.
     ///
-    /// Pass a monotonic timestamp in milliseconds and the measured local
-    /// scratch write sync time in microseconds. Returns `None` if the replica
-    /// has stopped or the peer is ineligible. The destination must be a
-    /// different voter from both the sender and the leader.
+    /// Returns `None` if this replica is removed/halted or `peer` is not a distinct non-leader voter.
     pub fn send_shadow_probe(
         &mut self,
         peer: NodeId,
@@ -401,8 +415,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             && voters.contains(peer)
     }
 
-    /// Restores an evicted WAL payload to the cache after checking its length
-    /// and, for a nonempty body, its digest against the log entry.
+    /// Restores an evicted payload fetched from `TwoRingWal::read_payload` into the hot cache
+    /// after verifying its length and 128-bit digest against the known `EntryMeta`!
     pub fn provide_wal_payload(&mut self, index: LogIndex, body: Vec<u8>) {
         let entry_opt = self
             .state
@@ -419,7 +433,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Clones the shared removal flag for concurrent network senders.
+    /// Shared sticky removal latch for concurrent I/O senders.
     pub fn removal_latch(&self) -> RemovalLatch {
         self.latch.clone()
     }
@@ -444,9 +458,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.state.volatile.commit_index
     }
 
-    /// The kernel advances this index as it emits committed work, before
-    /// the host executes it. Track completed application work separately
-    /// when serving reads or creating checkpoints.
+    /// Current applied log index.
     pub fn applied_index(&self) -> LogIndex {
         self.state.volatile.applied_index
     }
@@ -471,15 +483,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         &self.state
     }
 
-    /// Proposes a client write and returns its tentative log index if admitted.
-    ///
-    /// An accepted proposal can still lose its place in the log. Wait for
-    /// [`ReadyWork::applies`] before applying the write. Rejections are reported
-    /// in [`ReadyWork::rejected_proposals`]. A halted replica returns `None`.
-    ///
-    /// Use a nonzero client ID and reuse the same sequence number on retries.
-    /// The shared retry window holds 64 records. A retry can execute again
-    /// after its record is evicted.
+    /// Proposes a client payload (`52 KiB–2 MiB` streaming WAL frame or small KV op).
+    /// Returns the newly assigned `LogIndex` if admitted into `vol_log`, or `None` if rejected
+    /// (rejection reason is recorded in `ReadyWork::rejected_proposals`).
     pub fn propose(
         &mut self,
         client_id: ClientId,
@@ -497,7 +503,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 .push((client_id, seq_no, ProposeError::Removed));
             return None;
         }
-        // Reserve space for consensus metadata in the frame.
+        // D-38: Reject payloads exceeding wire frame body cap minus consensus framing overhead!
         if payload.len() > MAX_PROPOSE_PAYLOAD_BYTES {
             self.ready
                 .rejected_proposals
@@ -512,8 +518,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         };
         let digest = payload_digest_128(&payload);
         let prev_last = self.state.volatile.vol_log.last_index();
-        let next_idx = prev_last.saturating_add(1);
-        // Stage the payload before driving the kernel so it is available for immediate replication.
+        let Some(next_idx) = prev_last.checked_add(1) else {
+            self.ready
+                .rejected_proposals
+                .push((client_id, seq_no, ProposeError::Backpressure));
+            return None;
+        };
+        // Stage payload under `(next_idx, digest)`; remove if kernel rejects proposal
         self.hot_payloads.insert((next_idx, digest), payload);
 
         self.drive(Input::Propose {
@@ -534,15 +545,52 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Checks whether the leader may serve a local read for `key`.
-    /// For [`ReadAuth::LocalImmediate`], serve the read against application
-    /// state at the returned index. Other outcomes require deferring the read
-    /// or obtaining a separate quorum decision.
+    /// Proposes an empty current-term no-op entry and returns its tentative log
+    /// index if admitted.
+    ///
+    /// A newly elected leader can propose a no-op entry to commit prior-term
+    /// entries and establish a current-term lease without waiting for a client
+    /// write. Rejections are reported in [`ReadyWork::rejected_proposals`].
+    pub fn propose_noop(&mut self, now: ClockInterval) -> Option<LogIndex> {
+        if self.state.volatile.halted.is_some() {
+            return None;
+        }
+        if self.latch.is_removed() {
+            self.ready
+                .rejected_proposals
+                .push((0, 0, ProposeError::Removed));
+            return None;
+        }
+        let prev_last = self.state.volatile.vol_log.last_index();
+        let Some(next_idx) = prev_last.checked_add(1) else {
+            self.ready
+                .rejected_proposals
+                .push((0, 0, ProposeError::Backpressure));
+            return None;
+        };
+        self.drive(Input::Propose {
+            client_id: 0,
+            seq_no: 0,
+            key_hint: 0,
+            payload_digest: 0,
+            payload_bytes: 0,
+            kind: EntryKind::NoOp,
+            now,
+        });
+
+        if self.state.volatile.vol_log.last_index() == next_idx {
+            Some(next_idx)
+        } else {
+            None
+        }
+    }
+
+    /// Authorizes a 0-RTT linearizable read under LeaseGuard Mode A or Mode B.
     pub fn authorize_read(&self, key: KeyId, now: ClockInterval) -> ReadAuth {
         authorize_read(&self.state, key, now)
     }
 
-    /// Requests a membership change through a joint configuration.
+    /// Proposes a Joint Consensus membership transition (`C_old -> C_old,new -> C_new`).
     pub fn propose_reconfig(
         &mut self,
         target_voters: NodeSet,
@@ -559,7 +607,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         });
     }
 
-    /// Requests a cooperative leadership transfer to `target`.
+    /// Requests a 1-message cooperative `TakeoverHandoff` to `target`.
     pub fn request_takeover(&mut self, target: NodeId) {
         if self.latch.is_removed() {
             return;
@@ -567,8 +615,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.drive(Input::RequestTakeoverHandoff { target });
     }
 
-    /// Advances the replica and evaluates leader latency on followers.
-    /// A rotation recommendation also asks the kernel to begin an election.
+    /// Advances logical time by one tick and evaluates safety-orthogonal fail-slow rotation.
     pub fn tick(&mut self, now: ClockInterval, retry_jitter: u64, now_ms: u64) -> CanaryDecision {
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
             return CanaryDecision::Healthy;
@@ -577,7 +624,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.check_leader_change_reset(now_ms);
 
         if self.state.volatile.role == Role::Follower {
-            // Compare local progress against the leader's advertised commit index.
+            // P1-11: Use leader_commit observed from AppendReq (never self_commit == self_commit!)
             let leader_commit = self
                 .last_leader_commit
                 .max(self.state.volatile.commit_index);
@@ -592,7 +639,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         CanaryDecision::Healthy
     }
 
-    /// Ask the kernel to start a pre-vote when the leader appears slow.
+    /// Initiates a safety-orthogonal stickiness-bypassing PreVote -> Vote rotation when the
+    /// Avicenna/ADR fail-slow canary detects a slow leader (Bug 17), delegating directly to
+    /// `Input::TriggerCanaryRotation` in `unanime-kernel` (preserving D-27 active-leader refusal).
     fn initiate_fail_slow_rotation(&mut self, now: ClockInterval) {
         self.drive(Input::TriggerCanaryRotation { now });
     }
@@ -608,23 +657,23 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         let prev = self.last_observed_leader;
         if cur != prev {
             self.last_observed_leader = cur;
-            // Discard the old leader's samples even if an election briefly left the
-            // cluster without a known leader.
+            // P1-12: Whenever an existing leader is replaced (even across an intermediate
+            // leaderless `(T2, 0)` election state), clear old leader's fail-slow samples
+            // and apply cooldown so R2 never deposes healthy new R1!
             if prev.1 != 0 {
                 self.canary.on_leader_change(now_ms);
             }
         }
     }
 
-    /// Processes one incoming frame for this replica.
-    ///
-    /// The driver checks the destination and payload length of append and
-    /// repair entries and verifies each nonempty body's digest before caching
-    /// it. The cache key includes both index and digest so delayed frames
-    /// cannot replace a different payload at the same index.
-    ///
-    /// Use the same monotonic millisecond clock as [`Self::send_shadow_probe`]
-    /// for `now_ms`. Supply the local scratch write sync time in microseconds.
+    /**
+     * Processes an inbound wire envelope after verifying destination and payload integrity.
+     *
+     * Before staging any inbound `AppendReq` or `CtrlRepairResp::Present` payload into
+     * `hot_payloads`, `step_wire` verifies `env.to == self_id`, `body.len() == entry.payload_bytes`,
+     * and (for non-empty payloads) `payload_digest_128(&body) == entry.payload_digest`,
+     * keying by `(index, payload_digest)` so stale-term frames never overwrite newer bodies.
+     */
     pub fn step_wire(
         &mut self,
         env: WireEnvelope,
@@ -635,12 +684,14 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
             return;
         }
+        // Drop misrouted frames addressed to a different replica
         if env.to != self.state.cfg.self_id {
             self.rejected_corrupt_wire_frames = self.rejected_corrupt_wire_frames.saturating_add(1);
             return;
         }
         match env.payload {
             WirePayload::Consensus { msg, body } => {
+                // Verify inbound AppendReq / CtrlRepairResp payload length + 128-bit digest!
                 let mut newly_staged: Option<(LogIndex, Digest)> = None;
                 match msg {
                     NetMsg::AppendReq {
@@ -659,6 +710,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                                 return;
                             }
                             if !body.is_empty() {
+                                // S5-P0-8: Key by `(index, payload_digest)` so a delayed term-1
+                                // frame NEVER overwrites a newer term-2 body at the same index!
                                 let key = (e.index, e.payload_digest);
                                 if let Entry::Vacant(slot) = self.hot_payloads.entry(key) {
                                     slot.insert(body);
@@ -699,7 +752,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     msg,
                     now,
                 });
-                // Discard a newly cached payload if neither log retained the entry.
+                // D-42: Evict staged payload immediately if the kernel rejected the frame!
                 if let Some((idx, digest)) = newly_staged {
                     let kept = self
                         .state
@@ -724,7 +777,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 sender_ts_us,
                 ..
             } => {
-                // Only answer probes from other members.
+                // D-42: Only answer ShadowProbes from distinct active cluster members.
                 let members = self
                     .state
                     .volatile
@@ -734,7 +787,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 if env.from == self.state.cfg.self_id || !members.contains(env.from) {
                     return;
                 }
-                // Return the local disk sync latency on the control lane.
+                // Reply immediately on priority Control lane with local scratch fsync latency!
                 let ack = WireEnvelope {
                     from: self.state.cfg.self_id,
                     to: env.from,
@@ -754,7 +807,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 responder_commit_index,
                 ..
             } => {
-                // Match both the outstanding probe ID and the expected voter.
+                // P1-13: Accept shadow probe acks ONLY from a distinct non-leader voter
+                // whose `(probe_id, env.from)` correlates with an outstanding `send_shadow_probe`!
                 if !self.is_valid_shadow_peer(env.from) {
                     return;
                 }
@@ -778,10 +832,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Reports a completed storage request using its original persistence ID.
-    ///
-    /// Follow the ordering in [`ReadyWork`]. Call [`Self::take_ready`] again
-    /// after the acknowledgement to process any work it released.
+    /// Feeds a completed storage persistence barrier (`PersistAck`) back into the kernel.
     pub fn step_persist_ack(
         &mut self,
         persist_id: PersistId,
@@ -795,8 +846,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         });
     }
 
-    /// Reports a corrupt WAL slot. Set `is_proven_torn_tail` only when
-    /// storage recovery has identified a torn final write.
+    /// Reports a CTRL disk corruption discovered by `unanime-storage`.
     pub fn report_local_corruption(&mut self, index: LogIndex, is_proven_torn_tail: bool) {
         self.drive(Input::LocalCorruptSlot {
             index,
@@ -804,10 +854,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         });
     }
 
-    /// Evicts cached payloads through
-    /// `min(commit_index, applied_index).saturating_sub(grace_entries)`,
-    /// inclusive, and returns the number removed. Lagging peers may then
-    /// require WAL reads through [`ReadyWork::missing_payload_fetches`].
+    /// Layer 3 zero-unbounded-leader-RAM eviction: drops hot payloads strictly older than
+    /// `min(commit_index, applied_index).saturating_sub(grace_entries)`.
+    /// Lagging followers beyond the hot cache are served directly from `TwoRingWal` on disk!
     pub fn evict_committed_payloads(&mut self, grace_entries: u64) -> usize {
         let floor = self
             .state
@@ -820,19 +869,19 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         before.saturating_sub(self.hot_payloads.len())
     }
 
-    /// Drains pending work, placing all control messages before bulk data.
-    /// Removed or halted replicas discard queued outbound messages. See
-    /// [`ReadyWork`] for the required persistence order.
+    /// Drains accumulated sans-IO `ReadyWork` (with ALL peers' Control frames strictly ordered
+    /// ahead of ALL peers' Data frames, zero zombie sends after `RemovalLatch` closes, and
+    /// `persist_wal` strictly gated behind `persisted_term() >= entry.term` per Rule P5!).
     pub fn take_ready(&mut self) -> ReadyWork {
         self.prune_superseded_ready_wal();
         let mut work = std::mem::take(&mut self.ready);
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
-            // Discard pending sends and deferred writes when this replica stops.
+            // P1-10 & D-39: Suppress all outbound zombie I/O once permanently removed or halted!
             self.router.clear_all();
             self.deferred_wal_persists.clear();
             return work;
         }
-        // Drain control queues across all peers before starting any data queue.
+        // P1-7 & Uncertainty #5: Drain ALL queued peers' Control lanes first, then Data lanes!
         let peers = self.router.peer_ids();
         for &peer in &peers {
             if peer != self.state.cfg.self_id {
@@ -869,7 +918,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 self.control_evicted_count = self.control_evicted_count.saturating_add(1);
             }
             EnqueueOutcome::DroppedSlowPeer { peer } => {
-                // Let the kernel resume replication later for this peer.
+                // Non-blocking drop on saturated slow follower -> feed PeerUnreachable into kernel!
                 let _ = step(&mut self.state, Input::PeerUnreachable { peer });
             }
         }
@@ -891,8 +940,11 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Refresh quorum support before every transition so membership changes,
-    /// including automatic departure from joint consensus, use current deadlines.
+    /*
+     * Synchronizes `LivenessProvider::current_lsu` into the kernel before EVERY
+     * consensus transition (`NetRecv`, `PersistAck`, `Propose`, `ProposeReconfig`, `Tick`,
+     * etc.) so `AutoLeave` and reconfiguration guards never act on stale LSU state (Bug 18).
+     */
     fn drive(&mut self, input: Input) {
         self.sync_liveness_to_kernel();
         let is_wal_ack = matches!(
@@ -931,7 +983,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     match self.verified_cached_body(&entry) {
                         Some(body) => {
                             if entry.term > self.state.persisted.term {
-                                // Hold the write until its term is durable.
+                                // Rule P5 / Bug 19 defense-in-depth: Withhold WAL write until
+                                // HardState of `entry.term` (or higher) is durable.
                                 self.deferred_wal_persists.push((
                                     persist_id,
                                     entry,
@@ -948,7 +1001,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                             }
                         }
                         None => {
-                            // Stop before writing an entry with a missing or mismatched body.
+                            // P1-6 & D-39: Fail closed immediately; never persist a hollow body!
                             let reason =
                                 SafeHaltReason::HashChainIntegrityError { index: entry.index };
                             self.state.volatile.halted = Some(reason);
@@ -961,7 +1014,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     self.ready.persist_snapshots.push((persist_id, anchor));
                 }
                 Effect::NetSendControl { to, msg } => {
-                    // Queue repairs carrying data separately from votes and heartbeats.
+                    // P1-8: Route bodied CtrlRepairResp on Data lane so 2 MiB repairs never
+                    // head-of-line block Control elections/heartbeats!
                     let lane = match msg {
                         NetMsg::CtrlRepairResp {
                             status: unanime_kernel::CtrlSlotStatus::Present(e),
@@ -986,8 +1040,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     }
                 }
                 Effect::NetSendData { to, msg } => {
-                    // A snapshot may omit a recipient only when it records that peer's
-                    // committed removal. New members wait for an updated snapshot.
+                    // An omitting snapshot can only carry a tracked, committed removal.
+                    // Incoming members still wait for a snapshot that includes them.
                     if let NetMsg::InstallSnapshot { anchor, .. } = msg
                         && !anchor.membership.all_members().contains(to)
                     {
@@ -1023,7 +1077,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                         self.ready.applies.push((entry, body, is_duplicate));
                     }
                     None => {
-                        // Stop here to preserve application order when a body is missing.
+                        // P1-6, S5-P0-8 & D-39: Fail closed and break so subsequent entries are
+                        // NEVER applied out-of-order past a missing body!
                         let reason = SafeHaltReason::HashChainIntegrityError { index: entry.index };
                         self.state.volatile.halted = Some(reason);
                         self.ready.safe_halt = Some(reason);
@@ -1053,14 +1108,17 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             }
         }
 
-        // Discard writes superseded by a term change, repair, or snapshot.
+        // Drop any queued `ready.persist_wal` writes superseded by a term change
+        // (`become_follower` restoring `vol_log = persisted.log`), conflict overwrite,
+        // CTRL NACK truncation, or snapshot installation before they can touch disk.
         self.prune_superseded_ready_wal();
 
-        // A repair or snapshot can shorten the durable log. Tell the host
-        // to retire the old suffix before writing replacement entries.
-        // A conflicting WAL write already truncates its suffix before
-        // acknowledgement. Repeating that truncation could erase a later
-        // entry from the same batch.
+        // Surface durable WAL suffix truncation whenever `persisted.log` shrank
+        // via CTRL NACK quorum tail truncation or `InstallSnapshot` discarding an
+        // incompatible suffix. Exclude `PersistAckKind::Wal` because conflicting
+        // WAL writes already perform durable truncation via `truncate_suffix == true`
+        // before acknowledgement; emitting a deferred shrink after `3'` in a
+        // `[3', 4']` replacement batch would otherwise erase acknowledged `4'`.
         let new_persisted_last = self.state.persisted.log.last_index();
         if !is_wal_ack && new_persisted_last < prev_persisted_last {
             self.ready.truncate_wal_suffix_above =
@@ -1070,7 +1128,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 });
         }
 
-        // Release deferred writes whose terms are now durable.
+        // Release any Rule-P5-deferred WAL entries whose term is now durable on disk (Bug 19).
         self.flush_ready_deferred_wal_persists();
     }
 
@@ -1109,8 +1167,11 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
-    /// Returns the verified body for an append or repair. If the body is
-    /// missing, return its log index so the host can fetch it from the WAL.
+    /*
+     * For any outbound `AppendReq` or `CtrlRepairResp::Present` with `payload_bytes > 0`,
+     * `attach_body_if_needed` returns `Err(entry.index)` if the digest-verified body
+     * was evicted from `hot_payloads`, NEVER substituting an empty `Vec::new()`.
+     */
     fn attach_body_if_needed(&self, msg: &NetMsg) -> Result<Vec<u8>, LogIndex> {
         match *msg {
             NetMsg::AppendReq { entry: Some(e), .. }

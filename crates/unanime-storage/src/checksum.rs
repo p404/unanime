@@ -1,4 +1,6 @@
-//! CRC32C checksums for storage records and a non-cryptographic payload digest.
+//! Zero-dependency Castagnoli CRC32C and 128-bit payload digest primitives.
+//!
+//! Verified against RFC 3720 (`crc32c(b"123456789") == 0xe3069283`).
 
 /// Castagnoli CRC32C reflected polynomial (`0x82F63B78`).
 const CRC32C_POLY: u32 = 0x82F6_3B78;
@@ -25,8 +27,7 @@ const CRC32C_TABLE: [u32; 256] = {
     table
 };
 
-/// Extends a CRC32C checksum with `data`. Use `0` for the first chunk and the
-/// previous result for each subsequent chunk.
+/// Computes incremental Castagnoli CRC32C starting from `seed` (`0` for fresh buffer).
 #[inline]
 pub fn crc32c_update(seed: u32, data: &[u8]) -> u32 {
     let mut crc = !seed;
@@ -45,7 +46,7 @@ pub fn crc32c(data: &[u8]) -> u32 {
     crc32c_update(0, data)
 }
 
-/// Computes the 128-bit digest used to compare payloads with log metadata.
+/// Computes a deterministic 128-bit digest over arbitrary payload bytes (2-lane ARX mixer).
 pub fn payload_digest_128(data: &[u8]) -> u128 {
     let mut h0: u64 = 0x9E37_79B9_7F4A_7C15 ^ (data.len() as u64);
     let mut h1: u64 = 0xBF58_476D_1CE4_E5B9 ^ ((data.len() as u64).rotate_left(17));

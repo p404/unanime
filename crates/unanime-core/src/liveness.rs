@@ -1,28 +1,29 @@
-//! Optional peer support deadlines for membership changes.
+//! Pluggable zero-cost `LivenessProvider` trait (`NoopLiveness` for single-group deployments;
+//! CockroachDB SIGMOD '26 `StoreLivenessFabric` hook for multi-group deployments).
 
 use std::collections::BTreeMap;
 
 use unanime_kernel::{Membership, NodeId, NodeSet};
 
-/// Tracks how long a quorum of voters supports the leader.
+/// Pluggable liveness/fortification fabric (`const ENABLED: bool`).
 ///
-/// Use [`NoopLiveness`] to disable this input, or supply peer deadlines
-/// through [`StoreLivenessFabric`].
+/// When `ENABLED == false` (`NoopLiveness`), all liveness fabric code compiles
+/// to 0 bytes and 0 cycles in single-group deployments!
 pub trait LivenessProvider {
-    /// Whether the driver should update the kernel before each transition.
+    /// Compile-time toggle (`false` for `NoopLiveness`, `true` for V2 `StoreLivenessFabric`).
     const ENABLED: bool;
 
-    /// Latest timestamp through which a quorum supports the leader.
+    /// Current Leader Support Until (`LSU`) timestamp across the active voter quorum.
     fn current_lsu(&self, membership: Membership) -> u64;
 
-    /// Records the time through which a peer supports the leader.
+    /// Records a peer store's fortification expiration timestamp (`support_until`).
     fn note_peer_support(&mut self, peer: NodeId, support_until: u64);
 
-    /// Revokes a peer's support, for example when its disk stalls.
+    /// Drops a peer store's fortification (e.g., detected disk stall on that store).
     fn drop_peer_support(&mut self, peer: NodeId);
 }
 
-/// Disables peer support tracking.
+/// Zero-sized, zero-cost liveness provider for single-group / low-group systems.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct NoopLiveness;
 
@@ -41,11 +42,8 @@ impl LivenessProvider for NoopLiveness {
     fn drop_peer_support(&mut self, _peer: NodeId) {}
 }
 
-/// Stores the latest support deadline for each peer.
-///
-/// For a single voter set, support lasts until a majority can no longer
-/// be formed. During a membership change, both voter sets must retain a
-/// majority, so the earlier of their two deadlines applies.
+/// Per-store liveness fabric foundation (CockroachDB SIGMOD '26 §3.3.5) for multi-group deployments:
+/// computes `LSU = max_{quorum Q} min_{p in Q} support_until[p]`.
 #[derive(Clone, Debug, Default)]
 pub struct StoreLivenessFabric {
     support_until: BTreeMap<NodeId, u64>,

@@ -1,17 +1,20 @@
-//! Consensus transitions for a single replica.
-//!
-//! The volatile log can advance ahead of the durable log. Persistence
-//! acknowledgements release work that depends on a durable term or entry.
+//! Pure deterministic state machine for `unanime-kernel`:
+//! explicit `PersistedState` vs `VolatileState`, `PersistAck` barrier,
+//! forward-before-leader-sync, disjoint-term ranked Pre-Vote, Joint Consensus,
+//! LeaseGuard Mode A/B + limbo region, and CTRL `nack_quorum`.
 
 use crate::log_window::{AppendOutcome, LogWindow};
 use crate::messages::{
     CtrlSlotStatus, Effect, Input, NetMsg, PersistAckKind, ProposeError, SafeHaltReason,
     StepEffects,
 };
+#[cfg(feature = "fault-injection")]
+use crate::types::FaultMutants;
 use crate::types::{
-    ClientId, ClockInterval, ClockMode, EntryKind, EntryMeta, KernelConfig, KeyId, LogIndex,
-    MAX_PEERS, MAX_PENDING_SENDS, MAX_PENDING_WAL, Membership, NodeId, NodeSet, PersistId,
-    ReadAuth, Role, SeqNo, SnapshotAnchor, Term,
+    ClientId, ClockInterval, ClockMode, EntryKind, EntryMeta, KernelConfig, KeyId,
+    LOG_WINDOW_CONTROL_HEADROOM, LogIndex, MAX_LOG_WINDOW, MAX_PEERS, MAX_PENDING_SENDS,
+    MAX_PENDING_WAL, Membership, NodeId, NodeSet, PersistId, ReadAuth, Role, SeqNo, SnapshotAnchor,
+    Term,
 };
 pub use crate::types::{DedupEntry, DedupRing};
 
@@ -24,11 +27,11 @@ pub struct PersistedState {
     pub voted_for: NodeId,
     /// Durable WAL prefix + snapshot anchor + CTRL `.faulty` bitset.
     pub log: LogWindow,
-    /// Fortified leader ID from `LivenessProvider`, or `0` when unused.
+    /// Fortified leader ID (V2 `LivenessProvider`; `0` when unused).
     pub fortified_lead: NodeId,
-    /// Fortified store epoch from `LivenessProvider`, or `0` when unused.
+    /// Fortified store epoch (V2 `LivenessProvider`; `0` when unused).
     pub fortified_lead_epoch: u64,
-    /// Bounded 64-entry deterministic client deduplication ring preserved across crash/snapshot.
+    /// Bounded 64-entry deterministic client deduplication ring preserved across crash/snapshot (`P0-7`).
     pub dedup: DedupRing,
 }
 
@@ -39,7 +42,7 @@ impl PersistedState {
     }
 
     /// Creates an empty initial persisted state naming both initial voters and initial
-    /// non-voting learners. This lets a new learner join with an open `RemovalLatch`.
+    /// non-voting learners (Bug 8: lets a joining learner start with an open `RemovalLatch`).
     pub const fn bootstrap_with_learners(
         initial_voters: NodeSet,
         initial_learners: NodeSet,
@@ -71,14 +74,14 @@ impl PersistedState {
     }
 }
 
-/// Deferred WAL write held strictly until `persisted.term >= entry.term`.
+/// Deferred WAL write held strictly until `persisted.term >= entry.term` (`SPEC.md:89-90`, Bug 19).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingWalWrite {
     /// Correlated persistence ID matching any `PendingSend` awaiting this WAL write.
     pub persist_id: PersistId,
     /// Entry metadata to persist once `persisted.term >= entry.term`.
     pub entry: EntryMeta,
-    /// True when the log discarded a conflicting suffix.
+    /// True ONLY when `LogWindow` genuinely truncated a conflicting suffix (Bug 4).
     pub truncate_suffix: bool,
 }
 
@@ -90,13 +93,13 @@ impl PendingWalWrite {
     };
 }
 
-/// Message held until the corresponding write is acknowledged and
-/// `persisted.term >= min_persisted_term`.
+/// Outbound message held strictly until `Input::PersistAck(persist_id)` completes
+/// AND `persisted.term >= min_persisted_term` (`P0-6` / Rule P1).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingSend {
     /// Required persistence barrier ID (`0` = WAL barrier already cleared, awaiting HardState term).
     pub persist_id: PersistId,
-    /// Minimum durable `persisted.term` required before this message may leave.
+    /// Minimum durable `persisted.term` required before this message may leave (`P0-6`).
     pub min_persisted_term: Term,
     /// Recipient peer ID.
     pub to: NodeId,
@@ -116,7 +119,7 @@ impl PendingSend {
     };
 }
 
-/// Replication progress and in-flight message and byte counts for one peer.
+/// Per-peer replication progress & Layer-1 dual-bounded `Inflights` tracking.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Default)]
 pub struct PeerProgress {
     /// Highest log index confirmed durably persisted on this peer.
@@ -155,23 +158,23 @@ pub struct VolatileState {
     pub staged_voted_for: NodeId,
     /// Volatile log (on Leader, may lead `persisted.log` by forwarded-before-sync entries).
     pub vol_log: LogWindow,
-    /// Outbound messages held behind `PersistAck` barriers.
+    /// Outbound messages held behind `PersistAck` barriers (Rule P1).
     pending_sends: [PendingSend; MAX_PENDING_SENDS],
     pending_sends_len: usize,
-    /// Deferred WAL writes held until `persisted.term >= entry.term`.
+    /// Deferred WAL writes held until `persisted.term >= entry.term` (Rule P5 / Bug 19).
     pending_wal_writes: [PendingWalWrite; MAX_PENDING_WAL],
     pending_wal_writes_len: usize,
     /// Monotonic generator for `PersistId`.
     pub next_persist_id: PersistId,
     /// Highest log index known committed by a quorum.
     pub commit_index: LogIndex,
-    /// Pending follower `leader_commit` ceiling staged for `PersistAck(Wal)`.
+    /// Pending follower `leader_commit` ceiling staged for `PersistAck(Wal)` (`D-1`).
     staged_leader_commit: LogIndex,
-    /// Highest uncapped `leader_commit` observed from valid leaders.
+    /// Highest uncapped `leader_commit` observed from valid leaders (Bug 8 catch-up latch guard).
     pub known_leader_commit: LogIndex,
     /// Highest index delivered to local state machine (`<= min(commit_index, persisted.log.last_index())`).
     pub applied_index: LogIndex,
-    /// Replication progress for each peer, indexed by `id - 1`.
+    /// Per-peer replication & Layer-1 flow-control state (`peers[id - 1]`).
     pub peers: [PeerProgress; MAX_PEERS],
     /// Committed removal boundaries awaiting notification during this leadership.
     pending_departed_commit: [LogIndex; MAX_PEERS],
@@ -183,7 +186,7 @@ pub struct VolatileState {
     pub pre_votes_granted: NodeSet,
     /// Active Pre-Vote target term (`0` when not in `PreCandidate`).
     pub pre_vote_term: Term,
-    /// True if the active Pre-Vote was started with `bypass_leader_stickiness`.
+    /// True if the active Pre-Vote was started with `bypass_leader_stickiness` (Bug 17).
     pub pre_vote_bypass_stickiness: bool,
     /// Volatile burned-term escape floor (never mutates durable term).
     pub pre_vote_base_term: Term,
@@ -199,23 +202,23 @@ pub struct VolatileState {
     pub current_leader: NodeId,
     /// Sticky removal fence once this node has been removed from active membership.
     pub removal_latch: bool,
-    /// Term in which an `EndLease` entry was proposed. This revokes leader reads and proposals.
+    /// Term in which an `EndLease` entry was proposed (`P0-1`: immediately revokes leader reads/proposals).
     pub end_lease_proposed_term: Term,
     /// Term in which an `EndLease` entry committed (lets successor skip LeaseGuard wait).
     pub end_lease_committed_term: Term,
-    /// Staged inbound snapshot persist ID (`0` = none).
+    /// Staged inbound snapshot persist ID (`P0-4`, `0` = none).
     staged_snapshot_id: PersistId,
-    /// Staged inbound snapshot anchor awaiting `PersistAck(Snapshot)`.
+    /// Staged inbound snapshot anchor awaiting `PersistAck(Snapshot)` (`P0-4`).
     staged_snapshot_anchor: SnapshotAnchor,
-    /// Leader peer that sent the staged inbound snapshot (`0` = local compaction).
+    /// Leader peer that sent the staged inbound snapshot (`P1-1`, `0` = local compaction).
     staged_snapshot_from: NodeId,
-    /// Highest index for which the leader has already emitted a local compaction request.
+    /// Highest index for which the leader has already emitted a local compaction request (Bug 20).
     staged_compaction_index: LogIndex,
-    /// Current `LeadSupportUntil` reported by `LivenessProvider`.
+    /// Current V2 `LeadSupportUntil` reported by `LivenessProvider`.
     pub current_lsu: u64,
-    /// Peak `LSU` observed in the current leader term (`LSU == max_lsu` required for conf change).
+    /// Peak `LSU` observed in the current leader term (`LSU == max_lsu` required for conf change!).
     pub max_lsu: u64,
-    /// Highest clock reading observed from a peer or the local clock.
+    /// Highest HLC/clock timestamp observed (CockroachDB Theorem 4.7 causal clock propagation).
     pub observed_max_clock: u64,
     /// Deterministic client-session deduplication ring.
     pub dedup: DedupRing,
@@ -235,7 +238,7 @@ impl VolatileState {
         }
     }
 
-    /// Number of WAL writes currently deferred inside the kernel behind `PersistAck(HardState)`.
+    /// Number of WAL writes currently deferred inside the kernel behind `PersistAck(HardState)` (Rule P5 / Bug 19).
     #[inline]
     pub const fn pending_wal_writes_len(&self) -> usize {
         self.pending_wal_writes_len
@@ -258,6 +261,9 @@ pub struct NodeState {
     pub persisted: PersistedState,
     /// Volatile state (reset on crash-restart).
     pub volatile: VolatileState,
+    /// Reaching negative-control mutant switches (`fault-injection` feature only).
+    #[cfg(feature = "fault-injection")]
+    pub mutants: FaultMutants,
 }
 
 impl Clone for NodeState {
@@ -399,9 +405,12 @@ const fn opt_u64_lt(opt: Option<u64>, limit: u64) -> bool {
     }
 }
 
-/// Rebuilds volatile state from a durable checkpoint.
-/// In local monotonic mode, the boot time fences leases from before the restart.
-/// A replica with damaged log slots enters recovery before voting.
+/**
+ * Reconstructs volatile replica state after a restart from durable persisted state.
+ * `crash_recover` stamps all recovered `LocalMonotonic` log entries with `boot_now.latest`
+ * (preventing fast-reboot Mode B lease overlap) and enters `Role::RecoveringHead` if any
+ * slot in `persisted.log` is marked CTRL `.faulty`.
+ */
 pub fn crash_recover(
     cfg: KernelConfig,
     mut persisted: PersistedState,
@@ -441,8 +450,8 @@ pub fn crash_recover(
 
     let anchor_idx = persisted.log.anchor.index;
     let boot_anchor = persisted.log.anchor;
-    // Restore client deduplication state from BOTH durable `anchor.dedup_ring`
-    // (persisted in snapshots / superblock) AND any in-memory `persisted.dedup` records.
+    // Bug 6: Restore client deduplication state from BOTH durable `anchor.dedup_ring`
+    // (persisted in snapshots / superblock) AND any in-memory `persisted.dedup` records!
     let boot_dedup = if persisted.dedup.is_empty() {
         boot_anchor.dedup_ring
     } else if boot_anchor.dedup_ring.is_empty() {
@@ -512,8 +521,10 @@ pub fn crash_recover(
         cfg,
         persisted,
         volatile,
+        #[cfg(feature = "fault-injection")]
+        mutants: FaultMutants::default(),
     };
-    // Initialize `ctrl_query.target_index` on boot whenever `.faulty` slots exist
+    // P1-#4 / D-9: Initialize `ctrl_query.target_index` on boot whenever `.faulty` slots exist
     // so `handle_tick` immediately issues `CtrlRepairReq` without needing an external trigger.
     if state.persisted.log.has_any_faulty() {
         refresh_recovery_role(&mut state);
@@ -521,9 +532,12 @@ pub fn crash_recover(
     state
 }
 
-/// Finds the next term assigned to this node, saturating at the term limit.
-/// The stride is independent of current membership, so replacing a voter
-/// does not change another voter's sequence of terms.
+/**
+ * Computes the next disjoint election term owned by `self_id` above `base`.
+ * For distinct valid `a, b in 1..=MAX_PEERS`, `next_owned_term` returns a term
+ * strictly greater than `base` with `(term - 1) % MAX_PEERS == (self_id - 1) % MAX_PEERS`,
+ * making same-term split votes structurally impossible even after replica replacement (Bug 16).
+ */
 pub const fn next_owned_term(self_id: NodeId, base: Term, _voter_count: usize) -> Term {
     let n = MAX_PEERS as u64;
     let target_rem = ((self_id.saturating_sub(1)) as u64) % n;
@@ -537,7 +551,8 @@ pub const fn next_owned_term(self_id: NodeId, base: Term, _voter_count: usize) -
     cand
 }
 
-/// Ranks a candidate relative to the previous term, using the full node ID space.
+/// Deterministic failover rank `0..MAX_PEERS-1` from previous term `prev_term` (Bug 16:
+/// uses `MAX_PEERS` stride so replaced replicas with higher IDs never collide in rank).
 pub const fn failover_rank(self_id: NodeId, prev_term: Term, voters: NodeSet) -> u64 {
     if voters.is_empty() {
         return 0;
@@ -548,14 +563,45 @@ pub const fn failover_rank(self_id: NodeId, prev_term: Term, voters: NodeSet) ->
     (idx + n - prev) % n
 }
 
-/// Starts a follower-initiated pre-vote to replace a slow leader.
-/// A quorum lets the candidate request a transfer even after recent leader contact.
+/// Triggers a fail-slow canary rotation from a follower (Bug 17): starts a
+/// stickiness-bypassing PreVote (and propagates `force_transfer = true` into the
+/// subsequent `VoteReq` once PreVote quorum is reached), while an active `Role::Leader`
+/// continues to reject PreVotes against itself per D-27.
 pub fn start_pre_vote_canary(state: &mut NodeState, now: ClockInterval) -> StepEffects {
     step(state, Input::TriggerCanaryRotation { now })
 }
 
+/// Replays client deduplication records from `log` over `from_index..=upto_index`
+/// onto `ring` in exact log order. Returns `None` if any slot in the range is absent.
+/// Written with loop flags (no `return`/`break` inside loop) for Aeneas extraction.
+fn replay_dedup_range(
+    mut ring: DedupRing,
+    log: &LogWindow,
+    from_index: LogIndex,
+    upto_index: LogIndex,
+) -> Option<DedupRing> {
+    if from_index > upto_index {
+        return Some(ring);
+    }
+    let mut ok = true;
+    let mut idx = from_index;
+    let mut done = false;
+    while !done {
+        match log.get(idx) {
+            Some(slot) => ring.record(slot.client_id, slot.seq_no, idx),
+            None => ok = false,
+        }
+        if idx == upto_index || !ok {
+            done = true;
+        } else {
+            idx += 1;
+        }
+    }
+    if ok { Some(ring) } else { None }
+}
+
 /// Builds a verified local compaction `SnapshotAnchor` at `anchor_index`, embedding the
-/// exact membership, LeaseGuard `max_compacted_ts_latest`, and `DedupRing`.
+/// exact membership, LeaseGuard `max_compacted_ts_latest`, and `DedupRing` (Bug 6, Bug 10, Bug 13).
 /// Returns `None` if `anchor_index` is not strictly above the current anchor, exceeds
 /// `applied_index`, crosses a lost-header (`term == 0 || entry_hash == 0`) faulty slot,
 /// or lacks metadata at `anchor_index`.
@@ -613,11 +659,21 @@ pub fn build_local_snapshot_anchor(
         a.max_compacted_ts_latest = max_ts;
     }
     a.membership = snap_membership;
-    a.dedup_ring = if anchor_index >= state.volatile.applied_index {
-        state.volatile.dedup
-    } else {
-        state.volatile.dedup.snapshot_upto(anchor_index)
+    // Reconstruct the exact deduplication ring as of `anchor_index` from the prior
+    // durable anchor and the committed log prefix `(anchor.index + 1)..=anchor_index`.
+    // Reading `state.volatile.dedup` directly would miss records evicted by entries
+    // applied after `anchor_index`.
+    #[allow(clippy::question_mark)]
+    let dedup_ring = match replay_dedup_range(
+        state.persisted.log.anchor.dedup_ring,
+        &state.persisted.log,
+        state.persisted.log.anchor.index.saturating_add(1),
+        anchor_index,
+    ) {
+        Some(ring) => ring,
+        None => return None,
     };
+    a.dedup_ring = dedup_ring;
     Some(a)
 }
 
@@ -667,16 +723,19 @@ fn stage_membership_snapshot(state: &mut NodeState, out: &mut StepEffects) {
     }
 }
 
-/// Compares logs by last term, breaking ties by last index.
+/// Standard Raft log-completeness predicate: `(t1, i1) >= (t2, i2)`.
 #[inline]
 pub const fn log_at_least_as_up_to_date(t1: Term, i1: LogIndex, t2: Term, i2: LogIndex) -> bool {
     (t1 > t2) || (t1 == t2 && i1 >= i2)
 }
 
-/// Checks whether this leader may serve a read for `key` at the returned index.
-/// Local monotonic clocks require a commit in the current term. With bounded
-/// uncertainty, an inherited lease also requires checking writes from prior
-/// terms that may have affected this key.
+/**
+ * Authorizes a local linearizable read under LeaseGuard.
+ * `authorize_read` returns `ReadAuth::NoLease` if the replica is halted, removed, not Leader,
+ * has unsynced `persisted.term != staged_term`, has `commit_index == 0`, or has an expired lease;
+ * in `LocalMonotonic` mode it returns `NoLease` for inherited prior-term commits (`commit_term != staged_term`);
+ * in `BoundedUncertainty` mode it returns `LimboBlocked` if `key` overlaps `(commit_index, last_prior_term_index]`.
+ */
 pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> ReadAuth {
     if state.volatile.halted.is_some() || state.volatile.removal_latch {
         return ReadAuth::NoLease;
@@ -687,7 +746,7 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
     if state.persisted.term != state.volatile.staged_term {
         return ReadAuth::NoLease;
     }
-    // Once EndLease is proposed or committed in this term, this leader MUST
+    // P0-1: Once EndLease is proposed or committed in this term, this leader MUST
     // immediately stop serving local reads (successor may skip the LeaseGuard wait).
     if state.volatile.staged_term > 0
         && state.volatile.end_lease_proposed_term == state.volatile.staged_term
@@ -710,13 +769,24 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
         None => return ReadAuth::NoLease,
     };
 
+    // Holt #4 (`etcd#533`): even in a 1-voter singleton, Mode B (and non-limbo own-term)
+    // requires a valid lease entry, never bypassing lease expiry or prior-term checks.
+    #[cfg(feature = "fault-injection")]
+    if state.mutants.singleton_read_before_commit
+        && state.volatile.vol_log.latest_membership().voters_old.len() == 1
+    {
+        return ReadAuth::LocalImmediate {
+            read_index: commit_idx,
+        };
+    }
+
     match state.cfg.clock_mode {
         ClockMode::BoundedUncertainty => {
             let commit_ts = match state.volatile.vol_log.ts_of(commit_idx) {
                 Some(ts) => ts,
                 None => return ReadAuth::NoLease,
             };
-            // The lease must cover the latest possible current time.
+            // LeaseGuard §3.3: log[commitIndex].ts.earliest + Delta >= now.latest
             if commit_ts.earliest.saturating_add(state.cfg.lease_delta) < now.latest {
                 return ReadAuth::NoLease;
             }
@@ -725,7 +795,13 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
                     read_index: commit_idx,
                 };
             }
-            // Check prior-term writes above the commit index before using an inherited lease.
+            // Inherited lease: check limbo region (commit_index, last_prior_term_index]
+            #[cfg(feature = "fault-injection")]
+            if state.mutants.ignore_limbo_region {
+                return ReadAuth::LocalImmediate {
+                    read_index: commit_idx,
+                };
+            }
             let (limbo_keys, limbo_len, overflowed) = state
                 .volatile
                 .vol_log
@@ -749,7 +825,7 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
             }
         }
         ClockMode::LocalMonotonic => {
-            // A local clock cannot establish the validity of an inherited lease.
+            // LeaseGuard §5.3: inherited lease reads are UNSAFE with local monotonic timers only!
             if commit_term != state.volatile.staged_term {
                 return ReadAuth::NoLease;
             }
@@ -772,8 +848,11 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
     }
 }
 
-/// Processes one input and returns the work for the host to perform.
-/// A halted replica leaves its state unchanged and emits no effects.
+/**
+ * Advances the deterministic consensus state machine by one `Input` event.
+ * Once `state.volatile.halted` is `Some(_)`, `step` emits zero effects and performs zero
+ * state transitions (fail-closed halt on unrecoverable CTRL corruption or hash-chain break).
+ */
 pub fn step(state: &mut NodeState, input: Input) -> StepEffects {
     let mut out = StepEffects::new();
     if state.volatile.halted.is_some() {
@@ -795,7 +874,7 @@ pub fn step(state: &mut NodeState, input: Input) -> StepEffects {
             now,
         } => {
             advance_observed_clock(state, now.latest);
-            // Reject direct membership entries via `Input::Propose`; callers MUST go
+            // P1-6: Reject direct membership entries via `Input::Propose`; callers MUST go
             // through `Input::ProposeReconfig` so joint/LSU/single-inflight guards apply.
             if matches!(kind, EntryKind::EnterJoint(_) | EntryKind::LeaveJoint(_)) {
                 out.push(Effect::ProposeRejected {
@@ -936,7 +1015,7 @@ const fn hardstate_barrier_met(pid: PersistId, acked_id: PersistId) -> bool {
     }
 }
 
-/// Releases HardState-bound messages AND any WAL-cleared messages (`persist_id == 0`)
+/// P0-6: Releases HardState-bound messages AND any WAL-cleared messages (`persist_id == 0`)
 /// whose `min_persisted_term` is now satisfied by `state.persisted.term` (in-place, zero stack temp).
 fn flush_pending_sends_after_hardstate(
     state: &mut NodeState,
@@ -967,8 +1046,8 @@ fn flush_pending_sends_after_hardstate(
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// Releases messages after the WAL and the required term are both durable.
-/// If the term is still pending, clear the WAL ID and wait for its acknowledgement.
+/// P0-6: Releases WAL-bound messages ONLY if `state.persisted.term >= ps.min_persisted_term`;
+/// otherwise clears `persist_id = 0` so `PersistAck(HardState)` releases them once durable!
 fn flush_pending_sends_after_wal(
     state: &mut NodeState,
     acked_id: PersistId,
@@ -1003,7 +1082,7 @@ fn flush_pending_sends_after_wal(
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// Frees `pending_sends` slots for stale WAL acks so slots never leak (in-place).
+/// P1-4: Frees `pending_sends` slots for stale WAL acks so slots never leak (in-place).
 fn drop_pending_sends_exact(state: &mut NodeState, stale_id: PersistId) {
     let old_len = state.volatile.pending_sends_len;
     let mut kept_len = 0usize;
@@ -1026,7 +1105,7 @@ fn drop_pending_sends_exact(state: &mut NodeState, stale_id: PersistId) {
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
+/// P1-3: Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
 fn refresh_recovery_role(state: &mut NodeState) {
     match state.persisted.log.lowest_faulty_index() {
         None => {
@@ -1065,9 +1144,9 @@ fn clear_pending_wal_writes(state: &mut NodeState) {
     state.volatile.pending_wal_writes_len = 0;
 }
 
-/// Emit `Effect::PersistWalEntry` ONLY if `state.persisted.term >= entry.term`
+/// Rule P5 / Bug 19: Emit `Effect::PersistWalEntry` ONLY if `state.persisted.term >= entry.term`
 /// (and `out` has room); otherwise queue in `pending_wal_writes` until `PersistAck(HardState)`
-/// confirms the term is durable on disk.
+/// confirms the term is durable on disk!
 fn emit_or_defer_wal_write(
     state: &mut NodeState,
     persist_id: PersistId,
@@ -1093,7 +1172,7 @@ fn emit_or_defer_wal_write(
 }
 
 /// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor
-/// and matching the current intact `vol_log` slot).
+/// and matching the current intact `vol_log` slot, P0-2 / D-15).
 fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     if pw.entry.index <= state.persisted.log.anchor.index {
         return false;
@@ -1111,7 +1190,7 @@ fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     }
 }
 
-/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes`.
+/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes` (P0-2).
 fn prune_pending_wal_writes(state: &mut NodeState) {
     let old_len = state.volatile.pending_wal_writes_len;
     if old_len == 0 {
@@ -1138,7 +1217,7 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
 }
 
 /// Flushes live deferred `PendingWalWrite` items whose `entry.term <= state.persisted.term`
-/// once `PersistAck(HardState)` confirms term durability.
+/// once `PersistAck(HardState)` confirms term durability (Bug 19 / Rule P5 / P0-2, in-place).
 fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     let old_len = state.volatile.pending_wal_writes_len;
     if old_len == 0 {
@@ -1149,7 +1228,7 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     while i < old_len {
         let pw = state.volatile.pending_wal_writes[i];
         if !pending_wal_write_is_live(state, pw) {
-            // Drop stale, compacted, truncated, or corrupted deferred WAL write.
+            // Drop stale, compacted, truncated, or corrupted deferred WAL write (P0-2).
         } else if state.persisted.term >= pw.entry.term && out.has_room() {
             out.push(Effect::PersistWalEntry {
                 persist_id: pw.persist_id,
@@ -1172,7 +1251,7 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     state.volatile.pending_wal_writes_len = kept_len;
 }
 
-/// Computes the safe `leader_commit` to advertise to `peer` in `AppendReq`.
+/// Bug 8 (P1-1): Computes the safe `leader_commit` to advertise to `peer` in `AppendReq`.
 /// When `peer` is an incoming or re-added member present in uncommitted `vol_log.latest_membership()`
 /// yet absent from committed `vol_log.membership_at(commit_index)`, advertise `0` until the
 /// configuration entry adding `peer` commits so `peer` never trips `RemovalLatch` on an older
@@ -1197,8 +1276,8 @@ fn replication_members(state: &NodeState) -> NodeSet {
         .union(log.latest_membership().all_members())
 }
 
-/// Lets a healthy follower start a pre-vote when it detects a slow leader,
-/// even if it recently received a heartbeat.
+/// Fail-slow canary rotation handler (Bug 17): starts a stickiness-bypassing PreVote
+/// on a healthy Follower so a single follower detecting a slow leader can rotate leadership.
 fn handle_canary_rotation(state: &mut NodeState, now: ClockInterval, out: &mut StepEffects) {
     if state.volatile.role != Role::Follower
         || state.volatile.removal_latch
@@ -1235,7 +1314,7 @@ fn become_follower(state: &mut NodeState, new_term: Term, leader: NodeId, now: u
         state.volatile.staged_term = new_term;
         state.volatile.staged_voted_for = 0;
         clear_pending_sends(state);
-        // Clear any prior-term CTRL query NACK/Faulty accumulator on term change.
+        // D-8: Clear any prior-term CTRL query NACK/Faulty accumulator on term change.
         state.volatile.ctrl_query = CtrlQueryState::default();
         refresh_recovery_role(state);
     }
@@ -1317,14 +1396,14 @@ fn start_real_election(
     force_transfer: bool,
     out: &mut StepEffects,
 ) {
-    // Drop unpersisted vol_log suffix (e.g., staged LeaveJoint) and clear stale
-    // pending_sends so election quorum uses durable membership and VoteReqs never drop.
+    // D-3: Drop unpersisted vol_log suffix (e.g., staged LeaveJoint) and clear stale
+    // pending_sends so election quorum uses durable membership and VoteReqs never drop!
     state.volatile.vol_log = state.persisted.log;
     state.volatile.staged_leader_commit = state.volatile.commit_index;
     clear_pending_sends(state);
     clear_pending_wal_writes(state);
-    // Cancel any in-flight staged snapshot so a candidate's log cannot shrink
-    // after emitting VoteReq. Late acknowledgements for cancelled snapshots are ignored.
+    // Bug 3c: Cancel any in-flight staged snapshot so a candidate's log cannot shrink
+    // after emitting VoteReq (safe because Bug 13 ignores late PersistAck for cancelled snapshots!).
     state.volatile.staged_snapshot_id = 0;
     state.volatile.staged_snapshot_from = 0;
     state.volatile.staged_compaction_index = 0;
@@ -1348,6 +1427,11 @@ fn start_real_election(
         voted_for: state.cfg.self_id,
     });
 
+    #[cfg(feature = "fault-injection")]
+    let unsynced_vote = state.mutants.unsynced_vote;
+    #[cfg(not(feature = "fault-injection"))]
+    let unsynced_vote = false;
+
     let req = NetMsg::VoteReq {
         term: target_term,
         last_log_term: state.persisted.log.last_term(),
@@ -1359,10 +1443,20 @@ fn start_real_election(
     let mut id: NodeId = 1;
     while (id as usize) <= MAX_PEERS {
         if id != state.cfg.self_id && all_v.contains(id) {
-            // Do not request votes until this node's term and vote are durable.
-            queue_pending_send(state, persist_id, id, true, req);
+            if unsynced_vote {
+                // NC1 mutant (`etcd#551`): emit VoteReq BEFORE PersistAck!
+                out.push(Effect::NetSendControl { to: id, msg: req });
+            } else {
+                // Rule P1: hold VoteReq strictly until PersistAck(HardState)!
+                queue_pending_send(state, persist_id, id, true, req);
+            }
         }
         id += 1;
+    }
+
+    // Singleton quorum check waits for PersistAck unless unsynced_vote
+    if unsynced_vote && membership.is_quorum(state.volatile.votes_granted) {
+        become_leader(state, state.volatile.observed_max_clock, out);
     }
 
     #[cfg(feature = "trace")]
@@ -1454,7 +1548,8 @@ fn broadcast_to_all_members(
     }
 }
 
-// Admit a first message even if its size exceeds the soft byte limit.
+// Explicit `bool` literal branches prevent Aeneas from inferring Lean `Prop`
+// instead of `Bool` for short-circuit disjunctions.
 #[allow(clippy::if_same_then_else, clippy::needless_bool)]
 #[inline]
 const fn inflight_bytes_ok(inflight: u64, max_bytes: u64) -> bool {
@@ -1485,38 +1580,45 @@ fn handle_tick(
     retry_jitter: u64,
     out: &mut StepEffects,
 ) {
-    // Retry flushing any deferred WAL writes once persisted.term caught up.
+    // Bug 19 defense-in-depth: retry flushing any deferred WAL writes once persisted.term caught up.
     flush_pending_wal_writes(state, out);
 
     let membership = state.volatile.vol_log.latest_membership();
 
     match state.volatile.role {
         Role::Leader => {
-            // A leader must keep hearing from a quorum, including itself.
-            let mut alive = NodeSet::EMPTY.insert(state.cfg.self_id);
-            let mut id: NodeId = 1;
-            while (id as usize) <= MAX_PEERS {
-                if id != state.cfg.self_id && membership.all_voters().contains(id) {
-                    let p = state.volatile.peers[(id - 1) as usize];
-                    if now.earliest.saturating_sub(p.last_ack_tick) < state.cfg.detect_ticks {
-                        alive = alive.insert(id);
+            // Rule: CheckQuorum (closes KAFKA-15489 asymmetric partition deadlock; D-27 no double-count)
+            #[cfg(feature = "fault-injection")]
+            let disable_cq = state.mutants.disable_check_quorum;
+            #[cfg(not(feature = "fault-injection"))]
+            let disable_cq = false;
+
+            if !disable_cq {
+                let mut alive = NodeSet::EMPTY.insert(state.cfg.self_id);
+                let mut id: NodeId = 1;
+                while (id as usize) <= MAX_PEERS {
+                    if id != state.cfg.self_id && membership.all_voters().contains(id) {
+                        let p = state.volatile.peers[(id - 1) as usize];
+                        if now.earliest.saturating_sub(p.last_ack_tick) < state.cfg.detect_ticks {
+                            alive = alive.insert(id);
+                        }
                     }
+                    id += 1;
                 }
-                id += 1;
-            }
-            if membership.is_quorum(alive) {
-                state.volatile.last_quorum_ack_tick = now.earliest;
-                state.volatile.last_leader_contact_tick = now.earliest;
-            } else {
-                become_follower(state, state.volatile.staged_term, 0, now.earliest);
-                drain_committed_applies(state, out);
-                return;
+                if membership.is_quorum(alive) {
+                    state.volatile.last_quorum_ack_tick = now.earliest;
+                    state.volatile.last_leader_contact_tick = now.earliest;
+                } else {
+                    become_follower(state, state.volatile.staged_term, 0, now.earliest);
+                    drain_committed_applies(state, out);
+                    return;
+                }
             }
 
-            // Retry commit advancement. Drain applies at the end of this tick.
+            // Re-try deferred commit advancement (defer apply draining to end of handle_tick: D-28!)
             try_advance_commit_and_apply_inner(state, now, out, false);
 
-            // Retry AutoLeave if EnterJoint is already committed and LSU == MaxLSU
+            // P1-5 & D-24: Retry AutoLeave if EnterJoint is already committed and LSU == MaxLSU
             if state.volatile.role == Role::Leader
                 && state.persisted.term == state.volatile.staged_term
                 && state.volatile.end_lease_proposed_term != state.volatile.staged_term
@@ -1551,7 +1653,7 @@ fn handle_tick(
                 }
             }
 
-            // Retry CTRL repair for any committed faulty slot on Leader too
+            // D-11a: Retry CTRL repair for any committed faulty slot on Leader too
             if state.volatile.ctrl_query.target_index > 0 {
                 let req = NetMsg::CtrlRepairReq {
                     term: state.volatile.staged_term,
@@ -1583,7 +1685,7 @@ fn handle_tick(
                         leader_commit_for_peer(state, id)
                     };
                     let p_idx = (id - 1) as usize;
-                    // Probe a silent peer again if it has outstanding messages.
+                    // Layer 1 dropped-inflight recovery: if peer has been silent while full, drop to Probe
                     if state.volatile.peers[p_idx].inflight_msgs > 0
                         && now
                             .earliest
@@ -1630,7 +1732,7 @@ fn handle_tick(
                             });
                         }
                     } else if next_i <= last_idx {
-                        // Never replicate corrupt/faulty slot metadata to followers.
+                        // D-11b: Never replicate corrupt/faulty slot metadata to followers!
                         let entry_opt = if state.volatile.vol_log.has_faulty_upto(next_i) {
                             None
                         } else {
@@ -1700,7 +1802,7 @@ fn handle_tick(
             stage_membership_snapshot(state, out);
         }
         Role::Follower | Role::PreCandidate | Role::Candidate => {
-            // Retry CTRL repair for committed faulty slots on Follower as well
+            // D-11a: Retry CTRL repair for committed faulty slots on Follower as well
             if state.volatile.ctrl_query.target_index > 0 {
                 let req = NetMsg::CtrlRepairReq {
                     term: state.volatile.staged_term,
@@ -1726,8 +1828,8 @@ fn handle_tick(
         }
     }
 
-    // Drain deferred committed applies strictly AFTER critical persistence/control
-    // effects so >= MAX_STEP_EFFECTS pending applies NEVER starve PersistHardState/PersistWalEntry.
+    // P0-0 & D-28: Drain deferred committed applies strictly AFTER critical persistence/control
+    // effects so >= MAX_STEP_EFFECTS pending applies NEVER starve PersistHardState/PersistWalEntry!
     drain_committed_applies(state, out);
 }
 
@@ -1751,8 +1853,13 @@ fn handle_propose(
         });
         return;
     }
+    #[cfg(feature = "fault-injection")]
+    let allow_unsynced_term = state.mutants.unsynced_vote;
+    #[cfg(not(feature = "fault-injection"))]
+    let allow_unsynced_term = false;
+
     if state.volatile.role != Role::Leader
-        || state.persisted.term != state.volatile.staged_term
+        || (!allow_unsynced_term && state.persisted.term != state.volatile.staged_term)
         || (state.volatile.end_lease_proposed_term == state.volatile.staged_term
             && state.volatile.staged_term > 0)
     {
@@ -1776,11 +1883,19 @@ fn handle_propose(
         return;
     }
 
-    // Bound uncommitted payload bytes while allowing empty control entries.
-    let is_control_exempt = matches!(
-        kind,
-        EntryKind::NoOp | EntryKind::EndLease | EntryKind::LeaveJoint(_)
-    );
+    // A newly elected leader with no entry in its current term needs one slot
+    // (for NoOp or a bounded client Data proposal) to confirm prior-term history
+    // (Raft Fig. 8) and unblock compaction after a restart.
+    let needs_term_barrier = state.volatile.vol_log.last_term() < state.volatile.staged_term;
+    let data_barrier_fits_budget = (payload_bytes as u64) <= state.cfg.max_uncommitted_bytes;
+
+    // Layer 2: 2-of-3 quorum-paced uncommitted byte cap (0-byte control entries and
+    // a new leader's first bounded Data commit barrier exempt!).
+    let is_control_exempt =
+        matches!(
+            kind,
+            EntryKind::NoOp | EntryKind::EndLease | EntryKind::LeaveJoint(_)
+        ) || (needs_term_barrier && matches!(kind, EntryKind::Data) && data_barrier_fits_budget);
     let uncommitted = state
         .volatile
         .vol_log
@@ -1789,6 +1904,26 @@ fn handle_propose(
         && uncommitted > 0
         && uncommitted.saturating_add(payload_bytes as u64) > state.cfg.max_uncommitted_bytes
     {
+        out.push(Effect::ProposeRejected {
+            client_id,
+            seq_no,
+            reason: ProposeError::Backpressure,
+        });
+        return;
+    }
+
+    // Reserve headroom in the fixed log window so client writes and EnterJoint
+    // reconfigurations never fill the last slots needed for a new leader's
+    // current-term commit barrier, AutoLeave (LeaveJoint), or EndLease.
+    let max_window_for_proposal = match kind {
+        EntryKind::LeaveJoint(_) | EntryKind::EndLease => MAX_LOG_WINDOW,
+        EntryKind::NoOp if needs_term_barrier => MAX_LOG_WINDOW,
+        EntryKind::Data if needs_term_barrier && data_barrier_fits_budget => MAX_LOG_WINDOW,
+        EntryKind::Data | EntryKind::NoOp | EntryKind::EnterJoint(_) => {
+            MAX_LOG_WINDOW - LOG_WINDOW_CONTROL_HEADROOM
+        }
+    };
+    if state.volatile.vol_log.window_len() >= max_window_for_proposal {
         out.push(Effect::ProposeRejected {
             client_id,
             seq_no,
@@ -1839,15 +1974,29 @@ fn handle_propose(
         }
     }
 
-    // Proposing EndLease immediately revokes this leader's own read lease and
-    // blocks further proposals in the same term before EndLease even replicates.
+    // P0-1: Proposing EndLease immediately revokes this leader's own read lease and
+    // blocks further proposals in the same term before EndLease even replicates!
     if matches!(kind, EntryKind::EndLease) {
         state.volatile.end_lease_proposed_term = state.volatile.staged_term;
     }
 
-    // Start local persistence and peer replication together. Count the local copy only after sync.
+    // NC6 mutant (`etcd#12257`): advance leader self-match BEFORE local WAL PersistAck
+    #[cfg(feature = "fault-injection")]
+    if state.mutants.self_count_before_sync && NodeSet::valid_id(state.cfg.self_id) {
+        state.volatile.peers[(state.cfg.self_id - 1) as usize].match_index = new_idx;
+    }
+
+    // Rule P2: Emit local WAL persist AND forward AppendReq to peers concurrently!
     let persist_id = alloc_persist_id(state);
-    emit_or_defer_wal_write(state, persist_id, entry, false, out);
+    if allow_unsynced_term {
+        out.push(Effect::PersistWalEntry {
+            persist_id,
+            entry,
+            truncate_suffix: false,
+        });
+    } else {
+        emit_or_defer_wal_write(state, persist_id, entry, false, out);
+    }
 
     let members = replication_members(state);
     let mut id: NodeId = 1;
@@ -1855,7 +2004,7 @@ fn handle_propose(
         if id != state.cfg.self_id && members.contains(id) {
             let peer_leader_commit = leader_commit_for_peer(state, id);
             let p = &mut state.volatile.peers[(id - 1) as usize];
-            // Check both the message count and the soft byte limit.
+            // Layer 1: Dual-bounded Inflights (count + soft byte floor)
             let count_ok = p.inflight_msgs < state.cfg.max_inflight_msgs;
             let bytes_ok = inflight_bytes_ok(p.inflight_bytes, state.cfg.max_inflight_bytes);
             if !p.probing && count_ok && bytes_ok {
@@ -1916,7 +2065,7 @@ fn handle_propose_reconfig(
         return;
     }
 
-    // Require a commit in the current term and no pending configuration changes.
+    // Ongaro R3 + `etcd#558`: require current-term commit AND zero pending conf changes in log
     let commit_term = state
         .volatile
         .vol_log
@@ -1937,8 +2086,12 @@ fn handle_propose_reconfig(
         return;
     }
 
-    // With peer support tracking, the current deadline must cover the highest observed deadline.
-    if state.cfg.liveness_fabric_enabled && state.volatile.current_lsu < state.volatile.max_lsu {
+    // CockroachDB SIGMOD '26 §3.3.5: require LSU == MaxLSU when Liveness Fabric enabled
+    if lsu_blocks_reconfig(
+        state.cfg.liveness_fabric_enabled,
+        state.volatile.current_lsu,
+        state.volatile.max_lsu,
+    ) {
         out.push(Effect::ProposeRejected {
             client_id: 0,
             seq_no: 0,
@@ -1947,9 +2100,15 @@ fn handle_propose_reconfig(
         return;
     }
 
-    // Demoted voters remain learners throughout the joint transition.
+    // Holt #3 / `etcd#12359`: forbid direct `Voter -> None` removal; demoted voters
+    // MUST remain in `learners` during the joint transition unless mutant enabled.
+    #[cfg(feature = "fault-injection")]
+    let allow_direct = state.mutants.allow_direct_voter_removal;
+    #[cfg(not(feature = "fault-injection"))]
+    let allow_direct = false;
+
     let outgoing_voters = NodeSet::from_raw(cur.voters_old.raw() & !target_voters.raw());
-    if (outgoing_voters.raw() & !target_learners.raw()) != 0 {
+    if !allow_direct && (outgoing_voters.raw() & !target_learners.raw()) != 0 {
         out.push(Effect::ProposeRejected {
             client_id: 0,
             seq_no: 0,
@@ -1958,11 +2117,11 @@ fn handle_propose_reconfig(
         return;
     }
 
-    // When the leader has compacted (`anchor.index > 0`), a brand-new
+    // SPEC §6: When the leader has compacted (`anchor.index > 0`), a brand-new
     // voter cannot catch up by log replay and the leader must not emit a stale snapshot
-    // omitting it before `EnterJoint` commits. Require `None -> Learner` first,
+    // omitting it before `EnterJoint` commits (Bug 20). Require `None -> Learner` first,
     // followed by a snapshot refresh naming the learner in `anchor.membership`, before
-    // promoting that learner to voter.
+    // promoting that learner to voter!
     if state.volatile.vol_log.anchor.index > 0 {
         let added_direct_voters = NodeSet::from_raw(target_voters.raw() & !cur.all_members().raw());
         if !added_direct_voters.is_empty() {
@@ -2026,6 +2185,89 @@ fn handle_takeover_handoff_request(state: &mut NodeState, target: NodeId, out: &
     });
 }
 
+/// Checks whether appending `entry` into a follower's reserved control headroom
+/// should be rejected with `WindowFull` to keep space for a future leader's
+/// current-term commit barrier.
+///
+/// Inside `headroom_floor..MAX_LOG_WINDOW`:
+/// - Matching duplicates and repairs of `.faulty` slots are always permitted.
+/// - `LeaveJoint`, `EndLease`, and a current-term commit barrier
+///   (`entry.term == rpc_term && entry.term > prev_term`) are permitted up to
+///   `MAX_LOG_WINDOW`.
+/// - Historical catch-up (`entry.term < rpc_term`) below the final slot is
+///   permitted ONLY when neither the leader nor local state has committed
+///   entries above `log.anchor.index`; otherwise the follower rejects with
+///   `WindowFull` (advancing `commit_index` from verified `prev_idx`) so it
+///   compacts first instead of filling headroom with historical streaming.
+/// - Same-term normal streaming (`entry.term == rpc_term && entry.term == prev_term`)
+///   is rejected with `WindowFull` so an early-compacting leader cannot fill an
+///   uncompacted follower's headroom.
+#[allow(clippy::if_same_then_else, clippy::needless_bool)]
+fn follower_headroom_blocks_append(
+    log: &LogWindow,
+    rpc_term: Term,
+    leader_commit: LogIndex,
+    commit_index: LogIndex,
+    prev_idx: LogIndex,
+    prev_term: Term,
+    entry: EntryMeta,
+) -> bool {
+    if entry.index <= log.anchor.index || prev_idx > log.last_index() {
+        return false;
+    }
+    if entry.index != prev_idx.saturating_add(1) || entry.term < prev_term {
+        return false;
+    }
+    if prev_idx > log.anchor.index && log.has_faulty_upto(prev_idx) {
+        return false;
+    }
+    if !opt_u64_eq_val(log.term_of(prev_idx), prev_term)
+        || !opt_u128_eq_val(log.hash_of(prev_idx), entry.parent_hash)
+    {
+        return false;
+    }
+    let offset = (entry.index - log.anchor.index - 1) as usize;
+    let headroom_floor = MAX_LOG_WINDOW - LOG_WINDOW_CONTROL_HEADROOM;
+    if offset < headroom_floor || offset >= MAX_LOG_WINDOW {
+        return false;
+    }
+    let is_last_slot = offset + 1 == MAX_LOG_WINDOW;
+    if offset < log.window_len() {
+        if log.is_faulty(entry.index) {
+            return false;
+        }
+        match log.get(entry.index) {
+            Some(existing) if existing.term == entry.term => return false,
+            _ => {}
+        }
+        if !is_last_slot {
+            return false;
+        }
+    }
+    let has_compaction_progress =
+        if leader_commit > log.anchor.index || commit_index > log.anchor.index {
+            true
+        } else {
+            false
+        };
+    let allow_hist = if entry.term < rpc_term && !is_last_slot && !has_compaction_progress {
+        true
+    } else {
+        false
+    };
+    let allow_barrier = if entry.term == rpc_term && entry.term > prev_term {
+        true
+    } else {
+        false
+    };
+    let allow_headroom = match entry.kind {
+        EntryKind::LeaveJoint(_) | EntryKind::EndLease => true,
+        EntryKind::NoOp | EntryKind::Data => bool_or(allow_barrier, allow_hist),
+        EntryKind::EnterJoint(_) => allow_hist,
+    };
+    if allow_headroom { false } else { true }
+}
+
 fn handle_net_recv(
     state: &mut NodeState,
     from: NodeId,
@@ -2040,9 +2282,9 @@ fn handle_net_recv(
             last_log_idx,
             bypass_leader_stickiness,
         } => {
-            // An active Leader MUST NEVER grant PreVote against itself
+            // D-27 & Bug 17: An active Leader MUST NEVER grant PreVote against itself
             // (even when `bypass_leader_stickiness == true`), whereas followers with a fresh
-            // Leader bypass stickiness for canary/takeover PreVotes.
+            // leader bypass stickiness for canary/takeover PreVotes!
             let leader_fresh = is_leader_fresh(
                 state.volatile.role,
                 state.volatile.current_leader,
@@ -2060,7 +2302,8 @@ fn handle_net_recv(
             let my_idx = state.persisted.log.last_index();
             let cand_ok = log_at_least_as_up_to_date(last_log_term, last_log_idx, my_term, my_idx);
             let membership = state.persisted.log.latest_membership();
-            // Ask the candidate to yield only if this replica can stand for election.
+            // Bug 9: Only advertise `log_more_up_to_date` (which causes the candidate to yield)
+            // if this replica may start an election itself (no damaged slot AND is a voter)!
             let can_lead = bool_and(
                 !state.volatile.removal_latch && state.volatile.role != Role::RecoveringHead,
                 !state.persisted.log.has_any_faulty()
@@ -2085,8 +2328,9 @@ fn handle_net_recv(
                 },
             });
 
-            // A follower with a fresher log can pre-vote immediately
-            // when no active leader needs to be protected.
+            // `RATIS-1265` instant lagging-primary handoff:
+            // If leader is dead (or stickiness bypassed by canary) and OUR log is strictly
+            // fresher AND we may lead, cancel stagger and probe NOW!
             if !has_active_leader
                 && log_more_up_to_date
                 && state.volatile.role == Role::Follower
@@ -2112,7 +2356,7 @@ fn handle_net_recv(
                 let membership = state.volatile.vol_log.latest_membership();
                 if membership.is_quorum(state.volatile.pre_votes_granted) {
                     let target_term = state.volatile.pre_vote_term;
-                    // Propagate canary stickiness bypass into VoteReq.force_transfer.
+                    // Bug 17: Propagate canary stickiness bypass into VoteReq.force_transfer!
                     let force = state.volatile.pre_vote_bypass_stickiness;
                     start_real_election(state, target_term, force, out);
                 }
@@ -2144,7 +2388,7 @@ fn handle_net_recv(
             {
                 return;
             }
-            // CheckQuorum anti-disruption: active Leader or fresh Follower ignores
+            // CheckQuorum anti-disruption (D-27): active Leader or fresh Follower ignores
             // unsolicited VoteReq from removed/partitioned nodes unless cooperative handoff.
             let leader_fresh = is_leader_fresh(
                 state.volatile.role,
@@ -2156,7 +2400,7 @@ fn handle_net_recv(
             );
             let active_leader = !force_transfer && leader_fresh;
             if active_leader || term < state.volatile.staged_term {
-                // Never advertise an unpersisted staged_term on the wire.
+                // D-6 / Rule P1: never advertise an unpersisted staged_term on the wire.
                 if state.persisted.term >= term {
                     out.push(Effect::NetSendControl {
                         to: from,
@@ -2187,7 +2431,7 @@ fn handle_net_recv(
                 state.volatile.last_leader_contact_tick = now.earliest;
             }
 
-            // Persist HardState BEFORE emitting VoteResp.
+            // Rule P1: persist HardState BEFORE emitting VoteResp!
             let persist_id = alloc_persist_id(state);
             out.push(Effect::PersistHardState {
                 persist_id,
@@ -2205,13 +2449,16 @@ fn handle_net_recv(
                     voter_clock: state.volatile.observed_max_clock,
                 },
             );
+
+            // Note: HandleVoteReq trace is emitted at atomic PersistAck(HardState)
+            // when VoteResp leaves, matching UnanimeBase.tla 1-to-1.
         }
         NetMsg::VoteResp {
             term,
             granted,
             voter_clock,
         } => {
-            // Advance the candidate's clock past the voter's reading before taking leadership.
+            // CockroachDB Theorem 4.7: advance local HLC past voter's clock before leading
             advance_observed_clock(state, voter_clock);
             if term > state.volatile.staged_term {
                 become_follower(state, term, 0, now.earliest);
@@ -2230,8 +2477,12 @@ fn handle_net_recv(
                 state.volatile.votes_granted = state.volatile.votes_granted.insert(from);
                 let membership = state.volatile.vol_log.latest_membership();
                 if membership.is_quorum(state.volatile.votes_granted) {
-                    // Leadership also depends on the candidate's own durable vote.
-                    if state.persisted.term == state.volatile.staged_term {
+                    // Only assume leadership once own HardState is durable (unless NC1 mutant)
+                    #[cfg(feature = "fault-injection")]
+                    let unsynced = state.mutants.unsynced_vote;
+                    #[cfg(not(feature = "fault-injection"))]
+                    let unsynced = false;
+                    if unsynced || state.persisted.term == state.volatile.staged_term {
                         become_leader(state, now.earliest, out);
                     }
                 }
@@ -2250,7 +2501,7 @@ fn handle_net_recv(
             leader_commit,
         } => {
             if term < state.volatile.staged_term {
-                // Never advertise an unpersisted staged_term on the wire.
+                // D-6 / Rule P1: never advertise an unpersisted staged_term on the wire.
                 if state.persisted.term >= term {
                     out.push(Effect::NetSendControl {
                         to: from,
@@ -2267,16 +2518,16 @@ fn handle_net_recv(
             }
 
             let term_changed = term > state.volatile.staged_term;
-            // While running a canary PreVote (`pre_vote_bypass_stickiness == true`),
-            // do NOT let the slow leader's same-term heartbeats abort our PreCandidate probe.
+            // Bug 17: While running a canary PreVote (`pre_vote_bypass_stickiness == true`),
+            // do NOT let the slow leader's same-term heartbeats abort our PreCandidate probe!
             if !term_changed
                 && state.volatile.role == Role::PreCandidate
                 && state.volatile.pre_vote_bypass_stickiness
             {
                 return;
             }
-            // Do NOT call `become_follower` (which resets vol_log = persisted.log) on a
-            // same-term AppendReq while in `RecoveringHead`.
+            // D-4: Do NOT call `become_follower` (which resets vol_log = persisted.log) on a
+            // same-term AppendReq while in `RecoveringHead`!
             if term_changed || !is_follower_or_recovering(state.volatile.role) {
                 become_follower(state, term, from, now.earliest);
             } else {
@@ -2297,7 +2548,7 @@ fn handle_net_recv(
                 0
             };
 
-            // Track highest uncapped `leader_commit` observed from valid leaders so
+            // Bug 8: Track highest uncapped `leader_commit` observed from valid leaders so
             // historical `LeaveJoint` entries applied during catch-up never trip `removal_latch`.
             if leader_commit > state.volatile.known_leader_commit {
                 state.volatile.known_leader_commit = leader_commit;
@@ -2305,15 +2556,15 @@ fn handle_net_recv(
 
             match entry {
                 None => {
-                    // Check the term, previous hash, and integrity of the prefix before propagating the commit.
+                    // Heartbeat / commit propagation (P1-8 & D-40c: verify term, prev_hash, and zero faulty prefix)
                     let prev_ok = prev_idx <= state.persisted.log.last_index()
                         && opt_u64_eq_val(state.persisted.log.term_of(prev_idx), prev_term)
                         && opt_u128_eq_val(state.persisted.log.hash_of(prev_idx), prev_hash)
                         && !state.persisted.log.has_faulty_upto(prev_idx);
                     let mut commit_advanced = false;
                     if prev_ok && leader_commit > state.volatile.commit_index {
-                        // Raft Fig. 2 Rule 5: a heartbeat only verifies log match up to
-                        // `prev_idx`, NEVER unverified suffix entries above `prev_idx`.
+                        // Raft Fig. 2 Rule 5 (`D-7b`): a heartbeat only verifies log match up to
+                        // `prev_idx`, NEVER unverified suffix entries above `prev_idx`!
                         let cap = prev_idx;
                         let new_c = if leader_commit < cap {
                             leader_commit
@@ -2325,8 +2576,8 @@ fn handle_net_recv(
                             commit_advanced = true;
                         }
                     }
-                    // If heartbeat failed due to a `.faulty` slot <= prev_idx, report
-                    // lowest_faulty_index so leader backtracks to InstallSnapshot when compacted.
+                    // D-14b: If heartbeat failed due to a `.faulty` slot <= prev_idx, report
+                    // lowest_faulty_index so leader backtracks to InstallSnapshot when compacted!
                     let (conflict_idx, conflict_term) =
                         if !prev_ok && state.persisted.log.has_faulty_upto(prev_idx) {
                             match state.persisted.log.lowest_faulty_index() {
@@ -2349,7 +2600,7 @@ fn handle_net_recv(
                         conflict_idx,
                         conflict_term,
                     };
-                    // Emit AppendResp BEFORE drain_committed_applies so >= 32 applies never drop it.
+                    // D-28: Emit AppendResp BEFORE drain_committed_applies so >= 32 applies never drop it!
                     if hs_pid != 0 {
                         queue_pending_send(state, hs_pid, from, true, resp);
                     } else {
@@ -2363,8 +2614,8 @@ fn handle_net_recv(
                     }
                 }
                 Some(e) => {
-                    // If entry is already covered by our durable snapshot anchor,
-                    // NEVER emit PersistWalEntry; reply idempotently with match_idx = anchor.index.
+                    // P0-#2 / D-15: If entry is already covered by our durable snapshot anchor,
+                    // NEVER emit PersistWalEntry; reply idempotently with match_idx = anchor.index!
                     if e.index > 0 && e.index <= state.persisted.log.anchor.index {
                         let resp = NetMsg::AppendResp {
                             term: state.volatile.staged_term,
@@ -2384,7 +2635,7 @@ fn handle_net_recv(
                     } else if prev_idx > state.persisted.log.anchor.index
                         && state.persisted.log.has_faulty_upto(prev_idx)
                     {
-                        // Never acknowledge or persist past a `.faulty` slot in persisted.log.
+                        // D-5: Never acknowledge or persist past a `.faulty` slot in persisted.log!
                         let fault_idx = match state.persisted.log.lowest_faulty_index() {
                             Some(fi) if fi <= prev_idx => fi,
                             _ => prev_idx,
@@ -2407,8 +2658,8 @@ fn handle_net_recv(
                     } else if state.persisted.term < e.term
                         && state.volatile.pending_wal_writes_len >= MAX_PENDING_WAL
                     {
-                        // HardState persist is still in flight and deferred
-                        // WAL queue is full; reject cleanly so leader retries once HardState syncs.
+                        // Bug 19 backpressure: HardState persist is still in flight and deferred
+                        // WAL queue is full; reject cleanly so leader retries once HardState syncs!
                         let resp = NetMsg::AppendResp {
                             term: state.volatile.staged_term,
                             success: false,
@@ -2425,12 +2676,31 @@ fn handle_net_recv(
                             });
                         }
                     } else {
-                        match state.volatile.vol_log.apply_append_entry(
+                        #[cfg(feature = "fault-injection")]
+                        let bug_trunc = state.mutants.truncate_on_matching_append;
+                        #[cfg(not(feature = "fault-injection"))]
+                        let bug_trunc = false;
+
+                        let outcome = if follower_headroom_blocks_append(
+                            &state.volatile.vol_log,
+                            term,
+                            leader_commit,
+                            state.volatile.commit_index,
                             prev_idx,
                             prev_term,
                             e,
-                            now.earliest,
                         ) {
+                            AppendOutcome::WindowFull
+                        } else {
+                            state.volatile.vol_log.apply_append_entry(
+                                prev_idx,
+                                prev_term,
+                                e,
+                                now.earliest,
+                                bug_trunc,
+                            )
+                        };
+                        match outcome {
                             AppendOutcome::Accepted {
                                 was_matching_duplicate,
                                 truncated_conflict,
@@ -2445,7 +2715,7 @@ fn handle_net_recv(
                                     );
                                 if already_durable {
                                     // Exact entry + prefix is already durably intact on disk:
-                                    // Skip redundant PersistWalEntry.
+                                    // skip redundant PersistWalEntry (D-19 defense-in-depth)!
                                     let mut commit_advanced = false;
                                     if leader_commit > state.volatile.commit_index {
                                         let new_c = if leader_commit < e.index {
@@ -2477,9 +2747,9 @@ fn handle_net_recv(
                                         drain_committed_applies(state, out);
                                     }
                                 } else {
-                                    // Only advance commit_index immediately up to durable verified
+                                    // D-1: Only advance commit_index immediately up to durable verified
                                     // `prev_idx`; defer advancing through `e.index` until PersistAck(Wal)
-                                    // so `become_follower` can never expose an uncommitted conflicting slot.
+                                    // so `become_follower` can never expose an uncommitted conflicting slot!
                                     let mut commit_advanced = false;
                                     if leader_commit > state.volatile.commit_index {
                                         let prev_durable = prev_idx
@@ -2509,9 +2779,9 @@ fn handle_net_recv(
                                             state.volatile.staged_leader_commit = staged_c;
                                         }
                                     }
-                                    // Set `truncate_suffix` ONLY when `vol_log` truncated a
+                                    // Bug 4: Set `truncate_suffix` ONLY when `vol_log` truncated a
                                     // conflicting entry OR `persisted.log` holds an intact entry of a
-                                    // different term at `e.index` (never on appends, duplicates, or repairs).
+                                    // different term at `e.index` (never on appends, duplicates, or repairs!).
                                     let pers_conflict = bool_and(
                                         !state.persisted.log.is_faulty(e.index),
                                         opt_u64_ne_val(
@@ -2524,9 +2794,9 @@ fn handle_net_recv(
                                     if truncated_conflict {
                                         prune_pending_wal_writes(state);
                                     }
-                                    // Follower NEVER sends AppendResp(ok)
+                                    // Rule P3 & Rule P5 (Bug 19): Follower NEVER sends AppendResp(ok)
                                     // before local WAL PersistAck, AND NEVER emits PersistWalEntry before
-                                    // `persisted.term >= e.term`.
+                                    // `persisted.term >= e.term`!
                                     let persist_id = alloc_persist_id(state);
                                     emit_or_defer_wal_write(
                                         state,
@@ -2580,6 +2850,31 @@ fn handle_net_recv(
                                 out.push(Effect::SafeHalt { reason });
                             }
                             AppendOutcome::WindowFull => {
+                                // Even when the new entry cannot fit yet, a matching durable
+                                // predecessor still proves committed prefix progress so the
+                                // follower can apply and compact to free window slots.
+                                let prev_ok = prev_idx <= state.persisted.log.last_index()
+                                    && opt_u64_eq_val(
+                                        state.persisted.log.term_of(prev_idx),
+                                        prev_term,
+                                    )
+                                    && opt_u128_eq_val(
+                                        state.persisted.log.hash_of(prev_idx),
+                                        prev_hash,
+                                    )
+                                    && !state.persisted.log.has_faulty_upto(prev_idx);
+                                let mut commit_advanced = false;
+                                if prev_ok && leader_commit > state.volatile.commit_index {
+                                    let new_c = if leader_commit < prev_idx {
+                                        leader_commit
+                                    } else {
+                                        prev_idx
+                                    };
+                                    if new_c > state.volatile.commit_index {
+                                        state.volatile.commit_index = new_c;
+                                        commit_advanced = true;
+                                    }
+                                }
                                 let resp = NetMsg::AppendResp {
                                     term: state.volatile.staged_term,
                                     success: false,
@@ -2595,11 +2890,16 @@ fn handle_net_recv(
                                         msg: resp,
                                     });
                                 }
+                                if commit_advanced {
+                                    drain_committed_applies(state, out);
+                                }
                             }
                         }
                     }
                 }
             }
+            // Note: HandleAppendReq trace is emitted at atomic PersistAck(Wal)
+            // when AppendResp leaves, matching UnanimeBase.tla 1-to-1.
         }
         NetMsg::AppendResp {
             term,
@@ -2669,8 +2969,8 @@ fn handle_net_recv(
                 let back = if conflict_idx == 0 {
                     1
                 } else if conflict_idx == anchor_idx && conflict_term == anchor_term {
-                    // Follower already matches at our compacted anchor; advance to anchor+1
-                    // instead of looping forever on InstallSnapshot(anchor).
+                    // P1-1: follower already matches at our compacted anchor; advance to anchor+1
+                    // instead of looping forever on InstallSnapshot(anchor)!
                     conflict_idx.saturating_add(1)
                 } else if conflict_idx > anchor_idx
                     && conflict_idx < p.next_index
@@ -2695,7 +2995,7 @@ fn handle_net_recv(
             target,
             last_log_idx,
         } => {
-            // Enforce removal_latch, RecoveringHead, and zero faulty slots before takeover
+            // P1-7: enforce removal_latch, RecoveringHead, and zero faulty slots before takeover
             if target == state.cfg.self_id
                 && !state.volatile.removal_latch
                 && state.volatile.role != Role::RecoveringHead
@@ -2733,7 +3033,7 @@ fn handle_net_recv(
             if snap_term_changed || !is_follower_or_recovering(state.volatile.role) {
                 become_follower(state, term, from, now.earliest);
             } else {
-                // Refresh leader liveness & election timer during snapshot transfer
+                // D-16a: Refresh leader liveness & election timer during snapshot transfer
                 state.volatile.current_leader = from;
                 state.volatile.last_leader_contact_tick = now.earliest;
                 reset_election_deadline(state, now.earliest, 0);
@@ -2772,11 +3072,11 @@ fn handle_net_recv(
                     return;
                 }
             }
-            // Handle redundant and outdated snapshots before staging a write.
+            // P1-1, D-14a & Bug 3b (`SPEC.md:198`):
             // - If follower already holds an intact durable prefix through `anchor.index`,
             //   short-circuit and reply `match_idx: anchor.index`.
             // - If `anchor.index < commit_index` (outdated snapshot with a damaged slot at/below
-            //   `anchor.index`), NEVER stage a snapshot that would drop committed entries above it.
+            //   `anchor.index`), NEVER stage a snapshot that would drop committed entries above it!
             if anchor.index <= state.volatile.commit_index {
                 if anchor.index <= state.persisted.log.last_index()
                     && !state.persisted.log.has_faulty_upto(anchor.index)
@@ -2804,15 +3104,15 @@ fn handle_net_recv(
                     return;
                 }
             }
-            // Do NOT overwrite an in-flight staged InstallSnapshot covering >= anchor.index
-            // (prevents duplicate per-tick resends from corrupting staged_snapshot_id).
+            // D-13: Do NOT overwrite an in-flight staged InstallSnapshot covering >= anchor.index
+            // (prevents duplicate per-tick resends from corrupting staged_snapshot_id!).
             if state.volatile.staged_snapshot_id != 0
                 && state.volatile.staged_snapshot_anchor.index >= anchor.index
             {
                 return;
             }
-            // Stage the received anchor
-            // and emit PersistSnapshot BEFORE mutating in-memory log.
+            // P0-4 & crash-safe persistence order (`etcd#10219`): stage exact received anchor
+            // and emit PersistSnapshot BEFORE mutating in-memory log!
             let persist_id = alloc_persist_id(state);
             state.volatile.staged_snapshot_id = persist_id;
             state.volatile.staged_snapshot_anchor = anchor;
@@ -2820,9 +3120,9 @@ fn handle_net_recv(
             out.push(Effect::PersistSnapshot { persist_id, anchor });
         }
         NetMsg::CtrlRepairReq { term: _, index } => {
-            // NEVER return false Nack for compacted (<= anchor.index) or staged
+            // P0-3 & D-10: NEVER return false Nack for compacted (<= anchor.index) or staged
             // vol_log slots, and do NOT report a transiently unsynced vol_log slot as Faulty
-            // (defer reply so peer retries once WAL fsync finishes instead of SafeHalting).
+            // (defer reply so peer retries once WAL fsync finishes instead of SafeHalting!).
             if index > state.persisted.log.anchor.index
                 && !state.persisted.log.is_faulty(index)
                 && !state.volatile.vol_log.is_faulty(index)
@@ -2865,10 +3165,10 @@ fn handle_net_recv(
             }
             match status {
                 CtrlSlotStatus::Compacted => {
-                    // A peer already compacted this committed slot. If THIS node is the
+                    // Bug 10: A peer already compacted this committed slot. If THIS node is the
                     // Leader holding the damaged slot (and hasn't compacted locally), step down so
                     // a healthy peer can lead and deliver `InstallSnapshot` — never wedge with a
-                    // full log window.
+                    // full log window!
                     if state.volatile.role == Role::Leader {
                         become_follower(state, state.volatile.staged_term, 0, now.earliest);
                     }
@@ -2877,7 +3177,7 @@ fn handle_net_recv(
                     if e.index != index || e.term == 0 {
                         return;
                     }
-                    // NEVER let CTRL repair a faulty slot without known term and
+                    // Bug 1 & D-7b: NEVER let CTRL repair a faulty slot without known term and
                     // entry_hash (lost-header placeholder `(0, 0)`); only a leader `AppendReq` or
                     // `InstallSnapshot` may repair an unknown-header slot! Also check the ENTRY's
                     // own term and hash against the known header, never the sender's current term.
@@ -2893,10 +3193,11 @@ fn handle_net_recv(
                         None => return,
                         _ => {}
                     }
-                    // Validate against `persisted.log`, stage repair
+                    // P1-#3 / D-7a, D-12 & Bug 5: Validate against `persisted.log`, stage repair
                     // ONLY in `vol_log`, and emit `PersistWalEntry { truncate_suffix: false }`.
-                    // Preserve the leader’s local timestamp so a repair cannot renew an
-                    // expired lease during a partition. Other replicas use the repair time.
+                    // Bug 5: When a Leader repairs one of its OWN faulty slots, preserve existing
+                    // `local_ts` instead of bumping to `now` (prevents renewing an expired Mode B
+                    // lease on a partitioned old leader while keeping D-12 for non-leaders!).
                     if state.persisted.log.can_repair_faulty_slot(e) {
                         let repaired = if state.volatile.role == Role::Leader {
                             state.volatile.vol_log.repair_faulty_slot(e)
@@ -2913,11 +3214,11 @@ fn handle_net_recv(
                     }
                 }
                 CtrlSlotStatus::Nack => {
-                    // Require `nack.term > min_term`, where
+                    // Bug 2 (3-node AND 5/7-node safe): Require `nack.term > min_term`, where
                     // `min_term` is the highest entry term at or above `index` (or `staged_term`
-                    // If the tail has an unbounded lost-header slot). A peer strictly above
+                    // if the tail has an unbounded lost-header slot). A peer strictly above
                     // `min_term` cannot accept any leader from `<= min_term`, and any commit in
-                    // a higher term `> min_term` cannot rely on this replica's copy at `index`.
+                    // a higher term `> min_term` cannot rely on this replica's copy at `index`!
                     let (max_t, unbounded_unknown) = state.persisted.log.max_term_from(index);
                     let min_term = if unbounded_unknown || max_t == 0 {
                         if state.volatile.staged_term > max_t {
@@ -2934,7 +3235,7 @@ fn handle_net_recv(
                         if index > state.volatile.commit_index
                             && membership.is_nack_quorum(state.volatile.ctrl_query.nack_peers)
                         {
-                            // Proven uncommitted by joint-aware quorum_nack_prepare -> safe to truncate.
+                            // Proven uncommitted by joint-aware quorum_nack_prepare -> safe to truncate!
                             state
                                 .persisted
                                 .log
@@ -2962,7 +3263,7 @@ fn handle_net_recv(
                             }
                         }
                     } else {
-                        // A lower-term Nack CANNOT count toward truncation `nack_quorum`,
+                        // D-8: A lower-term Nack CANNOT count toward truncation `nack_quorum`,
                         // but if enough voters already reported `Faulty` that no `nack_quorum`
                         // can ever exist AND all voters have replied, fail closed (`SafeHalt`).
                         let all_v = membership.all_voters();
@@ -3018,7 +3319,7 @@ fn handle_persist_ack(
 ) {
     match kind {
         PersistAckKind::HardState { term, voted_for } => {
-            // Monotonic HardState lattice — never overwrite a persisted vote with 0
+            // D-7a: Monotonic HardState lattice — never overwrite a persisted vote with 0
             // on an out-of-order same-term PersistHardState completion.
             if term > state.persisted.term {
                 state.persisted.term = term;
@@ -3029,10 +3330,10 @@ fn handle_persist_ack(
             {
                 state.persisted.voted_for = voted_for;
             }
-            // Release deferred WAL writes now that `persisted.term` updated.
+            // Bug 19 (Rule P5): Release deferred WAL writes now that `persisted.term` updated!
             flush_pending_wal_writes(state, out);
-            // Release HardState-bound messages AND any WAL-cleared messages now that
-            // persisted.term >= min_persisted_term.
+            // P0-6: Release HardState-bound messages AND any WAL-cleared messages now that
+            // persisted.term >= min_persisted_term!
             flush_pending_sends_after_hardstate(state, persist_id, out);
 
             #[cfg(feature = "trace")]
@@ -3044,7 +3345,7 @@ fn handle_persist_ack(
                 None
             };
 
-            // If Candidate already collected a quorum while HardState was syncing, lead now.
+            // If Candidate already collected a quorum while HardState was syncing, lead now!
             if state.volatile.role == Role::Candidate
                 && state.persisted.term == state.volatile.staged_term
             {
@@ -3064,8 +3365,8 @@ fn handle_persist_ack(
         } => {
             // Reject stale WAL completions whose (index, term) no longer matches vol_log,
             // OR where `vol_log[durable_index]` was reverted back to a `.faulty` placeholder
-            // by an intervening `become_follower` (prevents self-repairing with hollow metadata).
-            // Free any pending_sends bound to this stale persist_id so slots never leak.
+            // by an intervening `become_follower` (prevents self-repairing with hollow metadata!).
+            // P1-4: Free any pending_sends bound to this stale persist_id so slots never leak.
             if !opt_u64_eq_val(state.volatile.vol_log.term_of(durable_index), durable_term)
                 || state.volatile.vol_log.is_faulty(durable_index)
             {
@@ -3077,8 +3378,8 @@ fn handle_persist_ack(
             if vol_last < state.persisted.log.last_index() {
                 state.persisted.log.truncate_tail_to(vol_last);
             }
-            // Apply in-place CTRL `.faulty` slot repair BEFORE the divergence
-            // scan so repairing a placeholder (`term=0`) slot NEVER truncates intact suffix entries.
+            // P0-#1 & P1-#3: Apply in-place CTRL `.faulty` slot repair BEFORE the D-8 divergence
+            // scan so repairing a placeholder (`term=0`) slot NEVER truncates intact suffix entries!
             let pre_repair_cand = if state.persisted.log.is_faulty(durable_index)
                 && !state.volatile.vol_log.is_faulty(durable_index)
             {
@@ -3099,9 +3400,9 @@ fn handle_persist_ack(
             } else {
                 vol_last
             };
-            // Truncate ANY genuinely conflicting suffix in persisted.log where term diverged
+            // D-8: Truncate ANY genuinely conflicting suffix in persisted.log where term diverged
             // from vol_log across persisted.log, WITHOUT treating a pending compatible repair of
-            // another `.faulty` placeholder slot as a conflict.
+            // another `.faulty` placeholder slot as a conflict!
             let mut scan = state.persisted.log.anchor.index.saturating_add(1);
             let mut diverge_at: Option<LogIndex> = None;
             let pers_last = state.persisted.log.last_index();
@@ -3157,11 +3458,11 @@ fn handle_persist_ack(
                     .unwrap_or(now.latest);
                 let _ = state.persisted.log.repair_faulty_slot_with_ts(e, local_t);
             }
-            // Recompute RecoveringHead role & lowest faulty slot strictly AFTER WAL sync.
+            // P1-3: Recompute RecoveringHead role & lowest faulty slot strictly AFTER WAL sync!
             refresh_recovery_role(state);
 
-            // Release follower AppendResp(ok) ONLY if persisted.term >= msg.term;
-            // otherwise clear persist_id=0 so PersistAck(HardState) releases it.
+            // P0-6: Release follower AppendResp(ok) ONLY if persisted.term >= msg.term;
+            // otherwise clear persist_id=0 so PersistAck(HardState) releases it!
             flush_pending_sends_after_wal(state, persist_id, out);
 
             if state.volatile.role == Role::Leader && NodeSet::valid_id(state.cfg.self_id) {
@@ -3177,8 +3478,8 @@ fn handle_persist_ack(
                 }
                 try_advance_commit_and_apply(state, now, out);
             } else {
-                // Advance follower commit_index up to staged_leader_commit ONLY now that
-                // persisted.log has durably applied through durable_index.
+                // D-1: Advance follower commit_index up to staged_leader_commit ONLY now that
+                // persisted.log has durably applied through durable_index!
                 if state.volatile.staged_leader_commit > state.volatile.commit_index {
                     let dur_last = state.persisted.log.last_index();
                     let cap = if durable_index < dur_last {
@@ -3205,11 +3506,17 @@ fn handle_persist_ack(
             }
         }
         PersistAckKind::Snapshot { anchor_index } => {
-            // If the acknowledgement matches the staged snapshot, install its exact anchor.
-            // For local compaction, never advance beyond the applied index.
-            // Known metadata permits compaction over committed and applied damaged slots.
-            // Include the retry history at the snapshot boundary.
+            #[cfg(feature = "fault-injection")]
+            let bug_keep_tail = state.mutants.stale_snapshot_keep_tail;
+            #[cfg(not(feature = "fault-injection"))]
+            let bug_keep_tail = false;
 
+            // P0-4, D-13, Bug 13, Bug 10 & Bug 6:
+            // - If this ack matches the currently staged InstallSnapshot, install the exact
+            //   received `SnapshotAnchor` verbatim.
+            // - Otherwise (local compaction), IGNORE any confirmation for `anchor_index > applied_index`
+            //   (Bug 13: a host compacts ONLY what it has applied!), allow compacting past committed
+            //   & applied faulty slots with known metadata (Bug 10), and embed `dedup_ring` (Bug 6)!
             let (new_anchor, reply_to) = if persist_id == state.volatile.staged_snapshot_id
                 && state.volatile.staged_snapshot_id != 0
                 && state.volatile.staged_snapshot_anchor.index == anchor_index
@@ -3224,7 +3531,7 @@ fn handle_persist_ack(
                     Some(a) => (a, 0),
                     None => {
                         // Clear matching `staged_compaction_index` so a rejected or superseded
-                        // local compaction ack cannot stick future snapshot refreshes.
+                        // local compaction ack cannot stick future Bug 20 snapshot refreshes.
                         if state.volatile.staged_compaction_index != 0
                             && anchor_index >= state.volatile.staged_compaction_index
                         {
@@ -3248,44 +3555,47 @@ fn handle_persist_ack(
             } else {
                 false
             };
-            // Restore client deduplication ring from snapshot anchor (replacing if
+            // Bug 6 & P0-1: Restore client deduplication ring from snapshot anchor (replacing if
             // snapshot advances >= prev_applied, or starting from the older `new_anchor.dedup_ring`
             // and replaying newer `state.volatile.dedup` chronologically on top so newer entries
-            // are NEVER evicted by older snapshot records).
-            if new_anchor.index >= prev_applied {
-                state.volatile.dedup = new_anchor.dedup_ring;
-                state.persisted.dedup = new_anchor.dedup_ring;
-            } else if !new_anchor.dedup_ring.is_empty() {
-                let mut merged = new_anchor.dedup_ring;
-                let cur_dedup = state.volatile.dedup;
-                let start = if cur_dedup.len() == crate::types::MAX_DEDUP_ENTRIES {
-                    cur_dedup.cursor()
-                } else {
-                    0
-                };
-                let mut di = 0;
-                while di < cur_dedup.len() {
-                    let idx = (start + di) % crate::types::MAX_DEDUP_ENTRIES;
-                    if let Some(de) = cur_dedup.get(idx) {
-                        merged.record(de.client_id, de.seq_no, de.applied_index);
+            // are NEVER evicted by older snapshot records!). Ignore stale snapshots that do not
+            // advance `persisted.log.anchor.index`.
+            if new_anchor.index > state.persisted.log.anchor.index {
+                if new_anchor.index >= prev_applied {
+                    state.volatile.dedup = new_anchor.dedup_ring;
+                    state.persisted.dedup = new_anchor.dedup_ring;
+                } else if !new_anchor.dedup_ring.is_empty() {
+                    let mut merged = new_anchor.dedup_ring;
+                    let cur_dedup = state.volatile.dedup;
+                    let start = if cur_dedup.len() == crate::types::MAX_DEDUP_ENTRIES {
+                        cur_dedup.cursor()
+                    } else {
+                        0
+                    };
+                    let mut di = 0;
+                    while di < cur_dedup.len() {
+                        let idx = (start + di) % crate::types::MAX_DEDUP_ENTRIES;
+                        if let Some(de) = cur_dedup.get(idx) {
+                            merged.record(de.client_id, de.seq_no, de.applied_index);
+                        }
+                        di += 1;
                     }
-                    di += 1;
+                    state.volatile.dedup = merged;
+                    state.persisted.dedup = merged;
                 }
-                state.volatile.dedup = merged;
-                state.persisted.dedup = merged;
             }
 
-            // Compact persisted.log and vol_log independently — NEVER overwrite
-            // vol_log = persisted.log (which would erase leader's forwarded suffix).
+            // P0-5: Compact persisted.log and vol_log independently — NEVER overwrite
+            // vol_log = persisted.log (which would erase leader's forwarded suffix!).
             state
                 .persisted
                 .log
-                .install_snapshot(new_anchor, now.earliest);
+                .install_snapshot(new_anchor, bug_keep_tail, now.earliest);
             state
                 .volatile
                 .vol_log
-                .install_snapshot(new_anchor, now.earliest);
-            // Drop any deferred WAL writes now compacted or superseded by the snapshot.
+                .install_snapshot(new_anchor, bug_keep_tail, now.earliest);
+            // P0-2: Drop any deferred WAL writes now compacted or superseded by the snapshot.
             prune_pending_wal_writes(state);
             if new_anchor.index >= state.volatile.staged_compaction_index {
                 state.volatile.staged_compaction_index = 0;
@@ -3302,12 +3612,17 @@ fn handle_persist_ack(
             if anchor_index > state.volatile.applied_index {
                 state.volatile.applied_index = anchor_index;
             }
-            // Snapshot covering faulty slots clears RecoveringHead / advances target.
+            // P1-3: Snapshot covering faulty slots clears RecoveringHead / advances target.
             refresh_recovery_role(state);
 
-            // The snapshot covers the prefix up to and including its anchor.
+            // Close `etcd#22442`: truncate WAL strictly `idx <= anchor_index`
+            let truncate_upto = if bug_keep_tail {
+                anchor_index.saturating_sub(1)
+            } else {
+                anchor_index
+            };
             out.push(Effect::TruncateWal {
-                upto_index: anchor_index,
+                upto_index: truncate_upto,
             });
             if !new_anchor
                 .membership
@@ -3325,7 +3640,7 @@ fn handle_persist_ack(
             {
                 state.volatile.removal_latch = true;
             }
-            // Acknowledge received InstallSnapshot to leader once durable.
+            // P1-1 & P0-6: Acknowledge received InstallSnapshot to leader once durable!
             if reply_to != 0 {
                 let resp = NetMsg::AppendResp {
                     term: state.volatile.staged_term,
@@ -3353,14 +3668,20 @@ fn handle_local_corrupt_slot(
     is_proven_torn_tail: bool,
     out: &mut StepEffects,
 ) {
-    // Proven torn-tail truncation is ONLY legal at the exact tail
-    // `index == persisted.log.last_index()` for uncommitted slots on non-Leaders.
+    #[cfg(feature = "fault-injection")]
+    let bug_trunc = state.mutants.truncate_corrupt_tail;
+    #[cfg(not(feature = "fault-injection"))]
+    let bug_trunc = false;
+
+    // P0-5 & D-44c: Proven torn-tail truncation is ONLY legal at the exact tail
+    // `index == persisted.log.last_index()` for uncommitted slots on non-Leaders!
     let allow_proven_trunc = is_proven_torn_tail
         && index == state.persisted.log.last_index()
         && index > state.volatile.commit_index
         && state.volatile.role != Role::Leader;
 
-    if allow_proven_trunc {
+    if allow_proven_trunc || (bug_trunc && index == state.persisted.log.last_index()) {
+        // Proven uncommitted torn tail (all 5 TigerBeetle conditions) OR NC2 mutant: truncate
         state
             .persisted
             .log
@@ -3370,12 +3691,15 @@ fn handle_local_corrupt_slot(
             .vol_log
             .truncate_tail_to(index.saturating_sub(1));
         prune_pending_wal_writes(state);
+        if bug_trunc && state.volatile.commit_index >= index {
+            state.volatile.commit_index = index.saturating_sub(1);
+        }
         refresh_recovery_role(state);
         return;
     }
 
     // CTRL safe rule: mark `.faulty`, NEVER truncate locally, stop voting if uncommitted,
-    // and query peers for hash-verified repair or `quorum_nack_prepare`.
+    // and query peers for hash-verified repair or `quorum_nack_prepare`!
     if state.persisted.log.mark_faulty(index) {
         state.volatile.vol_log.mark_faulty(index);
         prune_pending_wal_writes(state);
@@ -3403,6 +3727,10 @@ fn handle_local_corrupt_slot(
 }
 
 fn can_commit_under_lease_guard(state: &NodeState, now: ClockInterval) -> bool {
+    #[cfg(feature = "fault-injection")]
+    if state.mutants.skip_lease_commit_deferral {
+        return true;
+    }
     let cur_term = state.volatile.staged_term;
     // Planned EndLease handover skips deferral wait
     if state.volatile.end_lease_committed_term.saturating_add(1) == cur_term
@@ -3488,7 +3816,7 @@ fn try_advance_commit_and_apply_inner(
             out.push_trace(make_trace(state, "ReplicateExisting", candidate_commit, 0));
         }
 
-        // Scan newly committed entries `(old_commit + 1)..=candidate_commit` for
+        // P1-5 & Bug 7: Scan newly committed entries `(old_commit + 1)..=candidate_commit` for
         // EnterJoint / EndLease / LeaveJoint, and decide step-down & RemovalLatch strictly from
         // the NEWEST committed configuration (`membership_at(candidate_commit)`):
         // - Step down if not in `all_voters()`
@@ -3531,7 +3859,7 @@ fn try_advance_commit_and_apply_inner(
         );
 
         if should_step_down {
-            // Demoted learner steps down from Leader but KEEPS RemovalLatch open.
+            // Bug 7: Demoted learner steps down from Leader but KEEPS RemovalLatch open!
             // Close RemovalLatch ONLY when absent from `all_members()` in both newest committed
             // and latest log configuration.
             if !newest_committed_cfg
@@ -3543,7 +3871,7 @@ fn try_advance_commit_and_apply_inner(
             }
             become_follower(state, state.volatile.staged_term, 0, now.earliest);
         } else {
-            // AutoLeave MUST enforce LSU == MaxLSU when Liveness Fabric is enabled.
+            // D-24: AutoLeave MUST enforce LSU == MaxLSU when Liveness Fabric is enabled!
             match pending_leave {
                 Some(joint_cfg)
                     if state.volatile.vol_log.latest_membership().is_joint()
@@ -3595,7 +3923,7 @@ fn update_departure_notices(
     }
 }
 
-/// Deliver committed entries to local state machine ONLY up to
+/// Rule P4: Deliver committed entries to local state machine ONLY up to
 /// `min(commit_index, persisted.log.last_index())`, with retry-invariant dedup.
 fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
     let durable_cap = state.persisted.log.last_index();
@@ -3605,9 +3933,14 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
         durable_cap
     };
 
+    #[cfg(feature = "fault-injection")]
+    let disable_dedup = state.mutants.disable_client_dedup;
+    #[cfg(not(feature = "fault-injection"))]
+    let disable_dedup = false;
+
     while state.volatile.applied_index < target {
         if !out.has_room() {
-            // NEVER silently drop ApplyCommitted when StepEffects is full;
+            // P0-0: NEVER silently drop ApplyCommitted when StepEffects is full;
             // leave applied_index intact so subsequent ticks drain remaining entries.
             break;
         }
@@ -3617,23 +3950,27 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
             break;
         }
         if let Some(entry) = state.persisted.log.get(next) {
-            // Never apply a persisted slot whose term was already
+            // D-8 defense-in-depth: never apply a persisted slot whose term was already
             // superseded in `vol_log` while awaiting WAL persistence of the newer entry.
             if !opt_u64_eq_val(state.volatile.vol_log.term_of(next), entry.term) {
                 break;
             }
-            // A replayed post-snapshot entry at its own recorded `first_idx == next`
-            // is NOT a duplicate; only a LATER index `next > first_idx` is a duplicate retry.
-            let is_duplicate = opt_u64_lt(
-                state.volatile.dedup.lookup(entry.client_id, entry.seq_no),
-                next,
-            );
-            if !is_duplicate {
+            // D-22: A replayed post-snapshot entry at its own recorded `first_idx == next`
+            // is NOT a duplicate; only a LATER index `next > first_idx` is a duplicate retry!
+            let is_duplicate = if disable_dedup {
+                false
+            } else {
+                opt_u64_lt(
+                    state.volatile.dedup.lookup(entry.client_id, entry.seq_no),
+                    next,
+                )
+            };
+            if !is_duplicate && !disable_dedup {
                 state
                     .volatile
                     .dedup
                     .record(entry.client_id, entry.seq_no, next);
-                // Mirror dedup ring into PersistedState so crash-restart preserves dedup.
+                // P0-7: Mirror dedup ring into PersistedState so crash-restart preserves dedup!
                 state
                     .persisted
                     .dedup
@@ -3658,11 +3995,11 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
         }
     }
 
-    // Close sticky RemovalLatch ONLY for the NEWEST configuration committed
+    // Bug 7, Bug 8 & P1-1: Close sticky RemovalLatch ONLY for the NEWEST configuration committed
     // by the leader once caught up (`applied_index == commit_index >= known_leader_commit`), AND
     // only when that committed `LeaveJoint` genuinely transitioned `self_id` from member -> non-member
     // (never for stale historical `LeaveJoint` entries replayed during late-joiner catch-up,
-    // remove-and-readd, or multi-entry restart replay, and never for demoted learners).
+    // remove-and-readd, or multi-entry restart replay, and never for demoted learners!).
     if state.volatile.commit_index > 0
         && state.volatile.applied_index == state.volatile.commit_index
         && state.volatile.commit_index >= state.volatile.known_leader_commit

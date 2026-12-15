@@ -76,15 +76,15 @@ supports. Replica 1 can propose terms 1, 8, 15 and so on. Replica 4 gets
 4, 11, 18. Those sequences stay the same as voters join and leave.
 A candidate still needs votes to win.
 
-We used Lean 4 to prove that distinct valid IDs choose different terms
-when the counter has room for another full step of seven. We also proved
-that while both voter sets are active, every accepted quorum has a
-majority in each set. A separate proof shows that a follower cannot
-authorize a local read under a lease.
+We used Lean 4 (`proofs/lean/Proofs.lean`) to prove that distinct valid IDs
+choose different terms when the counter has room for another full step of
+seven. We also proved that while both voter sets are active, every accepted
+quorum has a majority in each set. A separate proof shows that a follower
+cannot authorize a local read under a lease.
 
 These proofs cover specific kernel decisions. The host supplies a clock
 that meets the configured drift or uncertainty bound and acknowledges
-writes only after they are durable.
+writes only after they are durable. The crates build without Lean.
 
 ### Why one replica keeps five copies of its vote
 

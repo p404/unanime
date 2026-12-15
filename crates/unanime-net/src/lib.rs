@@ -1,12 +1,6 @@
-//! Binary frames and per-peer queues for Unanime.
-//!
-//! Use [`encode_envelope`] and [`decode_envelope`] with a transport that
-//! carries complete frames. For byte streams, [`write_frame`] and
-//! [`read_frame`] handle framing. Both paths use separate CRC32C checksums
-//! for the header and payload.
-//!
-//! [`DualLanePeerRouter`] lets a sender prioritize heartbeats and votes
-//! over queued log entries.
+//! `unanime-net` — Zero-`protoc`, `#![forbid(unsafe_code)]` binary wire codec,
+//! dual-lane control/data peer queues, fail-slow `ShadowProbe` framing, and
+//! stream I/O helpers for `unanime`.
 
 #![forbid(unsafe_code)]
 

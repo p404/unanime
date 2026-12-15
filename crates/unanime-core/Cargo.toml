@@ -16,5 +16,11 @@ unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
 unanime-storage = { version = "0.1.0", path = "../unanime-storage" }
 unanime-net = { version = "0.1.0", path = "../unanime-net" }
 
+[target.'cfg(loom)'.dependencies]
+loom = "0.7"
+
+[dev-dependencies]
+shuttle = "0.8"
+
 [lints]
 workspace = true

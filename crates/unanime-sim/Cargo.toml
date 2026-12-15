@@ -1,0 +1,19 @@
+[package]
+name = "unanime-sim"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.100"
+license = "Apache-2.0"
+publish = false
+description = "In-memory protocol test harness, fault injection, and reaching negative controls for Unanime."
+
+[dependencies]
+unanime-kernel = { path = "../unanime-kernel", features = ["trace", "fault-injection"] }
+
+[dev-dependencies]
+proptest = "1"
+proptest-state-machine = "0.5"
+stateright = "0.31"
+
+[lints]
+workspace = true

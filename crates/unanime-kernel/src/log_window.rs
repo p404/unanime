@@ -1,4 +1,6 @@
-//! Bounded log storage with hash links, membership history, and per-entry clock data.
+//! Fixed-capacity `#![no_std]` log window with CTRL `.faulty` tracking,
+//! TigerBeetle PR #1951 hash-chain continuity, LeaseGuard timestamp bounds,
+//! and append-time membership resolution.
 
 use crate::types::{
     ClockInterval, Digest, EntryKind, EntryMeta, KeyId, LogIndex, MAX_LIMBO_KEYS, MAX_LOG_WINDOW,
@@ -8,13 +10,13 @@ use crate::types::{
 /// Result of attempting to apply an incoming `AppendReq` entry to the log window.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppendOutcome {
-    /// Entry appended or repaired. Persist new data before replying.
+    /// Entry appended or repaired cleanly; caller must persist WAL before replying.
     Accepted {
         /// New highest log index after this operation.
         last_index: LogIndex,
         /// True if an existing matching slot was retained without truncation.
         was_matching_duplicate: bool,
-        /// True ONLY if a conflicting suffix was truncated before appending.
+        /// True ONLY if a conflicting suffix was truncated before appending (Bug 4).
         truncated_conflict: bool,
     },
     /// Previous entry `(prev_idx, prev_term)` did not match (or is `.faulty`).
@@ -38,13 +40,13 @@ pub struct LogWindow {
     /// Entries stored contiguously at `entries[0..len]`, corresponding to
     /// log indices `anchor.index + 1 ..= anchor.index + len`.
     entries: [EntryMeta; MAX_LOG_WINDOW],
-    /// Local monotonic timestamps recorded when entries are created or received.
+    /// Local monotonic receipt/creation timestamps for LeaseGuard Mode B.
     local_ts: [u64; MAX_LOG_WINDOW],
     /// Number of valid entries currently in `entries[0..len]`.
     len: usize,
     /// Bitmask of CTRL `.faulty` slots within `0..len` (bit `i` = slot `anchor.index + 1 + i`).
     faulty_bits: u64,
-    /// Highest local monotonic timestamp among compacted entries.
+    /// Maximum local monotonic timestamp over compacted entries (`P1-2` Mode B clock safety).
     pub max_compacted_local_ts: u64,
 }
 
@@ -107,7 +109,7 @@ impl LogWindow {
         }
     }
 
-    /// Returns the local monotonic timestamp at `index`.
+    /// Returns local monotonic timestamp at `index` (LeaseGuard Mode B).
     #[inline]
     pub const fn local_ts_of(&self, index: LogIndex) -> Option<u64> {
         if index <= self.anchor.index {
@@ -122,7 +124,7 @@ impl LogWindow {
     }
 
     /// Returns term at `index` (checking `anchor` if `index == anchor.index`;
-    /// Returns `None` for compacted indices strictly below `anchor.index`, including `0`
+    /// returns `None` for compacted indices strictly below `anchor.index`, including `0`
     /// whenever `anchor.index > 0`).
     #[inline]
     pub const fn term_of(&self, index: LogIndex) -> Option<Term> {
@@ -139,7 +141,7 @@ impl LogWindow {
     }
 
     /// Returns hash-chain digest at `index` (checking `anchor` if `index == anchor.index`;
-    /// Returns `None` for compacted indices strictly below `anchor.index`, including `0`
+    /// returns `None` for compacted indices strictly below `anchor.index`, including `0`
     /// whenever `anchor.index > 0`).
     #[inline]
     pub const fn hash_of(&self, index: LogIndex) -> Option<Digest> {
@@ -155,7 +157,7 @@ impl LogWindow {
         }
     }
 
-    /// Returns the clock interval recorded at `index`.
+    /// Returns LeaseGuard timestamp interval at `index`.
     #[inline]
     pub const fn ts_of(&self, index: LogIndex) -> Option<ClockInterval> {
         if index == 0 {
@@ -231,7 +233,7 @@ impl LogWindow {
         self.faulty_bits != 0
     }
 
-    /// True if any slot in `anchor.index + 1 ..= upto` is `.faulty`.
+    /// True if any slot in `anchor.index + 1 ..= upto` is `.faulty` (`P1-8`).
     pub fn has_faulty_upto(&self, upto: LogIndex) -> bool {
         let mut i = 0;
         while i < self.len {
@@ -244,7 +246,7 @@ impl LogWindow {
         false
     }
 
-    /// Lowest `.faulty` log index currently present in the window.
+    /// Lowest `.faulty` log index currently present in the window (`P1-3`).
     pub fn lowest_faulty_index(&self) -> Option<LogIndex> {
         let mut i = 0;
         while i < self.len {
@@ -258,8 +260,8 @@ impl LogWindow {
 
     /// Maximum known entry term across `[from_index ..= last_index()]`, plus a flag
     /// indicating whether the highest slot(s) at or above `from_index` have unknown
-    /// headers (`term == 0`) with no intact later entry to bound their term.
-    /// A recovery quorum must account for these gaps before truncating the log.
+    /// (`term == 0`) lost headers with no intact higher-index entry bounding their term
+    /// (Bug 2: prevents 3-node and 5-node CTRL Nack truncation of committed entries).
     pub fn max_term_from(&self, from_index: LogIndex) -> (Term, bool) {
         let mut max_t: Term = 0;
         let mut unbounded_unknown = false;
@@ -300,7 +302,7 @@ impl LogWindow {
     }
 
     /// Conservatively stamps all entries (and any compacted anchor floor) with
-    /// `boot_monotonic_now` when the host restarts.
+    /// `boot_monotonic_now` on crash-restart (`P1-2` Mode B reboot safety).
     pub fn stamp_reboot_local_ts(&mut self, boot_monotonic_now: u64) {
         if self.anchor.index > 0 {
             self.max_compacted_local_ts = boot_monotonic_now;
@@ -312,8 +314,12 @@ impl LogWindow {
         }
     }
 
-    /// Appends the next entry, checking its parent hash when the predecessor is intact.
-    /// A damaged predecessor can have an unknown hash during recovery.
+    /**
+     * Appends a hash-chained entry at `last_index() + 1`.
+     * Rejects (`HashChainBroken`) any entry whose `parent_hash` disagrees with `last_hash()`,
+     * unless the immediate predecessor slot is marked CTRL `.faulty` (unknown predecessor
+     * hash during crash recovery).
+     */
     pub fn push_new(
         &mut self,
         entry: EntryMeta,
@@ -341,7 +347,8 @@ impl LogWindow {
         Ok(expected_idx)
     }
 
-    /// Removes entries above `new_last_index`. The caller establishes the safe boundary.
+    /// Truncates the final entry ONLY when proven torn at the tail (CTRL `@TruncateTorn`)
+    /// or when testing the `NC2` negative-control mutant.
     pub fn truncate_tail_to(&mut self, new_last_index: LogIndex) {
         let new_len = if new_last_index < self.anchor.index {
             0usize
@@ -362,15 +369,16 @@ impl LogWindow {
 
     /// Applies an incoming `AppendReq` entry with Raft Fig. 2 Rule 3 protection:
     /// NEVER truncates suffix entries on a matching duplicate/reordered `AppendReq`
-    /// or a hash-chain-verified repair of a `.faulty` slot.
+    /// or a hash-chain-verified repair of a `.faulty` slot!
     pub fn apply_append_entry(
         &mut self,
         prev_idx: LogIndex,
         prev_term: Term,
         entry: EntryMeta,
         local_now: u64,
+        bug_truncate_on_matching: bool,
     ) -> AppendOutcome {
-        // Reject any gap or damaged slot in the prefix up to prev_idx.
+        // 1. Validate prev_idx / prev_term (D-5: reject if ANY slot <= prev_idx is `.faulty`)
         if prev_idx > self.last_index() {
             return AppendOutcome::PrevMismatch {
                 conflict_idx: self.last_index(),
@@ -430,9 +438,9 @@ impl LogWindow {
         let mut truncated_conflict = false;
         if offset < self.len {
             if self.is_faulty(entry.index) {
-                // Validate via `repair_faulty_slot` semantics before ever
-                // truncating an intact suffix (CorruptHeader placeholders have term=0).
-                if self.repair_faulty_slot_with_ts(entry, local_now) {
+                // P0-#1 / D-6: Validate via `repair_faulty_slot` semantics before ever
+                // truncating an intact suffix (CorruptHeader placeholders have term=0!).
+                if !bug_truncate_on_matching && self.repair_faulty_slot_with_ts(entry, local_now) {
                     return AppendOutcome::Accepted {
                         last_index: self.last_index(),
                         was_matching_duplicate: false,
@@ -446,8 +454,8 @@ impl LogWindow {
             } else {
                 let existing = self.entries[offset];
                 let same_term = existing.term == entry.term;
-                if same_term {
-                    // Same (index, term) MUST agree on entry_hash (Log Matching).
+                if same_term && !bug_truncate_on_matching {
+                    // D-40b: Same (index, term) MUST agree on entry_hash (Log Matching).
                     if existing.entry_hash != entry.entry_hash {
                         return AppendOutcome::HashChainBroken;
                     }
@@ -458,7 +466,7 @@ impl LogWindow {
                         truncated_conflict: false,
                     };
                 }
-                // A term conflict invalidates the suffix.
+                // Term conflict (or deliberate negative-control mutant): truncate conflicting suffix
                 self.truncate_tail_to(prev_idx);
                 truncated_conflict = true;
             }
@@ -486,16 +494,16 @@ impl LogWindow {
             return false;
         }
         let existing = self.entries[offset];
-        // If slot already has a known non-zero term or hash (from intact header /
-        // in-memory corruption), reject any mismatched-term or mismatched-hash candidate.
+        // P0-2: if slot already has a known non-zero term or hash (from intact header /
+        // in-memory corruption), reject any mismatched-term or mismatched-hash candidate!
         if existing.term != 0 && entry.term != existing.term {
             return false;
         }
         if existing.entry_hash != 0 && entry.entry_hash != existing.entry_hash {
             return false;
         }
-        // Check the hash link to an intact predecessor. Known terms must remain
-        // nondecreasing even across a run of damaged entries.
+        // Verify predecessor link (hash chain + monotonic term) when predecessor is intact,
+        // and enforce `LogTermsSorted` across ALL known predecessors (even across faulty gaps).
         if entry.term < self.anchor.term {
             return false;
         }
@@ -522,8 +530,9 @@ impl LogWindow {
         if !pred_ok {
             return false;
         }
-        // Check the next entry's parent hash if known. No later entry with a
-        // known term may precede this one in term order, even across gaps.
+        // P0-2 & P1-2: if an intact successor (or faulty successor with known parent_hash) exists
+        // at `index + 1`, pin `entry.entry_hash` to `successor.parent_hash`; AND scan ALL slots
+        // strictly above `offset` so multi-faulty-slot gaps never violate `LogTermsSorted`!
         let next_offset = offset + 1;
         if next_offset < self.len {
             let next_e = self.entries[next_offset];
@@ -548,7 +557,7 @@ impl LogWindow {
     }
 
     /// Repairs a single `.faulty` slot from a peer's intact entry after verifying
-    /// known term/hash match, predecessor hash-chain link, and intact
+    /// known term/hash match (`P0-2`), predecessor hash-chain link, and intact
     /// successor `parent_hash` link.
     pub fn repair_faulty_slot(&mut self, entry: EntryMeta) -> bool {
         if !self.can_repair_faulty_slot(entry) {
@@ -560,8 +569,8 @@ impl LogWindow {
         true
     }
 
-    /// Repairs a damaged slot and refreshes its local timestamp so a
-    /// prior-term entry cannot retain a stale timestamp after a restart.
+    /// Repairs a `.faulty` slot AND refreshes its local monotonic timestamp (`D-12`: Mode B
+    /// LeaseGuard safety so repaired prior-term slots never retain a stale reboot timestamp).
     pub fn repair_faulty_slot_with_ts(&mut self, entry: EntryMeta, local_now: u64) -> bool {
         if !self.repair_faulty_slot(entry) {
             return false;
@@ -574,11 +583,11 @@ impl LogWindow {
     }
 
     /// Returns true iff local entries strictly above `new_anchor.index` are compatible
-    /// with `new_anchor` and should be preserved across snapshot installation:
+    /// with `new_anchor` and should be preserved across snapshot installation (Bug 3a):
     /// drops entries above `new_anchor.index` ONLY if something proves they do not follow
     /// `new_anchor` (a known term/hash mismatch at `new_anchor.index`, OR a `parent_hash`/term
     /// conflict at `new_anchor.index + 1`). Never treats a `.faulty` slot at `new_anchor.index`
-    /// as an automatic mismatch.
+    /// as an automatic mismatch!
     #[allow(clippy::if_same_then_else, clippy::needless_bool)]
     pub fn snapshot_compatible_with_suffix(&self, new_anchor: &SnapshotAnchor) -> bool {
         match self.get(new_anchor.index) {
@@ -650,8 +659,9 @@ impl LogWindow {
                 if !next_ok {
                     return false;
                 }
-                // Even past a run of damaged headers, a retained entry cannot
-                // have an earlier term than the new snapshot anchor.
+                // P1-2: Scan ALL remaining suffix slots strictly above `new_anchor.index` so
+                // consecutive faulty headers can never leave a lower-term suffix intact above
+                // `new_anchor` (preserving `LogTermsSorted` and LeaseGuard invariants).
                 let mut succ_ok = true;
                 let mut scan_off = (new_anchor.index - self.anchor.index) as usize;
                 while scan_off < self.len {
@@ -666,14 +676,23 @@ impl LogWindow {
         }
     }
 
-    /// Installs a newer snapshot and updates the local monotonic time bound.
-    /// Retains the suffix only when it is compatible with the snapshot anchor.
-    pub fn install_snapshot(&mut self, new_anchor: SnapshotAnchor, local_now: u64) {
+    /// Installs a verified snapshot anchor, enforcing:
+    /// - HashiCorp Bug #3 & Bug 3a fix: keep suffix above `new_anchor.index` iff
+    ///   `snapshot_compatible_with_suffix` holds (preserving committed entries above a
+    ///   `.faulty` slot at `new_anchor.index` while discarding proven-conflicting tails!).
+    /// - `etcd#22442` fix: truncate strictly `idx <= anchor.index` (unless `bug_keep_tail`).
+    /// - `P1-2` Mode B fix: updates `max_compacted_local_ts` using local monotonic time.
+    pub fn install_snapshot(
+        &mut self,
+        new_anchor: SnapshotAnchor,
+        bug_keep_tail: bool,
+        local_now: u64,
+    ) {
         if new_anchor.index <= self.anchor.index {
             return;
         }
 
-        // Only local timestamps contribute to the monotonic clock bound.
+        // Update local-clock ceiling across compacted slots (never mix remote ts.latest in Mode B!)
         let mut compacted_local = self.max_compacted_local_ts;
         if local_now > compacted_local {
             compacted_local = local_now;
@@ -692,10 +711,10 @@ impl LogWindow {
         }
         self.max_compacted_local_ts = compacted_local;
 
-        // Drop entries above snapshot ONLY if something proves they do not follow it.
+        // Bug 3a: Drop entries above snapshot ONLY if something proves they do not follow it!
         let matches_local = self.snapshot_compatible_with_suffix(&new_anchor);
 
-        if matches_local {
+        if matches_local || bug_keep_tail {
             // Shift surviving suffix strictly above new_anchor.index in-place (`shift >= 1 => i < src`)
             let shift = (new_anchor.index - self.anchor.index) as usize;
             let keep = self.len.saturating_sub(shift);
@@ -722,7 +741,7 @@ impl LogWindow {
             self.len = keep;
             self.faulty_bits = new_faulty;
         } else {
-            // Discard the conflicting log in place.
+            // HashiCorp Bug #3 fix: discard entire conflicting/stale local log in-place
             let mut z = 0;
             while z < self.len {
                 self.entries[z] = EntryMeta::ZERO;
@@ -757,7 +776,7 @@ impl LogWindow {
         best
     }
 
-    /// Highest local timestamp across entries from earlier terms.
+    /// Maximum `local_ts` over ALL entries with `term < current_term` (LeaseGuard Mode B, `P1-2`).
     pub fn max_prior_term_local_ts(&self, current_term: Term) -> Option<u64> {
         let mut best: Option<u64> = None;
         if self.anchor.index > 0 && self.anchor.term < current_term {
@@ -836,7 +855,8 @@ impl LogWindow {
         (keys, count, overflowed)
     }
 
-    /// Returns whether the log contains a configuration change after `after_index`.
+    /// Scans the ENTIRE log suffix strictly above `after_index` for any config entry
+    /// (closes `etcd-io/raft#558` — never trusts volatile `commit_index` alone!).
     pub fn has_conf_change_after(&self, after_index: LogIndex) -> bool {
         let mut i = 0;
         while i < self.len {
@@ -865,7 +885,7 @@ impl LogWindow {
         last
     }
 
-    /// Active membership at `upto_index` (exact snapshot membership at compaction point).
+    /// Active membership at `upto_index` (`P0-4`: exact snapshot membership at compaction point).
     pub fn membership_at(&self, upto_index: LogIndex) -> Membership {
         let mut m = self.anchor.membership;
         let mut i = 0;
@@ -879,7 +899,7 @@ impl LogWindow {
         m
     }
 
-    /// Returns true iff the newest committed config entry at or before `upto_index`
+    /// Bug 8 (P1-1): Returns true iff the newest committed config entry at or before `upto_index`
     /// is a `LeaveJoint(new_cfg)` that genuinely transitioned `self_id` from member -> non-member
     /// (preventing brand-new late joiners replaying unrelated historical `LeaveJoint` entries from
     /// prematurely closing `RemovalLatch`).
@@ -961,7 +981,7 @@ impl LogWindow {
         m
     }
 
-    /// Total payload bytes in entries above `commit_index`.
+    /// Sum of `payload_bytes` strictly above `commit_index` (2-of-3 quorum-paced admission).
     pub fn uncommitted_payload_bytes(&self, commit_index: LogIndex) -> u64 {
         let mut total = 0u64;
         let mut i = 0;

@@ -1,6 +1,6 @@
-//! Little-endian wire format for replica messages.
+//! Zero-`protoc`, deterministic little-endian binary wire codec for `unanime-net`.
 //!
-//! # Frame layout
+//! Frame layout:
 //! ```text
 //! [0..4]   magic = b"UNAN"
 //! [4]      version = 1
@@ -28,20 +28,20 @@ pub const WIRE_MAGIC: [u8; 4] = *b"UNAN";
 pub const WIRE_VERSION: u8 = 1;
 /// Fixed header size in bytes (16 bytes metadata + 4 bytes header CRC32C).
 pub const FRAME_HEADER_LEN: usize = 20;
-/// Default upper bound on the encoded payload, including consensus metadata (8 MiB).
+/// Default maximum single streaming WAL payload (8 MiB; covers 52 KiB–2 MiB frames with margin).
 pub const DEFAULT_MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 /// Encoded size of a single `(client_id, seq_no, applied_index)` dedup ring entry in bytes (`3 × u64`).
 pub const DEDUP_ENTRY_WIRE_BYTES: usize = 24;
 /// Maximum encoded size of a `DedupRingWire` payload (`2 + MAX_DEDUP_ENTRIES * 24 = 1538` bytes).
 pub const MAX_DEDUP_RING_WIRE_BYTES: usize = 2 + MAX_DEDUP_ENTRIES * DEDUP_ENTRY_WIRE_BYTES;
 
-/// Queue selection for an outbound frame.
+/// Transport traffic priority lane (Layer 4 slow-follower isolation).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Lane {
-    /// Priority traffic such as heartbeats, votes, acknowledgements, and probes.
+    /// Priority control lane: heartbeats, PreVote/Vote, AppendResp, TakeoverHandoff, CTRL repair, ShadowProbe.
     Control = 0,
-    /// Bulk traffic such as log entries, snapshots, and repairs carrying payloads.
+    /// Bulk data lane: AppendReq entries with payloads, InstallSnapshot transfers.
     Data = 1,
 }
 
@@ -49,15 +49,15 @@ pub enum Lane {
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WirePayload {
-    /// Consensus message and any associated payload bytes.
+    /// Consensus protocol message plus optional streaming WAL/snapshot payload bytes.
     Consensus { msg: NetMsg, body: Vec<u8> },
-    /// Probe sent between followers to measure network and disk latency.
+    /// Avicenna/ADR follower-pair fail-slow canary probe (never routed through leader).
     ShadowProbe {
         probe_id: u64,
         sender_ts_us: u64,
         sender_scratch_fsync_us: u64,
     },
-    /// Probe reply with the responder's disk sync latency and commit index.
+    /// Reply to `ShadowProbe` proving follower-pair liveness and independent NVMe latency.
     ShadowProbeAck {
         probe_id: u64,
         sender_ts_us: u64,
@@ -75,12 +75,16 @@ pub struct WireEnvelope {
     pub payload: WirePayload,
 }
 
-/// Client deduplication ring used in snapshot anchors.
+/// Compact fixed-size wire view of a `MAX_DEDUP_ENTRIES` (64-entry) client deduplication ring
+/// prepared for `SnapshotAnchor` wire serialization (Bug 6).
 ///
-/// The first two bytes encode the active length and next write cursor.
-/// They are followed by `len` little-endian tuples of three `u64` values
-/// (`client_id`, `seq_no`, `applied_index`). The decoder fills inactive
-/// slots with zeros. See [`Self::is_valid`] for the cursor bounds.
+/// Wire layout (`2..=MAX_DEDUP_RING_WIRE_BYTES` bytes, little-endian):
+/// - `[0]` `len: u8` (`0..=MAX_DEDUP_ENTRIES`)
+/// - `[1]` `cursor: u8` (`0..MAX_DEDUP_ENTRIES`; MUST equal `len` whenever `len < MAX_DEDUP_ENTRIES`)
+/// - `[2..2 + 24 * len]` active `(client_id: u64, seq_no: u64, applied_index: u64)` tuples
+///
+/// Only the `len` active entries are transmitted on the wire; inactive trailing slots
+/// `entries[len..MAX_DEDUP_ENTRIES]` are zero-filled deterministically on decode.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DedupRingWire {
     /// Fixed 64-entry `(client_id, seq_no, applied_index)` ring buffer.
@@ -101,8 +105,9 @@ impl DedupRingWire {
         }
     }
 
-    /// Checks that `len <= MAX_DEDUP_ENTRIES` and `cursor < MAX_DEDUP_ENTRIES`.
-    /// Until the ring fills, the cursor must equal the active length.
+    /// Returns `true` iff `len` and `cursor` obey the fixed-size ring invariants:
+    /// `len <= MAX_DEDUP_ENTRIES`, `cursor < MAX_DEDUP_ENTRIES`, and
+    /// `cursor == len` whenever `len < MAX_DEDUP_ENTRIES`.
     #[inline]
     pub const fn is_valid(&self) -> bool {
         self.len <= MAX_DEDUP_ENTRIES
@@ -139,7 +144,7 @@ impl Default for DedupRingWire {
     }
 }
 
-/// Errors from frame encoding, decoding, or stream I/O.
+/// Binary codec and transport error taxonomy.
 #[derive(Debug)]
 pub enum NetError {
     Io(std::io::Error),
@@ -188,8 +193,7 @@ impl From<std::io::Error> for NetError {
     }
 }
 
-/// Encodes one complete frame with CRC32C checksums for its header and payload.
-/// Keep the encoded payload within the receiver's limit and the `u32` length field.
+/// Encodes `env` into a complete length-prefixed, CRC32C-verified binary frame.
 pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
     let mut payload_buf = Vec::with_capacity(128);
     let tag: u16 = match &env.payload {
@@ -240,7 +244,7 @@ pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
     frame
 }
 
-/// Checks the header and payload size, then returns `(from, to, lane, tag, body_len)`.
+/// Decodes a verified 20-byte frame header into `(from, to, lane, tag, body_len)`.
 pub fn decode_header(
     hdr: &[u8; FRAME_HEADER_LEN],
     max_body_bytes: usize,
@@ -307,8 +311,11 @@ pub fn decode_envelope(frame: &[u8], max_body_bytes: usize) -> Result<WireEnvelo
     })
 }
 
-/// Decodes exactly one payload of the given type.
-/// Returns [`NetError::TrailingBytes`] for unconsumed bytes after the payload.
+/**
+ * Decodes a framed message payload, rejecting any unparsed trailing bytes.
+ * `decode_payload` consumes 100% of `bytes` and returns `Err(NetError::TrailingBytes)`
+ * if any unparsed trailing bytes remain after decoding a message.
+ */
 pub fn decode_payload(tag: u16, bytes: &[u8]) -> Result<WirePayload, NetError> {
     let mut cur = Cursor::new(bytes);
     let payload = match tag {
@@ -626,8 +633,13 @@ fn decode_membership(cur: &mut Cursor<'_>) -> Result<Membership, NetError> {
     ))
 }
 
-/// Validates the ring length and cursor with [`DedupRingWire::is_valid`],
-/// then appends the two-byte header and only the active entries to `out`.
+/*
+ * `encode_dedup_ring_into` and `decode_dedup_ring` strictly enforce `len <= 64`,
+ * `cursor < 64`, and `cursor == len` when `len < 64`, transmitting only the `len` active
+ * entries on the wire and rejecting truncated or trailing bytes without panicking.
+ */
+/// Appends a compact, strictly validated binary encoding of `ring` into `out`.
+/// Encodes only the `ring.len` active entries (`2 + 24 * ring.len` bytes total).
 pub fn encode_dedup_ring_into(ring: &DedupRingWire, out: &mut Vec<u8>) -> Result<(), NetError> {
     if !ring.is_valid() {
         return Err(NetError::InvalidDedupRing {
@@ -680,7 +692,7 @@ pub fn decode_dedup_ring(bytes: &[u8]) -> Result<DedupRingWire, NetError> {
     Ok(ring)
 }
 
-/// Reads a ring from a standalone buffer or the middle of a snapshot anchor.
+/// Cursor-based `DedupRingWire` decoder used by `decode_dedup_ring` and `decode_snapshot_anchor` (Bug 6).
 fn decode_dedup_ring_cursor(cur: &mut Cursor<'_>) -> Result<DedupRingWire, NetError> {
     let raw_len = cur.read_u8()?;
     let raw_cursor = cur.read_u8()?;

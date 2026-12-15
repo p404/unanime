@@ -15,5 +15,10 @@ include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
 unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
 unanime-storage = { version = "0.1.0", path = "../unanime-storage" }
 
+[dev-dependencies]
+proptest = "1"
+ephyra = "0.0.1"
+bolero = "0.13"
+
 [lints]
 workspace = true

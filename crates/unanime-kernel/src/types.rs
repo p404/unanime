@@ -1,4 +1,9 @@
-//! Fixed-size protocol types and limits for one consensus group.
+//! Core fixed-size, zero-allocation value types for `unanime-kernel`.
+//!
+//! Designed strictly inside the Rust subset verified simultaneously by
+//! Verus, Aeneas/Lean 4, Kani CBMC, and Stateright:
+//! - `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap allocation
+//! - Plain integer/struct/enum types, deterministic ordering, no floats, no `HashMap`
 
 /// Maximum replicas supported in a single consensus group (covers 3-AZ and 5/7-node configs,
 /// including joint-consensus transition headroom).
@@ -8,7 +13,15 @@ pub const MAX_PEERS: usize = 7;
 /// Committed entries older than this window live in durable WAL / snapshots.
 pub const MAX_LOG_WINDOW: usize = 64;
 
-/// Maximum number of distinct keys tracked when a leader inherits a lease.
+/// Slots reserved at the top of [`MAX_LOG_WINDOW`] for control entries
+/// (`LeaveJoint`, `EndLease`) and a new leader's first current-term entry
+/// after a restart or election.
+pub const LOG_WINDOW_CONTROL_HEADROOM: usize = 8;
+
+const _: () =
+    assert!(LOG_WINDOW_CONTROL_HEADROOM > 0 && LOG_WINDOW_CONTROL_HEADROOM < MAX_LOG_WINDOW);
+
+/// Maximum distinct limbo keys tracked during LeaseGuard Mode A inherited-lease handover.
 pub const MAX_LIMBO_KEYS: usize = 64;
 
 /// Maximum dedup records retained in the kernel's deterministic client-session ring.
@@ -20,7 +33,7 @@ pub const MAX_STEP_EFFECTS: usize = 32;
 /// Maximum outbound messages held waiting for a single `PersistAck` barrier.
 pub const MAX_PENDING_SENDS: usize = 16;
 
-/// Maximum WAL writes deferred while awaiting `PersistAck(HardState)`.
+/// Maximum WAL writes deferred while awaiting `PersistAck(HardState)` (`SPEC.md:89-90`, Bug 19).
 pub const MAX_PENDING_WAL: usize = 16;
 
 /// 1-based replica identifier (`0` is reserved for `None`).
@@ -35,20 +48,20 @@ pub type LogIndex = u64;
 /// Monotonic persistence barrier identifier correlating `Effect::Persist*` with `Input::PersistAck`.
 pub type PersistId = u64;
 
-/// Logical key used to detect conflicts with prior-term writes.
+/// Logical key identifier for LeaseGuard limbo-region conflict checking.
 pub type KeyId = u64;
 
-/// Client session identifier used to recognize retries.
+/// Retry-invariant client session identifier (closes Bodega Bug #2 & Holt Q2).
 pub type ClientId = u64;
 
 /// Per-client monotonic command sequence number.
 pub type SeqNo = u64;
 
-/// 128-bit digest used for payload checks and links between log entries.
+/// 128-bit cryptographic/CRC hash anchor (entry digest & hash-chain parent link).
 pub type Digest = u128;
 
 /// Bounded-uncertainty timestamp interval (`[earliest, latest]` containing true time).
-/// For a local monotonic clock, both endpoints equal the reading in ticks.
+/// In Mode B (local monotonic timer), `earliest == latest == monotonic_ticks`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash, Default)]
 pub struct ClockInterval {
     /// Lower bound on true time (ticks/microseconds).
@@ -58,7 +71,7 @@ pub struct ClockInterval {
 }
 
 impl ClockInterval {
-    /// Creates a timestamp with identical lower and upper bounds.
+    /// Constructs a point monotonic timestamp (Mode B or exact virtual time).
     #[inline]
     pub const fn exact(t: u64) -> Self {
         Self {
@@ -81,14 +94,14 @@ impl ClockInterval {
     }
 }
 
-/// Clock assumptions for authorizing local reads.
+/// Clock regime governing LeaseGuard read leases.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ClockMode {
-    /// The supplied interval bounds the current time on a shared clock.
-    /// An inherited lease can cover keys unaffected by pending writes.
+    /// Mode A: bounded-uncertainty clocks (AWS TimeSync / ClockBound).
+    /// Supports 0-RTT leader reads + inherited limbo-region reads across failover.
     BoundedUncertainty,
-    /// A local monotonic clock with bounded drift over the lease duration.
-    /// A local read requires a commit in the current term.
+    /// Mode B: local monotonic timers only (drift bound `drift_epsilon` over `lease_delta`).
+    /// Supports 0-RTT leader reads for own-term commits only; inherited reads forbidden.
     LocalMonotonic,
 }
 
@@ -108,9 +121,9 @@ pub enum Role {
 }
 
 impl Role {
-    /// Stable name of the replica role.
+    /// Canonical string name matching `UnanimeBase.tla`.
     #[inline]
-    pub const fn as_str(self) -> &'static str {
+    pub const fn as_tla_str(self) -> &'static str {
         match self {
             Self::Follower => "Follower",
             Self::PreCandidate => "PreCandidate",
@@ -174,7 +187,7 @@ impl NodeSet {
         }
     }
 
-    /// Returns whether this set contains `id`.
+    /// Tests membership of `id`.
     #[inline]
     pub const fn contains(self, id: NodeId) -> bool {
         if Self::valid_id(id) {
@@ -184,7 +197,7 @@ impl NodeSet {
         }
     }
 
-    /// Number of members in the set.
+    /// Number of members in the set (pure bitwise popcount; zero opaque axioms for Aeneas).
     #[inline]
     pub const fn len(self) -> usize {
         let mut x = self.bits;
@@ -334,7 +347,7 @@ impl Membership {
 
     /// Returns true iff `nack_peers` contains a CTRL negative-ack quorum of
     /// `voters_old`, and if in Joint Consensus (`C_old,new`), ALSO of `voters_new`.
-    /// Every peer counted is strictly intersected with its voting set.
+    /// Every peer counted is strictly intersected with its voting set (`P0-3`).
     #[allow(clippy::needless_bool)]
     #[inline]
     pub const fn is_nack_quorum(self, nack_peers: NodeSet) -> bool {
@@ -365,9 +378,9 @@ impl Membership {
 pub enum EntryKind {
     /// Application data payload (identified externally by `payload_digest` & `key_hint`).
     Data,
-    /// Initial entry for a leader or renewal of a read lease.
+    /// Leader initial no-op or idle LeaseGuard renewal.
     NoOp,
-    /// Ends the lease for a planned leadership transfer.
+    /// Planned handover lease termination (`LeaseGuard` §5.1).
     EndLease,
     /// Joint Consensus entry (`C_old -> (C_old, C_new)`).
     EnterJoint(Membership),
@@ -376,7 +389,7 @@ pub enum EntryKind {
 }
 
 /// Fixed-size log entry metadata tracked inside `unanime-kernel`.
-/// The kernel stores metadata. The host manages the payload bytes.
+/// Bulk payload bytes stay zero-copy in `unanime-core` / `unanime-storage`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct EntryMeta {
     /// 1-based log index.
@@ -387,13 +400,13 @@ pub struct EntryMeta {
     pub parent_hash: Digest,
     /// Entry hash covering `(index, term, parent_hash, payload_digest, ts, client_id, seq_no)`.
     pub entry_hash: Digest,
-    /// Digest of the payload bytes supplied by the host.
+    /// External payload digest (bulk frame CRC/BLAKE3).
     pub payload_digest: Digest,
-    /// Payload size in bytes for per-peer and uncommitted write limits.
+    /// Payload size in bytes (for Layer 1/2 flow-control accounting).
     pub payload_bytes: u32,
-    /// Clock interval at the time of the proposal.
+    /// LeaseGuard timestamp interval captured at proposal time.
     pub ts: ClockInterval,
-    /// Key affected by the write. Zero conservatively covers all keys.
+    /// Optional key hint for LeaseGuard Mode A limbo-region conflict checking (`0` = none/all).
     pub key_hint: KeyId,
     /// Retry-invariant client session id (`0` = control entry).
     pub client_id: ClientId,
@@ -421,7 +434,7 @@ impl EntryMeta {
 
     /// Deterministic non-cryptographic mixing hash for kernel hash-chain integrity
     /// (`entry_hash = mix(index, term, parent_hash, payload_digest, ts, client_id, seq_no)`).
-    /// Storage adapters check the payload bytes separately.
+    /// Storage adapters additionally verify full CRC32C/BLAKE3 over payload bytes.
     pub const fn compute_hash(
         index: LogIndex,
         term: Term,
@@ -444,7 +457,7 @@ impl EntryMeta {
     }
 
     /// Full metadata hash covering `compute_hash` PLUS `payload_bytes`, `key_hint`, and `kind`
-    /// (distinguishes `NoOp`, `EndLease`, `EnterJoint`, `LeaveJoint`, and `Data` entries).
+    /// (`D-40`: distinguishes `NoOp`, `EndLease`, `EnterJoint`, `LeaveJoint`, and `Data` entries).
     #[allow(clippy::too_many_arguments)]
     pub const fn compute_full_hash(
         index: LogIndex,
@@ -521,7 +534,7 @@ impl DedupEntry {
     };
 }
 
-/// Deterministic fixed-size client-session deduplication ring.
+/// Deterministic fixed-size client-session deduplication ring (closes Bodega Bug #2, Holt Q2, Bug 6).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DedupRing {
     entries: [DedupEntry; MAX_DEDUP_ENTRIES],
@@ -660,14 +673,14 @@ impl Default for DedupRing {
     }
 }
 
-/// Durable log checkpoint with membership, lease bounds, and client retry state.
+/// Durable snapshot & hash-chain anchor (TigerBeetle PR #1951 + LeaseGuard §3.2 + Bug 6 dedup).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SnapshotAnchor {
     /// Highest log index included in the snapshot (`0` if none).
     pub index: LogIndex,
     /// Term of the entry at `index`.
     pub term: Term,
-    /// Committed entry hash at `index` (must equal `entry[index + 1].parent_hash`).
+    /// Committed entry hash at `index` (must equal `entry[index + 1].parent_hash`!).
     pub entry_hash: Digest,
     /// Parent hash of the entry at `index`.
     pub parent_hash: Digest,
@@ -679,25 +692,25 @@ pub struct SnapshotAnchor {
     pub max_compacted_ts_latest: u64,
     /// Membership active at `index`.
     pub membership: Membership,
-    /// Deterministic client-session dedup ring at `index`.
+    /// Deterministic client-session dedup ring at `index` (Bug 6).
     pub dedup_ring: DedupRing,
 }
 
-/// Decision on serving a read locally under a leader lease.
+/// Result of authorizing a 0-RTT linearizable read (`LeaseGuard`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ReadAuth {
-    /// The leader may serve the read at `read_index` without contacting peers.
+    /// Authorized for immediate 0-RTT local read at `read_index`.
     LocalImmediate {
         /// Exact committed index to serve the read against.
         read_index: LogIndex,
     },
-    /// Pending entries from a prior term may affect this key. Defer the read
-    /// or obtain a separate quorum decision.
+    /// Mode A inherited lease is active, but `key` was modified in the limbo region
+    /// `(commit_index, last_prior_term_index]`; caller must wait or fall back to ReadIndex.
     LimboBlocked {
         /// Current leader term waiting for its first own-term commit.
         wait_term: Term,
     },
-    /// The replica has no lease that authorizes this read.
+    /// No active read lease; caller should fall back to 1-RTT quorum ReadIndex.
     NoLease,
 }
 
@@ -706,22 +719,50 @@ pub enum ReadAuth {
 pub struct KernelConfig {
     /// Local replica ID (`1..=MAX_PEERS`).
     pub self_id: NodeId,
-    /// Clock assumptions used for local reads and lease expiration.
+    /// Clock regime (Mode A bounded-uncertainty vs Mode B local monotonic).
     pub clock_mode: ClockMode,
     /// Leader lease duration `Delta` (in clock ticks).
     pub lease_delta: u64,
-    /// Maximum local monotonic clock drift over `lease_delta`.
+    /// Maximum clock drift `epsilon` over `lease_delta` (used in Mode B).
     pub drift_epsilon: u64,
     /// Base failure-detection silence window `T_detect` (in clock ticks).
     pub detect_ticks: u64,
-    /// Delay in ticks between successive election ranks.
+    /// Deterministic rank stagger `Delta_rank` (2-3x RTT, << `detect_ticks`).
     pub rank_stagger_ticks: u64,
-    /// Maximum total payload bytes in uncommitted entries on the leader.
+    /// Maximum uncommitted payload bytes admitted on leader (2-of-3 quorum-paced).
     pub max_uncommitted_bytes: u64,
-    /// Maximum number of in-flight entries per follower.
+    /// Maximum in-flight entries per follower (Layer 1 count bound).
     pub max_inflight_msgs: u16,
-    /// Soft limit on in-flight payload bytes per follower.
+    /// Maximum in-flight payload bytes per follower (Layer 1 soft byte bound).
     pub max_inflight_bytes: u64,
-    /// Whether CockroachDB-style `LivenessProvider` fortification is active.
+    /// Whether CockroachDB-style `LivenessProvider` fortification is active (V2).
     pub liveness_fabric_enabled: bool,
+}
+
+/// Reaching negative-control mutant switches (ONLY compiled under `--features fault-injection`).
+#[cfg(feature = "fault-injection")]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
+pub struct FaultMutants {
+    /// Holt #1 / `etcd#551`: emit `RequestVote` before `PersistHardState` completes.
+    pub unsynced_vote: bool,
+    /// Holt #2 / `etcd#22442`: truncate WAL at `idx > snap.index` instead of `idx <= snap.index`.
+    pub stale_snapshot_keep_tail: bool,
+    /// Holt #3 / `etcd#12359`: allow direct `Voter -> None` removal bypassing Joint Consensus.
+    pub allow_direct_voter_removal: bool,
+    /// Holt #4 / `etcd#533`: allow singleton 0-RTT read before committing a current-term entry.
+    pub singleton_read_before_commit: bool,
+    /// LeaseGuard NC3: skip prior-term commit deferral `Delta`.
+    pub skip_lease_commit_deferral: bool,
+    /// LeaseGuard NC4: ignore limbo region during inherited lease reads.
+    pub ignore_limbo_region: bool,
+    /// CTRL NC2: naively truncate corrupt uncommitted tail instead of marking `.faulty`.
+    pub truncate_corrupt_tail: bool,
+    /// Forward-before-sync NC6 (`etcd#12257`): leader counts unsynced entry toward quorum.
+    pub self_count_before_sync: bool,
+    /// Raft Fig. 2 Rule 3 (caught by our own Phase-0 TLC!): truncate suffix on matching duplicate Append.
+    pub truncate_on_matching_append: bool,
+    /// Holt #5 / Bodega Bug #2: disable client `(client_id, seq_no)` deduplication.
+    pub disable_client_dedup: bool,
+    /// Holt #6 / `KAFKA-15489`: disable leader `CheckQuorum` step-down.
+    pub disable_check_quorum: bool,
 }

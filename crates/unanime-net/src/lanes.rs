@@ -1,9 +1,12 @@
-//! Separate queues for control messages and bulk data, with limits per peer.
+//! Dual-lane bounded per-peer queues (Layer 4 slow-follower isolation).
 //!
-//! [`DualLanePeerRouter::pop_next`] drains a peer's control queue before
-//! returning data. If the data queue fills, the router drops new data for
-//! that peer and returns [`EnqueueOutcome::DroppedSlowPeer`]. A full control
-//! queue evicts its oldest message to make room for the next one.
+//! - **Control lane** is strictly prioritized ahead of bulk **Data lane** frames
+//!   so heartbeats, PreVote/Vote, `TakeoverHandoff`, `CtrlRepair`, and fail-slow
+//!   `ShadowProbe` messages are never head-of-line blocked behind 2 MiB WAL payloads.
+//! - When a slow follower's **Data lane** exceeds `max_data_msgs` or `max_data_bytes`,
+//!   new data frames drop non-blockingly and return `EnqueueOutcome::DroppedSlowPeer`
+//!   so the caller feeds `Input::PeerUnreachable { peer }` back into `unanime-kernel`
+//!   without ever backpressuring the leader or healthy AZ.
 
 use std::collections::{BTreeMap, VecDeque};
 
@@ -18,7 +21,7 @@ pub struct LaneLimits {
     pub max_control_msgs: usize,
     /// Maximum queued bulk data frames per peer.
     pub max_data_msgs: usize,
-    /// Payload byte budget per peer. A first payload can exceed this limit.
+    /// Maximum queued bulk data payload bytes per peer (soft floor allows 1 frame when empty).
     pub max_data_bytes: usize,
 }
 
@@ -37,10 +40,10 @@ impl Default for LaneLimits {
 pub enum EnqueueOutcome {
     /// Frame queued cleanly.
     Queued,
-    /// The data queue was full and the frame was dropped. Report
-    /// `Input::PeerUnreachable { peer }` to the consensus kernel.
+    /// Peer's data queue is saturated: frame dropped non-blockingly; caller MUST
+    /// feed `Input::PeerUnreachable { peer }` into `unanime-kernel`!
     DroppedSlowPeer { peer: NodeId },
-    /// The control queue reached its message limit.
+    /// Control queue overflowed (oldest stale control frame evicted to preserve liveness).
     ControlEvictedOldest,
 }
 
@@ -68,7 +71,7 @@ impl DualLanePeerRouter {
         }
     }
 
-    /// Queues a frame for its destination without waiting for space.
+    /// Enqueues `env` into `env.to`'s Control or Data lane without ever blocking.
     pub fn enqueue(&mut self, env: WireEnvelope) -> EnqueueOutcome {
         let peer_id = env.to;
         let q = self.peers.entry(peer_id).or_default();
@@ -95,7 +98,7 @@ impl DualLanePeerRouter {
             Lane::Data => {
                 let body_len = envelope_body_len(&env);
                 let count_ok = q.data.len() < self.limits.max_data_msgs;
-                // Allow one payload to make progress even if it exceeds the byte budget.
+                // Soft byte floor: allow 1 frame up to max_frame when queue is empty!
                 let bytes_ok = q.data_bytes == 0
                     || q.data_bytes.saturating_add(body_len) <= self.limits.max_data_bytes;
                 if !count_ok || !bytes_ok {
@@ -130,12 +133,12 @@ impl DualLanePeerRouter {
         self.pop_data(peer)
     }
 
-    /// Returns the IDs of all peers currently tracked by the router.
+    /// Returns all peer IDs that have ever been registered in the router.
     pub fn peer_ids(&self) -> Vec<NodeId> {
         self.peers.keys().copied().collect()
     }
 
-    /// Drops all peers, queued frames, and per-peer counters.
+    /// Clears ALL pending Control and Data queues across every peer (e.g. on RemovalLatch close).
     pub fn clear_all(&mut self) {
         self.peers.clear();
     }

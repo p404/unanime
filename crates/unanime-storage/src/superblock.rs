@@ -1,10 +1,18 @@
-//! Replicated superblock storage inspired by TigerBeetle.
+//! TigerBeetle-style 5-copy serial write-verify superblock (`SuperblockStore`).
 //!
-//! Each sector holds the same logical record and its own copy tag. Writes sync
-//! one sector at a time and require four verified copies. Recovery selects the
-//! highest generation with at least two distinct matching tags, checks adjacent
-//! generations, and restores at least three correctly tagged copies. This leaves
-//! an open quorum after the loss of one more sector.
+//! Safety guarantees:
+//! - 5 physically distinct 4 KiB sectors (`copy = 0, 1, 2, 3, 4`).
+//! - `copy: u16` is explicitly EXCLUDED from the CRC32C checksum so misdirected
+//!   reads/writes deduplicate cleanly across copies.
+//! - Serial write 0→1→2→3→4 + `fdatasync` + serial read-back verify requires **4/5**
+//!   valid copies; startup open requires **2/5** valid copies (`4 + 2 > 5`) and
+//!   automatically repairs the winning record to **>= 3/5** durable copies before
+//!   returning (preventing Bug 11 single-sector-loss rollback).
+//! - Tolerates 1 permanently dead (`EIO`) sector across `format`, `open`, `repair`,
+//!   `commit_update`, and mid-update power failures without bricking (Bug 14).
+//! - Enforces monotonic `sequence` + `parent_hash` chain and explicit `SuperblockFork`
+//!   and `SuperblockParentMismatch` detection while allowing a winning quorum to
+//!   override a single stray copy left on a dead sector.
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -16,24 +24,24 @@ use unanime_kernel::{
 use crate::block_io::{BlockDevice, SECTOR_SIZE, StorageError};
 use crate::checksum::{crc32c, payload_digest_128};
 
-/// Number of sectors reserved for redundant superblock copies.
+/// Number of redundant physical superblock copies (4 primary + 1 spare sector for Bug 14).
 pub const SUPERBLOCK_COPIES: usize = 5;
 
-/// Space in bytes required for all superblock copies.
+/// Total byte footprint of the 5-copy superblock file (`5 × 4096 = 20 KiB`).
 pub const SUPERBLOCK_TOTAL_BYTES: usize = SUPERBLOCK_COPIES * SECTOR_SIZE;
 
-/// Minimum number of verified sectors required for a write.
+/// Minimum verified copies required to commit a superblock update (`4/5`, tolerates 1 dead sector).
 pub const SUPERBLOCK_WRITE_QUORUM: usize = 4;
 
-/// Minimum number of distinct matching copy tags required to select a record.
+/// Minimum intact matching copies required to open at startup (`2/5`, `4 + 2 > 5`).
 pub const SUPERBLOCK_OPEN_QUORUM: usize = 2;
 
-/// Minimum number of correctly tagged copies required by [`SuperblockStore::open`].
+/// Minimum durable copies guaranteed by `SuperblockStore::open` before returning (`3/5`, Bug 11).
 pub const SUPERBLOCK_OPEN_REPAIR_QUORUM: usize = 3;
 
 const SB_MAGIC: [u8; 8] = *b"UNANIMSB";
 const SB_VERSION: u16 = 1;
-/// Offset of the two-byte copy tag, zeroed for checksum and hash calculations.
+/// Byte offset of `copy: u16` inside a 4 KiB sector (excluded from CRC!).
 const COPY_FIELD_OFFSET: usize = 10;
 /// Byte offset of the 4-byte `DedupRing` header (`[len: u8, cursor: u8, reserved: u16]`).
 const DEDUP_OFFSET: usize = 160;
@@ -43,15 +51,16 @@ const DEDUP_ENTRIES_OFFSET: usize = DEDUP_OFFSET + 4;
 const DEDUP_ENTRY_BYTES: usize = 24;
 /// Byte offset of the embedded 128-bit `self_hash` covering `[0..SELF_HASH_OFFSET]`.
 const SELF_HASH_OFFSET: usize = DEDUP_ENTRIES_OFFSET + MAX_DEDUP_ENTRIES * DEDUP_ENTRY_BYTES;
-/// Size of the serialized record, including the deduplication ring and CRC32C.
-/// The rest of the sector is zero padding.
+/// Serialized payload length inside each 4 KiB sector (excluding trailing zero padding).
+/// Includes the fixed 1,540-byte `SnapshotAnchor.dedup_ring` (Bug 6), leaving
+/// `4096 - 1724 = 2372` bytes of headroom inside each 4 KiB sector.
 pub const SUPERBLOCK_RECORD_BYTES: usize = SELF_HASH_OFFSET + 24;
 const RECORD_BYTES: usize = SUPERBLOCK_RECORD_BYTES;
 
 const _: () = assert!(SUPERBLOCK_RECORD_BYTES <= SECTOR_SIZE);
 const _: () = assert!(SECTOR_SIZE - SUPERBLOCK_RECORD_BYTES >= 1800);
 
-/// Consensus metadata shared by all copies of a generation.
+/// Logical durable superblock record persisted across 5 redundant sectors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SuperblockRecord {
     /// Monotonic superblock generation (`0` = formatted bootstrap, increments by 1).
@@ -62,13 +71,13 @@ pub struct SuperblockRecord {
     pub term: Term,
     /// Durable vote in `term` (`0` = None).
     pub voted_for: NodeId,
-    /// Fortified leader ID, or zero if no leader is fortified.
+    /// V2 fortified leader ID (`0` when `LivenessProvider` disabled).
     pub fortified_lead: NodeId,
-    /// Store epoch associated with the fortified leader.
+    /// V2 fortified store epoch.
     pub fortified_lead_epoch: u64,
     /// Active WAL segment recycling generation (monotonic across recycles).
     pub segment_gen: u64,
-    /// Snapshot boundary with membership, timestamps, and client deduplication state.
+    /// Durable snapshot, hash-chain, membership, and LeaseGuard anchor.
     pub snapshot_anchor: SnapshotAnchor,
 }
 
@@ -97,7 +106,7 @@ impl SuperblockRecord {
         }
     }
 
-    /// Derives the next generation, linking its parent hash to this record.
+    /// Derives the next chained superblock update (`sequence + 1`, `parent_hash = self.self_hash()`).
     pub fn next_update(&self) -> Self {
         Self {
             sequence: self.sequence.saturating_add(1),
@@ -106,24 +115,25 @@ impl SuperblockRecord {
         }
     }
 
-    /// Returns the hash used by the next generation to identify its parent.
+    /// Computes canonical content hash (independent of `copy: u16`).
     pub fn self_hash(&self) -> Digest {
         let mut buf = [0u8; RECORD_BYTES];
         self.encode_body_zero_copy(&mut buf);
-        // The hash includes the embedded digest and excludes the trailing CRC32C.
+        // Hash bytes 0..RECORD_BYTES - 4 (excluding trailing 4-byte CRC32C and with `copy` zeroed)
         match buf.get(..RECORD_BYTES - 4) {
             Some(body) => payload_digest_128(body),
             None => 0,
         }
     }
 
-    /// Encodes a record in a zero-padded sector. The copy tag occupies bytes
-    /// `10..12` and is zero during CRC32C calculation.
+    /// Encodes record into `sector` (4 KiB) with `copy` written at offset 10
+    /// and CRC32C computed over `[0..10]` + `[12..RECORD_BYTES-4]` (excluding `copy`!).
     pub fn encode_sector(&self, copy: u16, sector: &mut [u8; SECTOR_SIZE]) {
         sector.fill(0);
         let mut raw = [0u8; RECORD_BYTES];
         self.encode_body_zero_copy(&mut raw);
         let crc = crc32c_excluding_copy(&raw);
+        // Write `copy` AFTER CRC calculation so CRC is strictly invariant across copies 0..SUPERBLOCK_COPIES!
         write_u16(&mut raw, COPY_FIELD_OFFSET, copy);
         write_u32(&mut raw, RECORD_BYTES - 4, crc);
         if let Some(dst) = sector.get_mut(..RECORD_BYTES) {
@@ -131,8 +141,8 @@ impl SuperblockRecord {
         }
     }
 
-    /// Returns the record and stored copy tag after checking the format, tag
-    /// range, CRC32C, embedded digest, and deduplication ring.
+    /// Decodes a 4 KiB sector, validating magic, version, and copy-invariant CRC32C.
+    /// Returns `(decoded_record, stored_copy_field)` if intact.
     pub fn decode_sector(sector: &[u8; SECTOR_SIZE]) -> Option<(Self, u16)> {
         let raw = sector.get(..RECORD_BYTES)?;
         if raw.get(..8) != Some(&SB_MAGIC[..]) {
@@ -177,7 +187,7 @@ impl SuperblockRecord {
             return None;
         }
 
-        // Until the ring fills, the next insertion point must equal its length.
+        // Bug 6: Decode and strictly validate embedded `SnapshotAnchor.dedup_ring`.
         let dedup_len = usize::from(*raw.get(DEDUP_OFFSET)?);
         let dedup_cursor = usize::from(*raw.get(DEDUP_OFFSET + 1)?);
         if read_u16(raw, DEDUP_OFFSET + 2)? != 0 {
@@ -234,7 +244,7 @@ impl SuperblockRecord {
             },
         };
 
-        // Check the digest of the canonical fields independently of the sector CRC.
+        // Cross-check embedded self_hash against recomputed hash
         let computed = rec.self_hash_without_embedded();
         if stored_self_hash != computed {
             return None;
@@ -320,31 +330,32 @@ pub struct RepairPlan {
 }
 
 impl RepairPlan {
-    /// Returns whether all sectors contain the selected record with the expected tags.
+    /// True if all `SUPERBLOCK_COPIES` copies are identical and intact (including `copy` tags).
     pub const fn is_clean(&self) -> bool {
         self.damaged_mask == 0
     }
 
-    /// Returns whether the sector at `copy` needs repair.
+    /// True if physical copy `c` (`0..SUPERBLOCK_COPIES`) needs repair.
     pub const fn needs_repair(&self, copy: usize) -> bool {
         copy < SUPERBLOCK_COPIES && (self.damaged_mask & (1u8 << copy)) != 0
     }
 }
 
-/// Maintains redundant copies of one superblock record on a [`BlockDevice`].
+/// 5-copy serial write-verify superblock manager over any `BlockDevice`.
 pub struct SuperblockStore<D: BlockDevice> {
     dev: D,
     current: SuperblockRecord,
-    /// Sectors awaiting repair before the next generation can be written.
+    /// Bitmask of copies (`0..SUPERBLOCK_COPIES`) not yet verified at `self.current`; repaired
+    /// before advancing to `current + 1` so stale copies cannot cause rollback (`D-17`/`D-18`).
     unrepaired_mask: u8,
-    /// After a failed update, reopen to determine which generation survived.
-    /// Retrying a different record at the same sequence could create a fork.
+    /// Sticky fail-closed poison set after any failed write/sync so a caller cannot
+    /// retry a different record at the same sequence and create a split-brain fork (`P1-1`/`P1-2`).
     poisoned: bool,
 }
 
 impl<D: BlockDevice> SuperblockStore<D> {
-    /// Writes `initial` to a fresh device, verifies a write quorum, and syncs
-    /// its parent directory.
+    /// Formats a fresh 5-copy superblock on `dev`, writes copies 0→4 serially with
+    /// per-copy `fdatasync`, verifies `4/5` distinct read-back copies, and syncs parent dir.
     pub fn format(mut dev: D, initial: SuperblockRecord) -> Result<Self, StorageError> {
         let verified_tags = write_and_verify_quorum(&mut dev, &initial)?;
         dev.sync_parent_dir()?;
@@ -356,15 +367,17 @@ impl<D: BlockDevice> SuperblockStore<D> {
         })
     }
 
-    /// Selects the newest generation with an open quorum and checks for forks
-    /// and inconsistent parent hashes. Repairs enough sectors to leave at least
-    /// three correctly tagged copies, then returns a plan for any remaining repairs.
+    /// Opens an existing 5-copy superblock, auditing all 5 copies for forks, parent
+    /// chain breaks, misdirected reads, and `2/5` distinct-copy quorum validity (`P0-4`, Bug 14),
+    /// then automatically repairing the winning record to at least `3/5` durable copies
+    /// before returning (Bug 11).
     pub fn open(mut dev: D) -> Result<(Self, RepairPlan), StorageError> {
         let mut decoded: [Option<(SuperblockRecord, u16)>; SUPERBLOCK_COPIES] =
             [None; SUPERBLOCK_COPIES];
         let mut hashes: [Option<Digest>; SUPERBLOCK_COPIES] = [None; SUPERBLOCK_COPIES];
         let mut sector = [0u8; SECTOR_SIZE];
 
+        // Phase 1: Read and decode all physical copies.
         for copy_idx in 0..SUPERBLOCK_COPIES {
             let offset = (copy_idx * SECTOR_SIZE) as u64;
             if dev.read_at(offset, &mut sector).is_ok()
@@ -380,8 +393,10 @@ impl<D: BlockDevice> SuperblockStore<D> {
             }
         }
 
-        // Count each tag once per record, even when several sectors return the same
-        // copy. Competing quorums at the same sequence indicate a fork.
+        // Phase 2 (`P0-4` + distinct-tag dedup + Bug 14): Pick the HIGHEST sequence that has
+        // `>= SUPERBLOCK_OPEN_QUORUM` (2/5) DISTINCT physical copy tags!
+        // If two distinct hashes at the SAME sequence both reach `>= 2` distinct physical copy
+        // tags, fail closed immediately with `SuperblockFork`.
         let mut winner_opt: Option<(SuperblockRecord, Digest, usize)> = None;
         let mut max_distinct_seen = 0usize;
 
@@ -426,9 +441,13 @@ impl<D: BlockDevice> SuperblockStore<D> {
             });
         };
 
-        // Check adjacent generations and flag every sector that needs rewriting.
-        // One stray record can remain on a failed sector. A child with the wrong
-        // parent requires at least three matching copies of the selected record.
+        // Phase 3: Audit every physical copy against `winner` & parent/child chain, building
+        // the serial repair plan for damaged, stale, or misdirected sectors.
+        // Bug 14: A winning quorum (`>= 2` distinct copies, and `>= 3` once committed) beats a
+        // SINGLE stray conflicting copy left on 1 permanently dead sector (same sequence or
+        // mismatched immediate parent), whereas `>= 2` conflicting copies, any fork ahead of
+        // `winner` (`winner.sequence + 1`), or any copy `>= 2` generations ahead (`D-17c`)
+        // fails closed!
         let mut damaged_mask = 0u8;
         let mut audited_non_winners = BTreeSet::new();
         let mut child_tags: BTreeMap<Digest, u8> = BTreeMap::new();
@@ -450,13 +469,14 @@ impl<D: BlockDevice> SuperblockStore<D> {
                     }
 
                     damaged_mask |= bit;
-                    // Repair each affected sector, counting duplicate reads of
-                    // one record and tag only once when checking conflicts.
+                    // Every physical sector needs repair, but a misdirected duplicate
+                    // contributes only one logical record to the anomaly budget.
                     if !audited_non_winners.insert((h, stored_copy)) {
                         continue;
                     }
 
-                    // An interrupted update can leave only the next generation ahead.
+                    // D-17c defense-in-depth: a valid copy >= 2 generations ahead of `winner`
+                    // proves an interrupted multi-generation rollback anomaly; fail closed!
                     if rec.sequence > winner.sequence.saturating_add(1) {
                         return Err(StorageError::SuperblockParentMismatch {
                             sequence: rec.sequence,
@@ -508,8 +528,8 @@ impl<D: BlockDevice> SuperblockStore<D> {
             }
         }
 
-        // One child branch can remain after an interrupted update. Count distinct
-        // copy tags on all competing branches as conflicts.
+        // One child branch can be left by an interrupted update. Count distinct tags on
+        // the competing branches so misdirected duplicates cannot consume the stray budget.
         let child_support = child_tags.values().map(|mask| mask.count_ones() as usize);
         let competing_children =
             child_support.clone().sum::<usize>() - child_support.max().unwrap_or(0);
@@ -525,8 +545,11 @@ impl<D: BlockDevice> SuperblockStore<D> {
             return Err(err);
         }
 
-        // Restore enough correctly tagged copies to survive another sector loss.
-        // Prioritize sectors without the selected payload to preserve readable copies.
+        // Phase 4 (Bug 11): Guarantee at least `SUPERBLOCK_OPEN_REPAIR_QUORUM` (3/5) properly
+        // tagged copies of `winner` are durable on disk before `open()` returns so a host that
+        // skips `repair()` can never suffer rollback on a subsequent single-sector loss + restart.
+        // Repair non-winner sectors first so we never overwrite a tag-misdirected winner copy
+        // before 3 properly tagged copies are durable.
         let mut intact_count = (!damaged_mask & ALL_COPIES_MASK).count_ones() as usize;
         if intact_count < SUPERBLOCK_OPEN_REPAIR_QUORUM {
             for repair_misdirected_winner in [false, true] {
@@ -589,12 +612,14 @@ impl<D: BlockDevice> SuperblockStore<D> {
         self.poisoned
     }
 
-    /// Commits `next` after restoring the current write quorum. Its sequence and
-    /// parent hash must match the values derived by [`SuperblockRecord::next_update`].
-    ///
-    /// The current record advances only after four distinct copies pass read-back
-    /// verification. A sync error or failed write quorum poisons the handle.
-    /// Reopen the store before attempting another update.
+    /**
+     * Commits a hash-chained superblock update across at least 4 of 5 verified copies.
+     *
+     * `commit_update` rejects (`SuperblockParentMismatch`) any `next` whose `sequence`
+     * is not `current.sequence + 1` or whose `parent_hash` does not equal `current.self_hash()`,
+     * fails closed if poisoned by a prior failed commit/sync, and verifies >= 4/5
+     * distinct serial read-back copies before advancing `self.current`.
+     */
     pub fn commit_update(&mut self, next: SuperblockRecord) -> Result<(), StorageError> {
         if self.poisoned {
             return Err(StorageError::SuperblockWriteQuorumLost {
@@ -609,7 +634,8 @@ impl<D: BlockDevice> SuperblockStore<D> {
                 sequence: next.sequence,
             });
         }
-        // Restore the current generation before overwriting any of its sectors.
+        // D-17 / D-18: Repair degraded/stale copies of `current` before writing `next`
+        // so advancing never drops `current` below quorum and rolls back to `current - 1`.
         if self.unrepaired_mask != 0 {
             self.repair_current_before_advance()?;
         }
@@ -626,9 +652,11 @@ impl<D: BlockDevice> SuperblockStore<D> {
         }
     }
 
-    /// Rewrites the sectors in `plan` in copy order, syncing and reading back
-    /// successful writes. A nonempty repair requires four intact copies and can
-    /// therefore succeed with one unavailable sector.
+    /// Repairs all damaged/stale copies listed in `plan` serially in copy order `0..5`,
+    /// read-back verifying each repaired copy (`D-18`, Bug 14).
+    ///
+    /// Tolerates 1 permanently dead (`EIO`) sector without poisoning or bricking future
+    /// updates as long as `>= SUPERBLOCK_WRITE_QUORUM` (4/5) copies are verified intact.
     pub fn repair(&mut self, plan: RepairPlan) -> Result<(), StorageError> {
         if self.poisoned {
             return Err(StorageError::SuperblockWriteQuorumLost {
@@ -697,13 +725,12 @@ impl<D: BlockDevice> SuperblockStore<D> {
         Ok(())
     }
 
-    /// Borrows the underlying block device.
+    /// Exposes underlying device (e.g. for fault injection in tests).
     pub fn device(&self) -> &D {
         &self.dev
     }
 
-    /// Borrows the device mutably. Direct writes bypass the superblock quorum
-    /// and can invalidate the cached record and repair plan.
+    /// Exposes mutable underlying device (e.g. for fault injection in tests).
     pub fn device_mut(&mut self) -> &mut D {
         &mut self.dev
     }
@@ -729,9 +756,10 @@ fn verify_copy_on_disk<D: BlockDevice>(
     )
 }
 
-/// Syncs each successful write before starting the next sector. After the final
-/// write, checks the tag, CRC, and record hash of every readable copy and returns
-/// the mask of verified sectors if a write quorum survives.
+/// Writes copies 0→4 serially with per-copy `sync_data()` (so a power cut can
+/// tear at most ONE copy), then reads back 0→4 verifying distinct copy tags,
+/// CRC, and self_hash, requiring `>= 4/5` verified distinct copies.
+/// Returns the bitmask of verified distinct copy tags on success.
 fn write_and_verify_quorum<D: BlockDevice>(
     dev: &mut D,
     record: &SuperblockRecord,
@@ -740,6 +768,7 @@ fn write_and_verify_quorum<D: BlockDevice>(
     let mut sector = [0u8; SECTOR_SIZE];
     let mut write_ok = 0usize;
 
+    // Phase 1: Serial write + fdatasync per copy (0 -> 1 -> 2 -> 3 -> 4)
     for copy_idx in 0..SUPERBLOCK_COPIES {
         record.encode_sector(copy_idx as u16, &mut sector);
         let offset = (copy_idx * SECTOR_SIZE) as u64;
@@ -755,6 +784,7 @@ fn write_and_verify_quorum<D: BlockDevice>(
         });
     }
 
+    // Phase 2: Serial read-back verify copy 0 -> 1 -> 2 -> 3 -> 4 with distinct copy tags
     let mut verified_tags: u8 = 0;
     for copy_idx in 0..SUPERBLOCK_COPIES {
         if verify_copy_on_disk(dev, copy_idx, record, expected_hash) {
@@ -772,12 +802,13 @@ fn write_and_verify_quorum<D: BlockDevice>(
     Ok(verified_tags)
 }
 
-/// Computes the CRC32C over the record body with the copy tag set to zero.
+/// Computes CRC32C over `[0..10]` and `[12..RECORD_BYTES - 4]`, excluding `copy: u16`!
 fn crc32c_excluding_copy(raw: &[u8]) -> u32 {
     let mut tmp = [0u8; RECORD_BYTES - 4];
     if let (Some(dst), Some(src)) = (tmp.get_mut(..RECORD_BYTES - 4), raw.get(..RECORD_BYTES - 4)) {
         dst.copy_from_slice(src);
     }
+    // Zero out `copy` field (bytes 10..12) so CRC32C is strictly copy-independent!
     if let Some(c) = tmp.get_mut(COPY_FIELD_OFFSET..COPY_FIELD_OFFSET + 2) {
         c.fill(0);
     }

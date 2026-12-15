@@ -1,13 +1,16 @@
-//! Follower-side detection of a slow leader in a three-replica cluster.
+//! Safety-orthogonal fail-slow canary synthesizing **Avicenna (EuroSys '26)**
+//! and **ADR (NSDI '25)** for single-region 3-AZ ($n = 3$) clusters.
 //!
-//! The host supplies write latency measurements and probes the other follower.
-//! [`FailSlowCanary`] compares the 90th percentile of each sample set in ten
-//! 50 ms buckets. A probe measures network round-trip time plus the slower
-//! of the two followers' local disk syncs.
-//!
-//! A follower can recommend a leadership change only if its peer has replied
-//! recently, its own commit index is close enough to the latest observed
-//! commit, and the cooldown has expired. The kernel handles the election.
+//! Design invariants:
+//! 1. Decoupled 20–40 Hz follower-pair (`R1 <-> R2`, excluding leader `R0`) 4 KiB
+//!    scratch-WAL `fdatasync` + `ShadowProbe` RTT baseline.
+//! 2. 10 × 50 ms trailing time-bucketed `Tail_90` detector + in-flight *at-least*
+//!    early-report for stalled leader fsyncs.
+//! 3. `$n = 3$` quorum-liveness guard: refuses to rotate if `R2` was silent `> 100 ms`
+//!    or `R1` lags leader commit beyond `max_lag_entries`.
+//! 4. 10 s exponential cooldown (`10s -> 20s -> 40s -> 60s`) preventing ping-pong.
+//! 5. Strictly **safety-orthogonal**: false triggers can ONLY propose a safe
+//!    `TakeoverHandoff` / `PreVote`, never violating any consensus invariant!
 
 use unanime_kernel::LogIndex;
 
@@ -17,24 +20,24 @@ pub const CANARY_BUCKETS: usize = 10;
 /// Duration of each time bucket in milliseconds.
 pub const CANARY_BUCKET_MS: u64 = 50;
 
-/// Thresholds for detecting a slow leader and limiting repeated elections.
+/// Tuning parameters for the Avicenna/ADR fail-slow canary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FailSlowConfig {
-    /// Minimum number of buckets above the relative latency threshold (default 6).
+    /// Minimum buckets out of 10 exceeding relative threshold to declare graded fail-slow (default 6).
     pub min_slow_buckets: usize,
-    /// Leader latency above which a stall can count as severe (default 250,000 µs).
+    /// Severe absolute stall threshold in microseconds (default 250_000 us = 250 ms).
     pub severe_real_us: u64,
-    /// Probe latency must be below this limit for a severe stall (default 20,000 µs).
+    /// Healthy shadow ceiling for severe-stall shortcut (default 20_000 us = 20 ms).
     pub healthy_shadow_max_us: u64,
-    /// Minimum number of severe stalls in distinct buckets (default 2).
+    /// Minimum severe-stall buckets required for fast rotation (default 2 = 100 ms).
     pub min_severe_buckets: usize,
-    /// Minimum margin above `1.5 * shadow_p90` (default 5,000 µs).
+    /// Base floor margin above `1.5 * shadow_p90` in microseconds (default 5_000 us = 5 ms).
     pub base_margin_us: u64,
     /// Expected batch amortization time in microseconds (`margin = max(base, 2 * batch)`).
     pub batch_amortization_us: u64,
-    /// Maximum age of the latest probe reply (default 100 ms).
+    /// Maximum time since follower `R2` answered a `ShadowProbe` (`n=3` quorum-liveness guard, default 100 ms).
     pub max_peer_silence_ms: u64,
-    /// Maximum allowed lag behind the leader or the other follower (default 4 entries).
+    /// Maximum follower commit lag behind leader allowed to take over (default 4 entries).
     pub max_lag_entries: u64,
     /// Initial rotation cooldown in milliseconds (default 10_000 ms = 10 s).
     pub initial_cooldown_ms: u64,
@@ -62,9 +65,9 @@ impl Default for FailSlowConfig {
 /// Reason a fail-slow rotation was recommended.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailSlowReason {
-    /// Enough buckets exceeded the relative threshold of `1.5 * shadow_p90 + margin`.
+    /// Sustained graded slowdown (`>= 6/10` buckets exceeding `1.5 * g_b + margin`).
     SustainedGradedSlowdown { slow_buckets: usize },
-    /// Leader latency exceeded the severe threshold while probe latency stayed low.
+    /// Severe leader NVMe/network stall (`>= 2` buckets > 250 ms while shadow < 20 ms).
     SevereLeaderStall { severe_buckets: usize },
 }
 
@@ -73,11 +76,11 @@ pub enum FailSlowReason {
 pub enum CanaryDecision {
     /// Leader appears healthy (or evidence insufficient).
     Healthy,
-    /// A recent peer reply is missing or this follower is too far behind.
+    /// Rotation suppressed by `n = 3` quorum-liveness guard (peer silent or self lagging).
     SuppressedQuorumGuard,
-    /// The cooldown after a leader change or rotation request is still active.
+    /// Rotation suppressed by exponential anti-ping-pong cooldown.
     SuppressedCooldown { until_ms: u64 },
-    /// Recommend that the kernel start a new election.
+    /// Trigger cooperative `TakeoverHandoff` (or `PreVote(bypass_stickiness)` if leader unresponsive).
     RotateLeader(FailSlowReason),
 }
 
@@ -108,7 +111,8 @@ impl TimeBucket {
     }
 }
 
-/// Compares leader write latency with independent probes between followers.
+/// Follower-side fail-slow detector comparing real leader commit path vs.
+/// decoupled follower-pair scratch-WAL + `ShadowProbe` RTT baseline.
 #[derive(Clone, Debug)]
 pub struct FailSlowCanary {
     cfg: FailSlowConfig,
@@ -144,13 +148,14 @@ impl FailSlowCanary {
         }
     }
 
-    /// Records the age of a pending write as a lower bound on its latency.
+    /// ADR *at-least* early-report: feeds elapsed age of an in-flight stalled leader request
+    /// into the current bucket BEFORE the stalled RPC even returns!
     pub fn record_inflight_real_age_us(&mut self, now_ms: u64, elapsed_us: u64) {
         self.record_real_latency_us(now_ms, elapsed_us);
     }
 
-    /// Records a probe reply and the other follower's commit index.
-    /// The baseline adds the round-trip time to the slower disk sync.
+    /// Records a decoupled follower-pair (`R1 <-> R2`) `ShadowProbeAck` sample.
+    /// `shadow_total_us = local_scratch_fsync_us.max(peer_scratch_fsync_us) + probe_rtt_us`.
     pub fn record_shadow_probe_ack(
         &mut self,
         now_ms: u64,
@@ -172,7 +177,9 @@ impl FailSlowCanary {
         self.last_peer_commit_index = peer_commit_index;
     }
 
-    /// Discards observations from the previous term or leader and starts a cooldown.
+    /// Clears stale latency buckets and starts an anti-ping-pong cooldown whenever the
+    /// observed leader or term changes (`P1-12`: prevents old-leader samples from deposing
+    /// a healthy newly elected leader).
     pub fn on_leader_change(&mut self, now_ms: u64) {
         for b in &mut self.buckets {
             *b = TimeBucket::default();
@@ -185,14 +192,15 @@ impl FailSlowCanary {
         }
     }
 
-    /// Evaluates the current window and starts a cooldown if rotation is recommended.
+    /// Evaluates the trailing 10 × 50 ms buckets and enforces both the `$n = 3$`
+    /// quorum-liveness guard and exponential rotation cooldown.
     pub fn evaluate(
         &mut self,
         now_ms: u64,
         self_commit_index: LogIndex,
         leader_commit_index: LogIndex,
     ) -> CanaryDecision {
-        // Reset the backoff after two full cooldown periods without rotation.
+        // Reset exponential backoff after a sustained calm period (2× max cooldown)
         if self.consecutive_rotations > 0
             && now_ms.saturating_sub(self.last_rotation_ms)
                 >= self.cfg.max_cooldown_ms.saturating_mul(2)
@@ -206,7 +214,9 @@ impl FailSlowCanary {
             };
         }
 
-        // Use the most advanced commit index reported by either peer.
+        // Guard 1: `$n = 3$` quorum-liveness guard (other follower R2 must be reachable
+        // within `max_peer_silence_ms` under monotonic time AND self lag behind both leader
+        // and peer R2 commit ceilings must stay within `max_lag_entries`!)
         let peer_fresh = self
             .last_peer_ack_ms
             .and_then(|t| now_ms.checked_sub(t))
@@ -234,7 +244,7 @@ impl FailSlowCanary {
             if let (Some(r_p90), Some(g_p90)) =
                 (TimeBucket::p90(&b.real_us), TimeBucket::p90(&b.shadow_us))
             {
-                // Compute 1.5 times the probe latency using integer arithmetic.
+                // 1.5 * g_p90 + margin_us (exact integer math: `(3 * g_p90) / 2 + margin_us`)
                 let rel_thresh = g_p90
                     .saturating_mul(3)
                     .saturating_div(2)
