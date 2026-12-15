@@ -40,9 +40,12 @@ impl Default for LaneLimits {
 pub enum EnqueueOutcome {
     /// Frame queued cleanly.
     Queued,
-    /// Peer's data queue is saturated: frame dropped non-blockingly; caller MUST
-    /// feed `Input::PeerUnreachable { peer }` into `unanime-kernel`!
-    DroppedSlowPeer { peer: NodeId },
+    /// Peer's data queue is saturated: frame dropped non-blockingly; caller should
+    /// feed `Input::PeerUnreachable { peer }` into `unanime-kernel`.
+    DroppedSlowPeer {
+        /// Peer whose data queue saturated.
+        peer: NodeId,
+    },
     /// Control queue overflowed (oldest stale control frame evicted to preserve liveness).
     ControlEvictedOldest,
 }

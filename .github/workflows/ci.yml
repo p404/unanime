@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+env:
+  CARGO_TERM_COLOR: always
+
+jobs:
+  check:
+    name: Format, Clippy, Tests, Docs & Packaging
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@master
+        with:
+          toolchain: 1.100.0
+          components: clippy, rustfmt
+
+      - name: Format check
+        run: cargo fmt --all -- --check
+
+      - name: Clippy (default features, per publishable crate)
+        run: |
+          cargo clippy -p unanime-kernel --no-default-features -- -D warnings
+          cargo clippy -p unanime-kernel -p unanime-storage -p unanime-net -p unanime-core -p unanime -- -D warnings
+
+      - name: Clippy (full workspace + all targets + all features)
+        run: cargo clippy --workspace --all-targets --all-features -- -D warnings
+
+      - name: Test publishable crates without simulation feature unification
+        run: |
+          cargo test -p unanime-kernel --lib
+          cargo test -p unanime-storage
+          cargo test -p unanime-net
+          cargo test -p unanime-core
+          cargo test -p unanime --doc
+
+      - name: Test full workspace
+        run: cargo test --workspace
+
+      - name: Loom concurrency test
+        run: RUSTFLAGS="--cfg loom" cargo test -p unanime-core --test loom_latch --release
+
+      - name: Rustdoc check
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --workspace --no-deps
+
+      - name: Package verification
+        run: cargo package --workspace --exclude unanime-sim --locked

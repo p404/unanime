@@ -1,7 +1,7 @@
 //! Pluggable `ClockSource` abstraction for LeaseGuard Mode A (`BoundedUncertainty`)
 //! and Mode B (`LocalMonotonic`).
 
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Mutex;
 use std::time::Instant;
 
 use unanime_kernel::{ClockInterval, ClockMode};
@@ -46,11 +46,11 @@ impl ClockSource for MonotonicClock {
     }
 }
 
-/// Deterministic clock source for unit tests, simulations, and Mode A uncertainty testing.
+/// Manual clock source for tests and bounded-uncertainty (`ClockMode::BoundedUncertainty`) scenarios.
 pub struct ManualClock {
     mode: ClockMode,
     uncertainty: u64,
-    now_val: AtomicU64,
+    now_val: Mutex<u64>,
 }
 
 impl ManualClock {
@@ -59,28 +59,28 @@ impl ManualClock {
         Self {
             mode,
             uncertainty,
-            now_val: AtomicU64::new(initial_ts),
+            now_val: Mutex::new(initial_ts),
         }
     }
 
-    /// Advances the clock by `delta`, saturating at `u64::MAX` without atomic wraparound.
+    /// Advances the clock by `delta`, saturating at `u64::MAX`.
     pub fn advance(&self, delta: u64) -> u64 {
-        let mut cur = self.now_val.load(Ordering::SeqCst);
-        loop {
-            let next = cur.saturating_add(delta);
-            match self
-                .now_val
-                .compare_exchange_weak(cur, next, Ordering::SeqCst, Ordering::SeqCst)
-            {
-                Ok(_) => return next,
-                Err(observed) => cur = observed,
-            }
-        }
+        let mut guard = match self.now_val.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        let next = guard.saturating_add(delta);
+        *guard = next;
+        next
     }
 
     /// Sets the clock to an exact timestamp.
     pub fn set(&self, ts: u64) {
-        self.now_val.store(ts, Ordering::SeqCst);
+        let mut guard = match self.now_val.lock() {
+            Ok(g) => g,
+            Err(poisoned) => poisoned.into_inner(),
+        };
+        *guard = ts;
     }
 }
 
@@ -90,7 +90,10 @@ impl ClockSource for ManualClock {
     }
 
     fn now(&self) -> ClockInterval {
-        let cur = self.now_val.load(Ordering::SeqCst);
+        let cur = match self.now_val.lock() {
+            Ok(g) => *g,
+            Err(poisoned) => *poisoned.into_inner(),
+        };
         match self.mode {
             ClockMode::BoundedUncertainty => ClockInterval::bounded(
                 cur.saturating_sub(self.uncertainty),

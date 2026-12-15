@@ -28,7 +28,7 @@ pub const WIRE_MAGIC: [u8; 4] = *b"UNAN";
 pub const WIRE_VERSION: u8 = 1;
 /// Fixed header size in bytes (16 bytes metadata + 4 bytes header CRC32C).
 pub const FRAME_HEADER_LEN: usize = 20;
-/// Default maximum single streaming WAL payload (8 MiB; covers 52 KiB–2 MiB frames with margin).
+/// Default maximum single streaming WAL payload (8 MiB).
 pub const DEFAULT_MAX_BODY_BYTES: usize = 8 * 1024 * 1024;
 /// Encoded size of a single `(client_id, seq_no, applied_index)` dedup ring entry in bytes (`3 × u64`).
 pub const DEDUP_ENTRY_WIRE_BYTES: usize = 24;
@@ -50,18 +50,30 @@ pub enum Lane {
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum WirePayload {
     /// Consensus protocol message plus optional streaming WAL/snapshot payload bytes.
-    Consensus { msg: NetMsg, body: Vec<u8> },
+    Consensus {
+        /// Kernel consensus protocol message.
+        msg: NetMsg,
+        /// Optional payload bytes (empty for control messages).
+        body: Vec<u8>,
+    },
     /// Avicenna/ADR follower-pair fail-slow canary probe (never routed through leader).
     ShadowProbe {
+        /// Correlation nonce for matching the probe reply.
         probe_id: u64,
+        /// Sender timestamp in microseconds.
         sender_ts_us: u64,
+        /// Sender's measured scratch `fdatasync` latency in microseconds.
         sender_scratch_fsync_us: u64,
     },
-    /// Reply to `ShadowProbe` proving follower-pair liveness and independent NVMe latency.
+    /// Reply to `ShadowProbe` proving follower-pair liveness and independent disk latency.
     ShadowProbeAck {
+        /// Correlation nonce echoed from `ShadowProbe`.
         probe_id: u64,
+        /// Sender timestamp echoed from `ShadowProbe`.
         sender_ts_us: u64,
+        /// Responder's measured scratch `fdatasync` latency in microseconds.
         responder_scratch_fsync_us: u64,
+        /// Responder's current `commit_index`.
         responder_commit_index: u64,
     },
 }
@@ -69,14 +81,18 @@ pub enum WirePayload {
 /// Complete framed wire message.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct WireEnvelope {
+    /// Sender replica ID.
     pub from: NodeId,
+    /// Destination replica ID.
     pub to: NodeId,
+    /// Priority lane for per-peer queuing.
     pub lane: Lane,
+    /// Message payload.
     pub payload: WirePayload,
 }
 
 /// Compact fixed-size wire view of a `MAX_DEDUP_ENTRIES` (64-entry) client deduplication ring
-/// prepared for `SnapshotAnchor` wire serialization (Bug 6).
+/// prepared for `SnapshotAnchor` wire serialization.
 ///
 /// Wire layout (`2..=MAX_DEDUP_RING_WIRE_BYTES` bytes, little-endian):
 /// - `[0]` `len: u8` (`0..=MAX_DEDUP_ENTRIES`)
@@ -147,17 +163,41 @@ impl Default for DedupRingWire {
 /// Binary codec and transport error taxonomy.
 #[derive(Debug)]
 pub enum NetError {
+    /// Underlying stream I/O error.
     Io(std::io::Error),
+    /// Frame header magic did not match [`WIRE_MAGIC`].
     InvalidMagic,
+    /// Frame protocol version is not supported.
     UnsupportedVersion(u8),
+    /// Frame lane byte is not a valid [`Lane`].
     InvalidLane(u8),
+    /// Header CRC32C verification failed.
     HeaderCrcMismatch,
+    /// Body CRC32C verification failed.
     BodyCrcMismatch,
-    BodyTooLarge { len: usize, max: usize },
+    /// Frame body exceeded the configured maximum byte length.
+    BodyTooLarge {
+        /// Actual body length in bytes.
+        len: usize,
+        /// Configured maximum length in bytes.
+        max: usize,
+    },
+    /// Frame payload ended unexpectedly before decoding completed.
     TruncatedPayload,
-    TrailingBytes { remaining: usize },
+    /// Extra unparsed bytes remained after decoding the payload.
+    TrailingBytes {
+        /// Number of unconsumed trailing bytes.
+        remaining: usize,
+    },
+    /// Unrecognized wire message tag.
     InvalidTag(u16),
-    InvalidDedupRing { len: u8, cursor: u8 },
+    /// Encoded client deduplication ring violated `len`/`cursor` bounds.
+    InvalidDedupRing {
+        /// Encoded active entry count.
+        len: u8,
+        /// Encoded next write cursor.
+        cursor: u8,
+    },
 }
 
 impl fmt::Display for NetError {
@@ -692,7 +732,7 @@ pub fn decode_dedup_ring(bytes: &[u8]) -> Result<DedupRingWire, NetError> {
     Ok(ring)
 }
 
-/// Cursor-based `DedupRingWire` decoder used by `decode_dedup_ring` and `decode_snapshot_anchor` (Bug 6).
+/// Cursor-based `DedupRingWire` decoder used by `decode_dedup_ring` and `decode_snapshot_anchor`.
 fn decode_dedup_ring_cursor(cur: &mut Cursor<'_>) -> Result<DedupRingWire, NetError> {
     let raw_len = cur.read_u8()?;
     let raw_cursor = cur.read_u8()?;

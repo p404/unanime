@@ -10,7 +10,7 @@ use unanime_kernel::{Membership, NodeId, NodeSet};
 /// When `ENABLED == false` (`NoopLiveness`), all liveness fabric code compiles
 /// to 0 bytes and 0 cycles in single-group deployments!
 pub trait LivenessProvider {
-    /// Compile-time toggle (`false` for `NoopLiveness`, `true` for V2 `StoreLivenessFabric`).
+    /// Compile-time toggle (`false` for `NoopLiveness`, `true` for `StoreLivenessFabric`).
     const ENABLED: bool;
 
     /// Current Leader Support Until (`LSU`) timestamp across the active voter quorum.

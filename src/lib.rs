@@ -3,6 +3,7 @@
 #![doc = include_str!("../README.md")]
 #![doc = include_str!("../DESIGN.md")]
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 #[doc(inline)]
 pub use unanime_core::*;

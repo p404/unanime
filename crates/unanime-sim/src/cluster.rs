@@ -317,14 +317,10 @@ impl SimCluster {
             return;
         };
         let mutants = node.state.mutants;
-        let mut persisted = node.state.persisted;
+        let persisted = node.state.persisted;
         let cfg = node.state.cfg;
         node.incarnation = node.incarnation.saturating_add(1);
         let anchor_idx = persisted.log.anchor.index;
-        // Restore durable dedup state from the snapshot anchor (matching SuperblockStore
-        // recovery): retaining post-anchor `persisted.dedup` records would pre-evict older
-        // pre-anchor records before `(anchor_idx + 1)..` replays after restart.
-        persisted.dedup = persisted.log.anchor.dedup_ring;
         node.applied_kv.retain(|_, (idx, _)| *idx <= anchor_idx);
         node.applied_log.retain(|&idx, _| idx <= anchor_idx);
         node.executed_client_ops.retain(|_, idx| *idx <= anchor_idx);
@@ -867,7 +863,7 @@ impl SimCluster {
     pub fn export_trace_ndjson(&self) -> String {
         let mut out = String::new();
         for rec in &self.trace_log {
-            out.push_str(&format!("{{\"action\":\"{}\",\"node\":{},\"arg1\":{},\"arg2\":{},\"pers_term\":{},\"vol_term\":{},\"role\":\"{}\",\"pers_log_len\":{},\"vol_log_len\":{},\"commit_index\":{}}}\n", rec.action, rec.node, rec.arg1, rec.arg2, rec.pers_term, rec.vol_term, rec.role.as_tla_str(), rec.pers_log_len, rec.vol_log_len, rec.commit_index,));
+            out.push_str(&format!("{{\"action\":\"{}\",\"node\":{},\"arg1\":{},\"arg2\":{},\"pers_term\":{},\"vol_term\":{},\"role\":\"{}\",\"pers_log_len\":{},\"vol_log_len\":{},\"commit_index\":{}}}\n", rec.action, rec.node, rec.arg1, rec.arg2, rec.pers_term, rec.vol_term, rec.role.as_str(), rec.pers_log_len, rec.vol_log_len, rec.commit_index,));
         }
         out
     }

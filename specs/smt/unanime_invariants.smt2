@@ -77,8 +77,8 @@
          (= Q_nack (+ (- Nq Q_commit) 1))
          (<= (+ Q_commit Q_nack) Nq))
 
-    ; Violation 3: 4-copy Superblock write quorum (3) + open quorum (2) fails overlap (> 4)!
-    (<= (+ 3 2) 4)
+    ; Violation 3: 5-copy Superblock write quorum (4) + open quorum (2) fails overlap (> 5)!
+    (<= (+ 4 2) 5)
 
     ; Violation 4: LeaseGuard Mode A old leader authorizes read at/after new leader commits!
     (and (> delta 0)

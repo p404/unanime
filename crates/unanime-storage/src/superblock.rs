@@ -1,15 +1,15 @@
-//! TigerBeetle-style 5-copy serial write-verify superblock (`SuperblockStore`).
+//! 5-copy serial write-verify superblock (`SuperblockStore`).
 //!
 //! Safety guarantees:
 //! - 5 physically distinct 4 KiB sectors (`copy = 0, 1, 2, 3, 4`).
-//! - `copy: u16` is explicitly EXCLUDED from the CRC32C checksum so misdirected
+//! - `copy: u16` is explicitly excluded from the CRC32C checksum so misdirected
 //!   reads/writes deduplicate cleanly across copies.
 //! - Serial write 0→1→2→3→4 + `fdatasync` + serial read-back verify requires **4/5**
 //!   valid copies; startup open requires **2/5** valid copies (`4 + 2 > 5`) and
 //!   automatically repairs the winning record to **>= 3/5** durable copies before
-//!   returning (preventing Bug 11 single-sector-loss rollback).
+//!   returning (preventing single-sector-loss rollback).
 //! - Tolerates 1 permanently dead (`EIO`) sector across `format`, `open`, `repair`,
-//!   `commit_update`, and mid-update power failures without bricking (Bug 14).
+//!   `commit_update`, and mid-update power failures without bricking.
 //! - Enforces monotonic `sequence` + `parent_hash` chain and explicit `SuperblockFork`
 //!   and `SuperblockParentMismatch` detection while allowing a winning quorum to
 //!   override a single stray copy left on a dead sector.
@@ -24,7 +24,7 @@ use unanime_kernel::{
 use crate::block_io::{BlockDevice, SECTOR_SIZE, StorageError};
 use crate::checksum::{crc32c, payload_digest_128};
 
-/// Number of redundant physical superblock copies (4 primary + 1 spare sector for Bug 14).
+/// Number of redundant physical superblock copies (4 primary + 1 spare sector).
 pub const SUPERBLOCK_COPIES: usize = 5;
 
 /// Total byte footprint of the 5-copy superblock file (`5 × 4096 = 20 KiB`).
@@ -36,7 +36,7 @@ pub const SUPERBLOCK_WRITE_QUORUM: usize = 4;
 /// Minimum intact matching copies required to open at startup (`2/5`, `4 + 2 > 5`).
 pub const SUPERBLOCK_OPEN_QUORUM: usize = 2;
 
-/// Minimum durable copies guaranteed by `SuperblockStore::open` before returning (`3/5`, Bug 11).
+/// Minimum durable copies guaranteed by `SuperblockStore::open` before returning (`3/5`).
 pub const SUPERBLOCK_OPEN_REPAIR_QUORUM: usize = 3;
 
 const SB_MAGIC: [u8; 8] = *b"UNANIMSB";
@@ -52,7 +52,7 @@ const DEDUP_ENTRY_BYTES: usize = 24;
 /// Byte offset of the embedded 128-bit `self_hash` covering `[0..SELF_HASH_OFFSET]`.
 const SELF_HASH_OFFSET: usize = DEDUP_ENTRIES_OFFSET + MAX_DEDUP_ENTRIES * DEDUP_ENTRY_BYTES;
 /// Serialized payload length inside each 4 KiB sector (excluding trailing zero padding).
-/// Includes the fixed 1,540-byte `SnapshotAnchor.dedup_ring` (Bug 6), leaving
+/// Includes the fixed 1,540-byte `SnapshotAnchor.dedup_ring`, leaving
 /// `4096 - 1724 = 2372` bytes of headroom inside each 4 KiB sector.
 pub const SUPERBLOCK_RECORD_BYTES: usize = SELF_HASH_OFFSET + 24;
 const RECORD_BYTES: usize = SUPERBLOCK_RECORD_BYTES;
@@ -71,9 +71,9 @@ pub struct SuperblockRecord {
     pub term: Term,
     /// Durable vote in `term` (`0` = None).
     pub voted_for: NodeId,
-    /// V2 fortified leader ID (`0` when `LivenessProvider` disabled).
+    /// Reserved fortified leader ID (`0` when unused).
     pub fortified_lead: NodeId,
-    /// V2 fortified store epoch.
+    /// Reserved fortified store epoch (`0` when unused).
     pub fortified_lead_epoch: u64,
     /// Active WAL segment recycling generation (monotonic across recycles).
     pub segment_gen: u64,
@@ -346,10 +346,10 @@ pub struct SuperblockStore<D: BlockDevice> {
     dev: D,
     current: SuperblockRecord,
     /// Bitmask of copies (`0..SUPERBLOCK_COPIES`) not yet verified at `self.current`; repaired
-    /// before advancing to `current + 1` so stale copies cannot cause rollback (`D-17`/`D-18`).
+    /// before advancing to `current + 1` so stale copies cannot cause rollback.
     unrepaired_mask: u8,
     /// Sticky fail-closed poison set after any failed write/sync so a caller cannot
-    /// retry a different record at the same sequence and create a split-brain fork (`P1-1`/`P1-2`).
+    /// retry a different record at the same sequence and create a split-brain fork.
     poisoned: bool,
 }
 
@@ -368,9 +368,9 @@ impl<D: BlockDevice> SuperblockStore<D> {
     }
 
     /// Opens an existing 5-copy superblock, auditing all 5 copies for forks, parent
-    /// chain breaks, misdirected reads, and `2/5` distinct-copy quorum validity (`P0-4`, Bug 14),
+    /// chain breaks, misdirected reads, and `2/5` distinct-copy quorum validity,
     /// then automatically repairing the winning record to at least `3/5` durable copies
-    /// before returning (Bug 11).
+    /// before returning.
     pub fn open(mut dev: D) -> Result<(Self, RepairPlan), StorageError> {
         let mut decoded: [Option<(SuperblockRecord, u16)>; SUPERBLOCK_COPIES] =
             [None; SUPERBLOCK_COPIES];
@@ -653,7 +653,7 @@ impl<D: BlockDevice> SuperblockStore<D> {
     }
 
     /// Repairs all damaged/stale copies listed in `plan` serially in copy order `0..5`,
-    /// read-back verifying each repaired copy (`D-18`, Bug 14).
+    /// read-back verifying each repaired copy.
     ///
     /// Tolerates 1 permanently dead (`EIO`) sector without poisoning or bricking future
     /// updates as long as `>= SUPERBLOCK_WRITE_QUORUM` (4/5) copies are verified intact.

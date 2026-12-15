@@ -7,7 +7,7 @@ proving that the check is non-vacuous and detects the exact fault class.
 
 | Spec / Config | Role | Expected Outcome |
 |---|---|---|
-| `UnanimeBase.tla` (`UnanimeBase_pos_exhaustive.cfg`) | Positive safety (all 7 invariants) | **PASS** |
+| `UnanimeBase.tla` (`UnanimeBase_pos_exhaustive.cfg`) | Positive safety (all 5 invariants in `Safety`: `ElectionSafety`, `StateMachineSafety`, `LogMatching`, `CtrlNoCommittedLoss`, `LinearizableLeaseReads`) | **PASS** |
 | `UnanimeReconfig.tla` (`UnanimeReconfig_pos_exhaustive.cfg`) | Positive Joint Consensus (`C_old -> C_old,new -> C_new`) + `LSU == MaxLSU` (`VoterSymmetry`) | **PASS** |
 | `UnanimeBase.tla` (`UnanimeBase_nc1_unsynced_vote.cfg`) | **NC1:** `etcd#551` unsynced `VoteReq` | **VIOLATION** |
 | `UnanimeBase.tla` (`UnanimeBase_nc2_truncate_corrupt.cfg`) | **NC2:** CTRL naive corrupt truncate | **VIOLATION** |
@@ -36,18 +36,25 @@ traces violating quorum rules are rejected).
 
 ## 4. Lean 4 + Aeneas Extraction (`proofs/lean/`)
 
-`proofs/lean/Proofs.lean` proves unbounded safety properties directly over the
-Lean 4 extraction (`proofs/lean/extracted/Out.lean`) of `crates/unanime-kernel`:
+`proofs/lean/extracted/Out.lean` is extracted directly from `crates/unanime-kernel`
+for the root items `step`, `authorize_read`, `crash_recover`, `next_owned_term`,
+and `Membership::is_quorum`. `proofs/lean/Proofs.lean` proves unbounded safety
+theorems directly over that extraction for:
 
-- `unanime_kernel::machine::{step, authorize_read, crash_recover, next_owned_term}`
-- `unanime_kernel::types::Membership::is_quorum`
+- `next_owned_term`: disjoint term ownership and strict monotonicity across all `NodeId` pairs in `1..=7`
+- `Membership::is_quorum`: joint quorum conjunction across `C_old` and `C_new`
+- `authorize_read`: fail-closed fences (halted, removed, non-leader, unsynced term, empty commit, Mode B inherited-term rejection, Mode A expiry rejection)
+
+Note: `proofs/anneal/` contains auxiliary MIR-to-Lean proof files requiring an
+external `Anneal` Lean library installation, and `specs/veil/` + `specs/smt/`
+contain supplementary Veil 2.0 and SMT-LIB2 (`QF_LIA`) safety models.
 
 ## 5. Proof Boundaries
 
 - **Bounded TLC & Kani proofs** establish safety within the modeled parameter
-  bounds (`Servers = {1,2,3}`, `MaxTerm`, `MaxLogLen`, `base < 10_000`);
-  unbounded protocol invariants are additionally modeled in `specs/veil/` and
-  `specs/smt/`.
+  bounds (`Servers = {1,2,3}`, `MaxTerm`, `MaxLogLen`, `base < 10_000`); the
+  Lean 4, Veil 2.0, and SMT-LIB2 models cover unbounded domains for their
+  respective properties.
 - **Aeneas Lean 4 extraction** targets the standalone `unanime-kernel` crate
   with zero external dependencies and `#![forbid(unsafe_code)]`.
 - **Storage & OS durability boundaries:** `unanime-storage` tests exercise 6

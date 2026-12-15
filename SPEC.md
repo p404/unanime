@@ -1,274 +1,315 @@
-# `unanime` Protocol & Systems Specification (v0.1)
+# `unanime` Protocol & Systems Specification (`0.1.1`)
 
-**Scope:** Single-region multi-AZ ($n = 3$ primary, $n \ge 3$ general) crash- and
-storage-fault-tolerant, sans-IO Rust consensus engine.
+**Scope:** Crash- and storage-fault-tolerant, sans-IO Raft consensus library for
+Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
+`MAX_PEERS = 7` total replicas including learners and reconfiguration members).
 
-Every safety invariant in §2–§7 maps 1-to-1 to `specs/tla/UnanimeBase.tla`,
-`specs/tla/UnanimeReconfig.tla`, and `crates/unanime-kernel`. Every liveness
-heuristic in §8 is safety-orthogonal (misconfiguration or false triggers cannot
-violate any invariant in §2–§7).
+## 0. Implementation & Responsibility Scope
+
+| Capability | Status in `0.1.1` | Entry Point |
+| --- | --- | --- |
+| Deterministic `no_std` consensus kernel (`PersistedState` / `VolatileState`, `PersistAck` barrier) | Implemented | `unanime_kernel::step` |
+| Parallel leader forward-before-sync with strict `match_index[self]` durability gating | Implemented | `unanime_kernel::step` |
+| Disjoint-term ownership (`MAX_PEERS = 7` stride), ranked Pre-Vote, `CheckQuorum` | Implemented | `next_owned_term`, `failover_rank` |
+| Joint consensus (`C_old -> C_old,new -> C_new`), learners, `RemovalLatch`, `TakeoverHandoff` | Implemented | `UnanimeReplica::{propose_reconfig, request_takeover}` |
+| LeaseGuard 0-RTT leader reads (Mode A bounded uncertainty + limbo; Mode B local monotonic) | Implemented | `authorize_read` |
+| Bounded 64-entry client deduplication ring (`MAX_DEDUP_ENTRIES = 64`) | Implemented | `DedupRing`, `SnapshotAnchor` |
+| 64-entry log window with 8-slot control/recovery headroom | Implemented | `MAX_LOG_WINDOW`, `LOG_WINDOW_CONTROL_HEADROOM`, `propose_noop` |
+| CTRL corruption-tolerant recovery (`RecoveringHead`, joint `is_nack_quorum`, peer repair) | Implemented | `LogWindow`, `TwoRingWal::recover` |
+| 5-copy serial write-verify superblock (`4/5` write, `2/5` open, `>= 3/5` open repair) | Implemented | `SuperblockStore` |
+| 2-ring WAL (`wal_prepares` + `wal_headers`), in-place recycling, CRC32C wire framing | Implemented | `TwoRingWal`, `unanime_net` |
+| Pluggable `LivenessProvider` (`NoopLiveness` and `StoreLivenessFabric` `LSU == max_lsu` guard) | Implemented | `LivenessProvider`, `StoreLivenessFabric` |
+| Safety-orthogonal fail-slow canary triggering Pre-Vote leader rotation | Implemented | `FailSlowCanary`, `Input::TriggerCanaryRotation` |
+| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.1` |
+| Event loop, durable sync barriers, snapshot payload transfer, clock bounds, peer transport/auth | Host responsibility | Application driving `UnanimeReplica` |
+| Follower local reads / multi-group manager | Not implemented | Out of scope for `0.1.x` |
 
 ---
 
 ## 1. System & Fault Model
 
-- **Deployment topology:** Single cloud region, 3 Availability Zones (0.5–3 ms
-  RTT, private backbone), local NVMe or persistent block volumes.
+- **Deployment topology:** Single region (typically 3 availability zones) with
+  local NVMe or persistent block volumes and authenticated peer transport.
 - **Fault model:**
-  1. **Crash-recovery:** Arbitrary node crashes, process pauses (`SIGSTOP`), and
-     reboots with durable disk state preserved (except under modeled storage
-     faults below).
-  2. **Network:** Asynchronous message delay, reordering, duplication, loss,
-     symmetric/asymmetric/non-transitive partitions, and flapping links.
+  1. **Crash-recovery:** Arbitrary replica crashes, process pauses, and restarts
+     with durable storage preserved (subject to the storage-fault boundary below).
+  2. **Network:** Asynchronous delay, reordering, duplication, loss, and
+     symmetric, asymmetric, or flapping partitions.
   3. **Fail-slow / gray faults:** Graded disk (`fdatasync`), NIC, or CPU
-     slowdowns where heartbeats still pass while data-plane commits stall.
-  4. **Storage faults (CTRL / VSR boundary):** Single-storage-fault-per-slot
-     assumption covering silent bit-flips, linear & non-linear torn writes,
-     misdirected writes, lost `fdatasync`, and `EIO`/read-only errors.
-  5. **Clocks (for 0-RTT read leases only; never required for log agreement):**
-     - *Mode A (Bounded-uncertainty):* `interval_now() -> [earliest, latest]`
-       containing true time (e.g., AWS TimeSync / ClockBound). Enables 0-RTT
-       leader reads + inherited limbo-region reads across failover.
-     - *Mode B (Local monotonic):* Monotonic local clock with bounded drift
-       rate $\pm\epsilon$ over lease duration $\Delta$. Enables 0-RTT leader
-       reads for own-term commits only (inherited reads forbidden).
+     slowdowns where control heartbeats still pass while data-plane commits stall.
+  4. **Storage faults (CTRL / VSR boundary):** Single-fault-per-slot corruption
+     covering silent bit-flips, linear and non-linear torn writes, misdirected
+     writes, lost syncs, and sector `EIO` / read-only errors.
+  5. **Clocks (for 0-RTT leader read leases only; never required for log agreement):**
+     - *Mode A (`ClockMode::BoundedUncertainty`):* `ClockSource::now()` returns
+       `[earliest, latest]` enclosing true time. Enables 0-RTT leader reads and
+       inherited prior-term reads on keys outside `limbo_keys`.
+     - *Mode B (`ClockMode::LocalMonotonic`):* Local monotonic clock with
+       configured drift bound `drift_epsilon < lease_delta`. Enables 0-RTT leader
+       reads for current-term commits only (inherited prior-term reads are
+       forbidden).
 
 ---
 
 ## 2. Explicit State Split (`unanime-kernel`)
 
-Every replica maintains strictly separated `PersistedState` and `VolatileState`:
+`unanime-kernel` runs with `#![no_std]`, `#![forbid(unsafe_code)]`, zero heap
+allocation, and zero third-party dependencies. Every replica separates durable
+and volatile state explicitly:
 
 ```text
-PersistedState (durable on 5-copy superblock + 2-ring WAL):
-  term:                  u64              // monotonic term
-  voted_for:             Option<NodeId>   // vote in `term`
-  snapshot_anchor:       SnapshotAnchor   // (index, term, entry_hash, parent_hash,
-                                          //  last_ts, max_prior_term_ts_latest, conf_state, dedup_ring)
-  log_meta:              LogMeta          // durable WAL prefix [snapshot_anchor.index+1 .. pers_last_index]
-  faulty_slots:          BitSet           // slots with un-disentanglable corruption (CTRL)
-  fortified_lead:        Option<(NodeId, u64)> // only when LivenessProvider::ENABLED (V2)
+PersistedState (durable on 5-copy SuperblockStore + 2-ring TwoRingWal):
+  term:                  Term             // monotonic term
+  voted_for:             NodeId           // vote in `term` (0 = none)
+  log:                   LogWindow        // durable anchor + up to MAX_LOG_WINDOW (64) slots + faulty_bits: u64
+  fortified_lead:        NodeId           // reserved (0 in 0.1.1)
+  fortified_lead_epoch:  u64              // reserved (0 in 0.1.1)
+  dedup:                 DedupRing        // client dedup ring at `log.anchor.index`
 
-VolatileState (reset on crash_recover):
-  role:                  Follower | PreCandidate | Candidate | Leader | RecoveringHead
-  staged_term:           u64              // >= persisted.term (pending superblock PersistAck)
-  staged_voted_for:      Option<NodeId>   // pending superblock PersistAck
-  staged_log_tail:       Vec<EntryMeta>   // leader entries forwarded before local WAL PersistAck
-  pending_sends:         Vec<(PersistId, NetMsg)> // held strictly until PersistAck
-  commit_index:          u64              // highest index known committed by quorum
-  applied_index:         u64              // <= min(commit_index, persisted_last_index)
-  match_index[peer]:     u64              // durable persisted index confirmed on peer
-  next_index[peer]:      u64
+VolatileState (reconstructed by `crash_recover`):
+  role:                  Role             // Follower | PreCandidate | Candidate | Leader | RecoveringHead
+  staged_term:           Term             // >= persisted.term (pending HardState PersistAck)
+  staged_voted_for:      NodeId           // pending HardState PersistAck (0 = none)
+  vol_log:               LogWindow        // leader forwarded tail or follower staged entries
+  pending_sends:         [PendingSend; MAX_PENDING_SENDS]      // held strictly until PersistAck
+  pending_wal_writes:    [PendingWalWrite; MAX_PENDING_WAL]    // held strictly until persisted.term >= entry.term
+  commit_index:          LogIndex         // highest index known committed by a quorum
+  applied_index:         LogIndex         // <= min(commit_index, persisted.log.last_index())
+  peers:                 [PeerProgress; MAX_PEERS]             // match_index / next_index / inflights
   votes_granted:         NodeSet
   pre_votes_granted:     NodeSet
-  pre_vote_base_term:    u64              // burned-term escape without mutating durable term
-  limbo_keys:            SmallSet<KeyId>  // keys touched in (commit_index, last_prior_term_index]
-  client_dedup:          DedupTable       // retry-invariant (client_id, seq_no) -> applied_index
-  removal_latch:         bool             // sticky once removed from active config
+  pre_vote_base_term:    Term             // volatile burned-term escape floor
+  limbo_keys:            [KeyId; MAX_LIMBO_KEYS]               // Mode A keys in (commit_index, last_prior_term_index]
+  dedup:                 DedupRing        // active 64-entry FIFO client dedup ring at applied_index
+  removal_latch:         bool             // sticky once permanently removed from membership
+  current_lsu / max_lsu: u64              // LivenessProvider quorum support deadlines
+  halted:                Option<SafeHaltReason>
 ```
 
-### Mandatory `PersistAck` Barrier (Closing `etcd/raft#551`)
-- **Rule P1 (HardState before control RPCs):** Whenever a transition mutates
-  `staged_term` or `staged_voted_for`, any resulting `RequestVote`,
-  `RequestVoteResp`, `AppendResp`, `TakeoverHandoff`, or first `Append` of the
-  new term **MUST** be held in `pending_sends` and emitted **only** after
-  `Input::PersistAck(persist_id)` confirms 5-copy superblock durability.
-- **Rule P2 (Forward-before-leader-sync):** Once `persisted.term == staged_term`
-  and `role == Leader`, normal-case `Append` messages for newly proposed entries
-  **MAY** be emitted immediately on `Effect::NetSendData` in parallel with
-  `Effect::PersistWal`.
-- **Rule P3 (Strict self-`match_index`, closing `etcd#12257`):**
-  - Followers NEVER send `AppendResp(ok=true)` before local WAL `PersistAck`.
-  - Leader NEVER advances `match_index[self]` before local WAL `PersistAck`.
-  - At $n = 3$, before leader's own WAL `PersistAck` returns, commit requires
-    **both** followers (`{F1, F2}` = 2 durable disks); after leader's WAL
-    `PersistAck`, commit requires leader + 1 follower (= 2 durable disks).
-- **Rule P4 (Durable apply / snapshot boundary, closing `etcd#10219`, `CRDB#38380`):**
-  Leader NEVER persists `HardState.commit`, local state-machine checkpoints, or
-  snapshots past `persisted_last_index`.
-- **Rule P5 (IO ordering):** Durable WAL entries of term $T$ NEVER hit disk
-  ahead of `persisted.term >= T`.
+### Mandatory `PersistAck` Barriers
+
+1. **HardState before control RPCs:** Whenever a transition updates `staged_term`
+   or `staged_voted_for`, any resulting `VoteReq`, `VoteResp`, `AppendResp`,
+   `TakeoverHandoff`, or new-term control message is held in `pending_sends` and
+   released only after `Input::PersistAck { kind: PersistAckKind::HardState { .. }, .. }`
+   confirms durable superblock storage.
+2. **Forward-before-leader-sync:** Once `role == Role::Leader` and
+   `persisted.term == staged_term`, newly proposed `AppendReq` messages are
+   emitted on `Effect::NetSendData` in parallel with `Effect::PersistWalEntry`.
+3. **Strict self-`match_index`:**
+   - Followers never emit `AppendResp { success: true, .. }` before local WAL
+     `PersistAckKind::Wal`.
+   - The leader never advances `match_index[self]` before local WAL
+     `PersistAckKind::Wal`.
+   - With $n = 3$, committing before the leader's own WAL sync finishes requires
+     durable acknowledgements from both followers; after local WAL sync, leader
+     plus either follower suffices.
+4. **Durable apply and snapshot boundary:** `applied_index` and local compaction
+   anchors never advance past `min(commit_index, persisted.log.last_index())`.
+5. **WAL term ordering:** `Effect::PersistWalEntry` for an entry of term `T` is
+   withheld inside both the kernel (`pending_wal_writes`) and `UnanimeReplica`
+   until `PersistAckKind::HardState` confirms `persisted.term >= T`.
 
 ---
 
-## 3. Disjoint-Term Ranked Pre-Vote & `CheckQuorum`
+## 3. Log Window Capacity & Control Headroom
 
-1. **Disjoint term stride (`(T' - 1) % MAX_PEERS == (node_id - 1)`):** Replica `i` only
-   campaigns using `next_term(i, base) = min { t > base | (t - 1) % MAX_PEERS == i - 1 }`
-   (using fixed `MAX_PEERS = 7` stride so disjointness holds across dynamic membership
-   resizes, Bug 16). Same-term split votes are structurally impossible. Voters NEVER
-   reject a valid `T' > term` for non-contiguous term numbers or rank mismatch.
-2. **Deterministic first-attempt rank stagger:** After leader silence
-   `T_detect`, replica `i` waits `rank(i, T) * Δ_rank` before its first
-   `PreVote` (`Δ_rank ≈ 2–3 × RTT`, e.g., 15–30 ms in 3-AZ).
-3. **Instant lagging-primary handoff (closing `RATIS-1265`):** `PreVoteResp`
-   carries `(granted, responder_term, has_active_leader, log_more_up_to_date)`.
-   On `!has_active_leader && log_more_up_to_date`, the lagging candidate yields
-   and the fresher voter immediately cancels its stagger wait and starts its own
-   `PreVote`.
-4. **Burned-term escape:** On `!has_active_leader && !log_more_up_to_date &&
-   responder_term >= T'`, candidate raises volatile `pre_vote_base_term` without
-   mutating durable `term`.
-5. **Randomized retry fallback:** Attempts $\ge 1$ add jitter `uniform(Δ_min, 2·Δ_min)`.
-6. **`CheckQuorum` (closing `KAFKA-15489`):** Leader steps down and halts
-   heartbeats if it fails to observe majority acks within `T_detect`.
-
----
-
-## 4. Log-Coupled 0-RTT Read Leases (`LeaseGuard` V1 & `Bodega-Fixed` V2)
-
-### 4.1 V1 Default — `LeaseGuard` ("The Log Is the Lease")
-- **Commit deferral (writes):** Leader in term $t_1$ appends & replicates writes
-  immediately, but advances `commit_index` **only** when:
-  - *Mode A:* `max_prior_term_ts_latest + Δ < now.earliest` (max over **all**
-    entries with `entry.term < t_1`, including `snapshot_anchor.max_prior_term_ts_latest`).
-  - *Mode B:* every prior-term entry has local age `> Δ + ε` (on reboot, all
-    recovered entries are conservatively stamped with `boot_monotonic_now`).
-- **0-RTT read authorization:**
-  - *Mode A:* `commit_index > 0 && last_committed_ts.earliest + Δ >= now.latest`.
-    If `last_committed_term < current_term`, serve immediately iff key/range is
-    disjoint from `limbo_keys` (entries in `(commit_index, last_prior_term_index]`).
-  - *Mode B:* `commit_index > 0 && last_committed_term == current_term && local_age < Δ - ε`
-    (inherited reads strictly disabled).
-- **Mandatory re-check:** Any read that waits (apply or limbo) MUST re-verify
-  read lease authorization before replying.
-- **Planned handover:** Outgoing leader commits an `EndLease` control entry so
-  the successor skips waiting $\Delta$.
-- **Exactly-once dedup:** Every mutating command carries retry-invariant
-  `(client_id, seq_no)` deduplicated deterministically inside RSM apply and
-  persisted in snapshots (closing Bodega Bug #2 & Holt `quepaxa` Bug Q2).
-
-### 4.2 V2 Opt-In — `Bodega-Fixed` AZ-Local Follower Reads
-- Strictly opt-in for read-dominated key ranges (at $n = 3$, covering all 3 AZs
-  turns writes into 3/3 quorums).
-- **EPFL Lean 4 Bug #1 fix:** `AcceptNote` early-accept is **prohibited**;
-  responders hold reads on keys with uncommitted slots strictly until
-  `CommitNotice` arrives and re-verify roster stability.
-- **EPFL Lean 4 Bug #2 fix:** Retry-invariant `(client_id, seq_no)` dedup.
-- **Crash-restart & reconfig fences:** Rebooted grantors persist
-  `max_grant_expiry` (or quarantine `t_guard + t_lease + t_delta`); every
-  membership reconfiguration stabilizes an empty responder roster first.
+- `LogWindow` stores a fixed-size in-memory window of `MAX_LOG_WINDOW = 64`
+  entries above `anchor.index`, reserving `LOG_WINDOW_CONTROL_HEADROOM = 8` slots
+  for control and recovery progress:
+  - Normal client `Data`, `NoOp`, and `EnterJoint` proposals are admitted up to
+    `MAX_LOG_WINDOW - LOG_WINDOW_CONTROL_HEADROOM` (**56** entries). Beyond 56,
+    proposals return `ProposeError::Backpressure` until the host compacts.
+  - The final 8 slots (`57..=64`) are reserved for `LeaveJoint`, `EndLease`, and
+    a new leader's current-term commit barrier (`UnanimeReplica::propose_noop`
+    or a bounded `Data` barrier within `max_uncommitted_bytes`) so a restarted
+    leader with a full normal window can still commit prior-term entries and
+    unblock compaction.
+  - Followers enforce symmetric headroom admission on inbound `AppendReq` so an
+    uncompacted follower cannot be filled past 56 slots by normal streaming
+    writes while still accepting control entries, current-term barriers, and
+    pre-compaction historical catch-up.
+- **Host compaction contract:** Hosts must periodically build and persist a
+  checkpoint via `UnanimeReplica::build_local_snapshot_anchor`, commit it to
+  `SuperblockStore`, call `UnanimeReplica::complete_local_compaction`, and
+  recycle the WAL via `TwoRingWal::recycle_upto` before accumulating 56
+  uncompacted entries.
 
 ---
 
-## 5. Storage-Fault Tolerance (VSR CTRL) & Durable WAL
+## 4. Disjoint-Term Ranked Pre-Vote & `CheckQuorum`
 
-### 5.1 2-Ring Physically Separated WAL (`unanime-storage`)
-- **Write order:** Write hash-chained frame (`entry.parent == prev.checksum`) to
-  `wal_prepares` **first**, then fixed-size redundant header to `wal_headers`
-  **second**, then **one** coalesced `fdatasync()`.
-- **Preallocation & recycling:** Background physical pre-zeroing (never raw
-  `fallocate(0)` alone, avoiding `ext4`/`XFS` unwritten-extent `jbd2` syncs) +
-  in-place segment recycling with monotonic `segment_gen` + `fsync(parent_dir)`.
-- **Fault classification on recovery:**
-  - *Proven torn tail (`@TruncateTorn`):* Truncate ONLY when `op_max` is certain,
-    slot is in `(op_max, op_prepare_max]`, redundant header is from a prior wrap,
-    prepare CRC is invalid, and torn count $\le$ `max_inflight_writes`.
-  - *Corrupt prefix or misdirected view mismatch (`header.idx == prepare.idx &&
-    header.term != prepare.term`, TigerBeetle PR `#2711`):* Mark slot `.faulty`
-    (write invalid marker to redundant header until repaired); **never**
-    truncate locally.
-- **Uncommitted corruption `nack_quorum` rule ($n = 3 \implies \text{quorum\_nack} = 2$):**
-  - A `.faulty` slot sets `nack = false, present = false`.
-  - A slot may be discarded/truncated ONLY with $\ge \text{quorum\_nack}$ (`2` at
-    $n=3$) explicit non-faulty `nack`s whose `nack.term > min_term` (where
-    `min_term` is the highest known term across `[index..=last_index]`, falling back
-    to `staged_term` for unbounded lost-header tails); repaired via CTRL `Present(e)`
-    ONLY when local slot metadata `(term, entry_hash)` is known and matches `e`
-    (lost-header `(0, 0)` slots are repaired exclusively by leader `AppendReq` or
-    `InstallSnapshot`); stalls (`.awaiting_repair`) or safely halts
-    (`.complete_invalid`) if neither threshold is reachable.
-
-### 5.2 5-Copy Redundant Superblock
-- 5 physically distinct 4 KiB sectors (`SUPERBLOCK_TOTAL_BYTES = 20 KiB`,
-  `SUPERBLOCK_RECORD_BYTES = 1724` including the 1,540-byte `SnapshotAnchor.dedup_ring`,
-  leaving 2,372 B spare headroom per sector); **serial** write 0→1→2→3→4 + serial
-  read-back verify quorum **4/5**; startup open quorum **2/5** (`4 + 2 > 5`) with
-  automatic open-time repair to **>= 3/5** durable copies before returning (Bug 11).
-- Tolerates 1 permanently dead/read-only (`EIO`) sector across `format`, `open`,
-  `repair`, `commit_update`, and mid-update power loss without bricking (Bug 14).
-- `copy: u16` excluded from CRC to deduplicate misdirected reads; monotonic
-  `sequence` + `parent` hash chain; strict `SuperblockFork`/`SuperblockParentMismatch`
-  checks (allowing at most 1 stray conflicting copy on a dead sector while rejecting
-  multi-copy forks) and safe `RepairPlan`.
-- *V1 format compatibility note:* `SB_VERSION = 1` and `WIRE_VERSION = 1` remain
-  pre-release V1 (`0.1.0`); pre-Bug-14 4-copy (`16 KiB` / `184 B`) superblocks fail
-  closed on `SuperblockStore::open` (`SuperblockOpenQuorumLost`) and require fresh
-  bootstrap/re-format rather than silent in-place upgrade.
+1. **Disjoint term stride:** `next_owned_term(self_id, base, _)` picks the
+   smallest `t > base` with `(t - 1) % MAX_PEERS == (self_id - 1) % MAX_PEERS`
+   (fixed stride `MAX_PEERS = 7`). Distinct replica IDs in `1..=7` never propose
+   the same election term, even across membership changes.
+2. **Deterministic first-attempt stagger:** After `detect_ticks` of leader
+   silence, replica `i` waits `failover_rank(i, prev_term, voters) * rank_stagger_ticks`
+   before its first Pre-Vote. Subsequent retries add caller-supplied `retry_jitter`.
+3. **Lagging-candidate handoff:** If a voter replies to `PreVoteReq` with
+   `!has_active_leader && log_more_up_to_date`, the lagging pre-candidate yields
+   and the fresher voter starts its own Pre-Vote immediately.
+4. **Burned-term escape:** When `!has_active_leader && !log_more_up_to_date` and
+   `responder_term >= target_term`, the pre-candidate advances volatile
+   `pre_vote_base_term` without mutating durable `persisted.term`.
+5. **`CheckQuorum`:** A leader steps down if it does not observe quorum
+   acknowledgements within `detect_ticks`.
 
 ---
 
-## 6. Joint Consensus, Learners & Snapshot Continuity
+## 5. Log-Coupled 0-RTT Leader Read Leases (`LeaseGuard`) & Deduplication
 
-- **3-AZ mandatory Joint Consensus:** Replica replacement always runs
-  `Learner` catch-up → `C_old,new` → `C_new` → `Learner -> None`. Direct
-  `Voter -> None` is forbidden (`etcd#12359`).
-- **Config admission guard:** Leader proposes a config change ONLY when
-  `term(commit_index) == current_term` AND `commit_index >= last_config_index`
-  (plus `LSU == MaxLSU` when `LivenessProvider::ENABLED`).
-- **Append-time config activation:** Nodes adopt config entries on append (and
-  roll back on log truncation); 0-byte `AutoLeave` is exempt from
-  `max_uncommitted_size` dropping and re-triggered by new leaders.
-- **Snapshot install invariants:**
-  1. Reject if `role != Follower` or `self` absent from `snap.conf_state`, or if
-     `snap.index < commit_index` and the local suffix is incompatible with `snap`
-     (a compatible snapshot covering a committed `.faulty` slot `<= commit_index`
-     IS accepted to repair it without discarding committed entries above it, Bug 3a/3b).
-  2. Preserve local entries strictly above `snap.index` iff `snapshot_compatible_with_suffix`
-     holds (matching known term/hash at `snap.index`, matching `parent_hash`/term at
-     `snap.index + 1`, and `term >= snap.term` across the entire suffix); otherwise
-     **discard the incompatible local log tail** (HashiCorp Bug #3 + Bug 3a).
-  3. Order: `HardState` (`term = max`, never clear `voted_for` unless `term` increases)
-     before or atomically with `SuperblockStore` snapshot anchor persist (`fsync(snap)`
-     + rename + `fsync(dir)`) → restore app & chronologically merge `snap.dedup_ring`
-     under newer local dedup records (Bug 6) → advance `applied_index` → truncate WAL
-     at **`idx <= snap.index`** (closing `etcd#22442`).
-  4. **Hash-chain anchor (TigerBeetle PR `#1951`):** Snapshot embeds
-     `checkpoint_header = (index, term, entry_hash, parent_hash)`; entry
-     `snap.index + 1` MUST satisfy `parent_hash == snap.entry_hash`.
-  5. **Lease & dedup anchor:** Snapshot embeds `last_included_ts`,
-     `max_prior_term_ts_latest`, and `dedup_ring`; clears limbo.
-
----
-
-## 7. 4-Layer Slow-Follower Flow Control & `LivenessProvider`
-
-1. **Dual-bounded `Inflights`:** Per-follower `(max_msgs, max_bytes)` with soft
-   byte floor (`max_bytes >= max_frame_size`, 8–16 MiB for 52 KiB–2 MiB frames).
-2. **2-of-3 quorum-paced `max_uncommitted_size` (32–64 MiB):** Drains on 2-of-3
-   commits; slow 3rd AZ never stalls foreground writes.
-3. **Zero unbounded leader RAM:** Evict committed payloads from leader RAM; serve
-   lagging follower from WAL or rate-limited snapshot with truncation grace window.
-4. **Dual-lane transport:** Priority control lane (heartbeats, PreVote/RequestVote,
-   `ShadowProbe`, `TakeoverHandoff`) isolated from bulk data lane; full per-peer
-   data queue drops non-blockingly and signals `PeerUnreachable`.
-5. **Pluggable `LivenessProvider` (`const ENABLED: bool`):** `NoopLiveness`
-   compiles to 0 bytes / 0 cycles for single-group deployments; `StoreLivenessFabric`
-   (CRDB SIGMOD '26) plugs in for multi-group scaling.
+- **Commit deferral:** A leader in term `T` replicates entries immediately but
+  advances `commit_index` only once prior-term read leases are guaranteed expired:
+  - *Mode A (`BoundedUncertainty`):* `max_prior_term_ts_latest + lease_delta < now.earliest`
+    (over all entries with `term < T`, including `anchor.max_compacted_ts_latest`).
+  - *Mode B (`LocalMonotonic`):* every prior-term entry's local timestamp has
+    aged past `lease_delta + drift_epsilon` (on `crash_recover`, all recovered
+    entries are conservatively stamped with `boot_now.latest`).
+- **0-RTT read authorization (`authorize_read`):**
+  - Returns `ReadAuth::NoLease` unless `role == Leader`, not halted or removed,
+    `persisted.term == staged_term`, `commit_index > 0`, and no `EndLease` was
+    proposed in the current term.
+  - *Mode A:* requires `commit_ts.earliest + lease_delta >= now.latest`. If
+    `commit_term < staged_term`, returns `ReadAuth::LimboBlocked` when `key`
+    overlaps `limbo_keys` (entries in `(commit_index, last_prior_term_index]`)
+    and `ReadAuth::LocalImmediate { read_index }` otherwise.
+  - *Mode B:* requires `commit_term == staged_term` and local elapsed time
+    `< lease_delta - drift_epsilon` (inherited prior-term reads always return
+    `ReadAuth::NoLease`).
+  - Any read that waits for apply or limbo resolution must re-check
+    `authorize_read` before replying.
+- **Bounded client deduplication (`DedupRing`):**
+  - Non-zero `(client_id, seq_no)` pairs are tracked in a bounded 64-entry FIFO
+    ring (`MAX_DEDUP_ENTRIES = 64`) inside `drain_committed_applies` and flagged
+    via `Effect::ApplyCommitted { is_duplicate: true, .. }` when a duplicate
+    commits at a strictly higher index while still in the ring.
+  - `build_local_snapshot_anchor` reconstructs the exact `DedupRing` as of
+    `anchor_index` by replaying `persisted.log.anchor.dedup_ring` over
+    `(anchor.index + 1)..=anchor_index`.
+  - `crash_recover` initializes `volatile.dedup` and `persisted.dedup` strictly
+    from `persisted.log.anchor.dedup_ring` so replaying `(anchor.index + 1)..`
+    produces identical duplicate decisions across crashes.
 
 ---
 
-## 8. Safety-Orthogonal Fail-Slow Canary (Avicenna / ADR Synthesis)
+## 6. Storage-Fault Tolerance (CTRL), 2-Ring WAL & 5-Copy Superblock
 
-- Healthiest follower $R_1$ probes $R_2$ every 25–50 ms with a 4 KiB scratch WAL
-  `fdatasync` + `ShadowProbe` RTT (excluding leader $R_0$).
-- 10 × 50 ms trailing buckets compare $r_b = \text{Tail}_{90}(\text{real})$ vs.
-  $g_b = \text{Tail}_{90}(\text{shadow})$ plus in-flight *at-least* early-report
-  for stalled leader fsyncs.
-- Trigger iff $\ge 6/10$ buckets satisfy $r_b > 1.5\,g_b + \max(5\text{ ms}, 2\times\text{batch})$
-  (or 2 buckets $> 250\text{ ms}$ while $g_b < 20\text{ ms}$) **AND** $R_2$
-  responded within 100 ms **AND** $R_1$ lag is within bound.
-- Executes 2–4 ms `TakeoverHandoff` (or 50 ms stuck-leader `PreVote` step-down),
-  then enters a 10 s exponential cooldown (`10s → 20s → 40s → 60s`).
+### 6.1 2-Ring Physically Separated WAL (`TwoRingWal`)
+
+- **Write order:** Write hash-chained prepare frame (`PREPARE_PREFIX_SIZE = 140`
+  bytes + payload + 4-byte CRC32C) to Ring 1 (`wal_prepares`), write the fixed
+  128-byte redundant header (`HEADER_SLOT_SIZE = 128`) to Ring 2 (`wal_headers`),
+  then call `sync_both_rings()` which runs `sync_data()` sequentially on Ring 1
+  followed by Ring 2. Any sync error poisons the WAL handle until `recover()`.
+- **Preallocation & recycling:** `OsFileDevice::open` synchronously pre-zeroes
+  newly allocated space in 256 KiB chunks and syncs the parent directory.
+  `TwoRingWal::recycle_upto` reclaims slots `<= upto_index` and zeroes evicted
+  header slots. Hosts should size the `wal_prepares` ring with spare room beyond
+  normal client payloads for empty control frames (`PREPARE_PREFIX_SIZE + 4`
+  bytes each) appended during recovery.
+- **Recovery classification (`TwoRingWal::recover`):**
+  - *Proven torn tail:* truncated only when `op_max` is certain, the header
+    predates the wrap, prepare CRC fails, and the torn count is bounded by
+    `max_inflight_writes`.
+  - *Corrupt prefix, lost header, or view mismatch (`header.term != prepare.term`):*
+    marked `.faulty` (never locally truncated).
+- **CTRL peer repair & `nack_quorum`:**
+  - A `.faulty` slot never sends `Present` or `Nack`.
+  - A faulty slot is discarded only upon collecting a joint-aware
+    `Membership::is_nack_quorum` of explicit non-faulty `Nack` replies with
+    `responder_term > min_term`; repaired from `Present(entry)` only when local
+    known `(term, entry_hash)` matches (lost-header slots are repaired only by
+    leader `AppendReq` or `InstallSnapshot`); halts fail-closed (`SafeHalt`) if
+    unrecoverable.
+
+### 6.2 5-Copy Redundant Superblock (`SuperblockStore`)
+
+- 5 physically distinct 4 KiB sectors (`SUPERBLOCK_COPIES = 5`,
+  `SUPERBLOCK_TOTAL_BYTES = 20 KiB`, `SUPERBLOCK_RECORD_BYTES = 1724` including
+  the 1,540-byte `SnapshotAnchor.dedup_ring`, leaving 2,372 bytes spare per
+  sector).
+- `copy: u16` is excluded from CRC32C so misdirected reads deduplicate cleanly.
+- Serial write 0→4 with per-copy `sync_data()` and serial read-back requires
+  `SUPERBLOCK_WRITE_QUORUM = 4` verified copies (`4/5`).
+- `SuperblockStore::open` requires `SUPERBLOCK_OPEN_QUORUM = 2` matching copies
+  (`4 + 2 > 5`), checks monotonic `sequence` + `parent_hash` for
+  `SuperblockFork` / `SuperblockParentMismatch`, and automatically repairs the
+  winning record to at least `SUPERBLOCK_OPEN_REPAIR_QUORUM = 3` durable copies
+  before returning. Tolerates 1 permanently dead (`EIO`) sector without bricking.
 
 ---
 
-## 9. Formal Verification & Reaching Negative Controls
+## 7. Joint Consensus, Learners & Snapshot Continuity
 
-All specs live in `specs/tla/`:
-- `UnanimeBase.tla`: Core safety, `PersistAck`, forward-before-sync, disjoint
-  terms, LeaseGuard + limbo, CTRL `nack_quorum` & repair.
-- `UnanimeReconfig.tla`: Joint Consensus + Learners + `TakeoverHandoff` +
-  `LSU == MaxLSU` conf guard.
-- `UnanimeTrace.tla`: DFS trace validation (`StateDeque`, `VIEW TraceView`,
-  `TraceAccepted`) consuming O(1) NDJSON traces from `unanime-sim`.
+- **Mandatory Joint Consensus:** Voter replacement runs `None -> Learner`
+  catch-up → `EnterJoint(C_old,new)` → `LeaveJoint(C_new)` → `Learner -> None`.
+  Direct `Voter -> None` removal is rejected (`ProposeError::InvalidMembership`),
+  and on a compacted leader (`anchor.index > 0`), adding a brand-new voter
+  requires adding it as a learner and refreshing the snapshot anchor first.
+- **Config admission guard (`handle_propose_reconfig`):** requires
+  `role == Leader`, `term(commit_index) == staged_term`, no prior uncommitted
+  config change, and `current_lsu >= max_lsu` when `LivenessProvider::ENABLED`.
+- **Append-time activation & `AutoLeave`:** Membership entries take effect on
+  append and roll back on log truncation; `LeaveJoint` is emitted automatically
+  once `EnterJoint` commits and is exempt from `max_uncommitted_bytes` and normal
+  56-slot client backpressure.
+- **Snapshot install (`NetMsg::InstallSnapshot`):**
+  1. Steps down to `Role::Follower` if `msg.term >= staged_term` (rejecting
+     lower-term snapshots). Accepts removal snapshots omitting `self` so a
+     departed replica can close its sticky `RemovalLatch`.
+  2. Preserves local entries strictly above `snap.index` iff
+     `LogWindow::snapshot_compatible_with_suffix` holds; otherwise discards the
+     incompatible tail and emits `Effect::TruncateWalSuffixAbove`.
+  3. Ordering: host persists `HardState` before (or atomically with) the
+     snapshot anchor in `SuperblockStore`, restores application state, confirms
+     `PersistAckKind::Snapshot`, and recycles WAL `idx <= snap.index`.
+  4. Hash-chain continuity: entry `snap.index + 1` must satisfy
+     `parent_hash == snap.entry_hash`.
+
+---
+
+## 8. Slow-Follower Flow Control, `LivenessProvider` & Fail-Slow Canary
+
+1. **Per-peer `Inflights`:** Dual `(max_inflight_msgs, max_inflight_bytes)`
+   limits per follower.
+2. **Quorum-paced `max_uncommitted_bytes`:** Drains on quorum commit so a slow
+   third replica does not stall foreground writes.
+3. **Bounded leader RAM:** Hosts may evict committed payloads via
+   `UnanimeReplica::evict_committed_payloads`; catch-up reads missing bodies
+   from `TwoRingWal::read_payload` via `ReadyWork::missing_payload_fetches`.
+4. **Dual-lane queues (`DualLanePeerRouter`):** Isolates priority `Lane::Control`
+   traffic from bulk `Lane::Data`; saturated per-peer data queues drop
+   non-blockingly and report `EnqueueOutcome::DroppedSlowPeer`.
+5. **Pluggable `LivenessProvider`:** `NoopLiveness` (`ENABLED = false`) compiles
+   to zero overhead; `StoreLivenessFabric` (`ENABLED = true`) computes quorum
+   `LSU = max_{quorum Q} min_{p in Q} support_until[p]` for consecutive-reconfig
+   fencing (`lsu_blocks_reconfig`).
+6. **Safety-orthogonal fail-slow canary (`FailSlowCanary`):**
+   - Followers exchange `WirePayload::ShadowProbe` / `ShadowProbeAck` measuring
+     peer RTT plus local scratch `fdatasync` latency across `10 × 50 ms`
+     trailing buckets, comparing recent 90th-percentile latencies.
+   - When sustained slowdown or severe stall persists and the quorum-liveness
+     guard passes (peer heard within timeout and follower lag within bound),
+     `UnanimeReplica::tick` raises `Input::TriggerCanaryRotation` (a
+     stickiness-bypassing Pre-Vote) and enters exponential cooldown
+     (`10s -> 20s -> 40s -> 60s`). Cooperative 1-message `TakeoverHandoff` is
+     triggered explicitly via `UnanimeReplica::request_takeover`.
+
+---
+
+## 9. Formal Specifications & Proofs
+
+- `specs/tla/UnanimeBase.tla`: Bounded TLA+ model of `PersistAck`, parallel
+  forward-before-sync, disjoint terms, LeaseGuard + limbo, and CTRL repair
+  (5 conjoined invariants in `Safety`, plus negative controls NC1–NC4, NC6).
+- `specs/tla/UnanimeReconfig.tla`: Bounded TLA+ model of Joint Consensus and
+  the `LSU == max_lsu` reconfiguration guard (plus negative controls NC5, NC7).
+- `specs/tla-trace/UnanimeTrace.tla`: Trace validation over NDJSON traces
+  emitted by `cargo run -p unanime-sim --example export_trace`.
+- `specs/warpspec/`, `specs/veil/`, `specs/smt/`: Additional fixed-channel TLA+,
+  Veil 2.0, and SMT-LIB2 (`QF_LIA`) safety models.
+- `proofs/lean/Proofs.lean`: Unbounded Lean 4 theorems over the Aeneas
+  extraction (`proofs/lean/extracted/Out.lean`) of `unanime-kernel` proving
+  `next_owned_term` disjointness/monotonicity, `Membership::is_quorum` joint
+  intersection, and `authorize_read` lease fences.

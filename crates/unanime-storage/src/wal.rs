@@ -1,11 +1,11 @@
-//! TigerBeetle-style 2-ring physically separated WAL (`wal_prepares` + `wal_headers`),
-//! in-place segment recycling, 5-condition `@TruncateTorn`, and PR #2711 view-mismatch
+//! 2-ring physically separated WAL (`wal_prepares` + `wal_headers`),
+//! in-place segment recycling, proven torn-tail truncation, and view-mismatch
 //! CTRL `.faulty` classification.
 //!
 //! Write order (strict):
 //! 1. Write hash-chained frame (`EntryMeta` + payload + CRC32C) to `wal_prepares`.
 //! 2. Write 128-byte redundant header to `wal_headers`.
-//! 3. Execute **one** coalesced `sync_data()` (`fdatasync`) across both rings.
+//! 3. Sync `wal_prepares` then `wal_headers` via `sync_both_rings` (`sync_data()` per ring).
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -28,11 +28,11 @@ const MAGIC_PREP: [u8; 8] = *b"UNANPRP1";
 
 const FLAG_VALID: u32 = 0x0000_0001;
 const FLAG_FAULTY_INVALID: u32 = 0x0000_0002;
-/// Durable suffix-truncation tombstone (`P0-2`: prevents overwritten conflicting suffixes
-/// from resurrecting after crash-restart).
+/// Durable suffix-truncation tombstone preventing overwritten conflicting suffixes
+/// from resurrecting after crash-restart.
 const FLAG_TRUNCATED: u32 = 0x0000_0004;
 /// Marks a conflict-overwriting Ring 2 header that authorized suffix truncation above its
-/// index (Bug 15): even if the overwriting entry has a lower term than the
+/// index: even if the overwriting entry has a lower term than the
 /// overwritten suffix and the `FLAG_TRUNCATED` tombstone at `index + 1` was lost before crash,
 /// recovery recognizes the atomic conflict-truncation boundary and drops the stale old-lineage
 /// suffix instead of resurrecting ghost `.faulty` or intact entries.
@@ -75,14 +75,23 @@ pub struct WalRecoveryReport {
 /// Redundant 128-byte header stored in Ring 2 (`wal_headers`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct WalHeaderSlot {
+    /// Log index of the entry.
     pub index: LogIndex,
+    /// Raft term of the entry.
     pub term: Term,
+    /// Hash-chain digest of the entry.
     pub entry_hash: Digest,
+    /// Hash-chain digest of the preceding entry.
     pub parent_hash: Digest,
+    /// Byte offset of the corresponding prepare frame in `wal_prepares`.
     pub prepare_offset: u64,
+    /// Byte length of the prepare frame in `wal_prepares`.
     pub prepare_len: u32,
+    /// CRC32C checksum over the entry payload bytes.
     pub payload_crc32c: u32,
+    /// Monotonic WAL segment generation at write time.
     pub segment_gen: u64,
+    /// Slot status and conflict-truncation flags.
     pub flags: u32,
 }
 
@@ -170,7 +179,7 @@ impl HeaderRecord {
     }
 }
 
-/// 2-ring physically separated WAL supporting streaming payloads (52 KiB–2 MiB+),
+/// 2-ring physically separated WAL supporting variable-size payloads,
 /// in-place segment recycling, and CTRL storage-fault recovery.
 pub struct TwoRingWal<P: BlockDevice, H: BlockDevice> {
     prepares: P,
@@ -185,7 +194,7 @@ pub struct TwoRingWal<P: BlockDevice, H: BlockDevice> {
     faulty_headers: BTreeSet<LogIndex>,
     /// Highest log index written in the current generation (used to tombstone overwritten suffixes).
     highest_written_index: LogIndex,
-    /// Sticky poison set on `sync_data()` error (`P1-2`): blocks further writes until `recover()`.
+    /// Sticky poison set on `sync_data()` error: blocks further writes until `recover()`.
     sync_poisoned: bool,
 }
 
@@ -253,8 +262,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         (slot * HEADER_SLOT_SIZE) as u64
     }
 
-    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` FIRST,
-    /// `wal_headers` SECOND), followed by one coalesced `sync_data()`.
+    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` first,
+    /// `wal_headers` second), followed by `sync_both_rings` (`sync_data()` per ring).
     /// Delegates to `append_and_sync_with_truncate(..., true)` for backwards compatibility.
     pub fn append_and_sync(
         &mut self,
@@ -264,9 +273,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.append_and_sync_with_truncate(entry, payload, true)
     }
 
-    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` FIRST,
-    /// `wal_headers` SECOND) with explicit suffix-truncation control, followed by one
-    /// coalesced `sync_data()`.
+    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` first,
+    /// `wal_headers` second) with explicit suffix-truncation control, followed by
+    /// `sync_both_rings` (`sync_data()` per ring).
     pub fn append_and_sync_with_truncate(
         &mut self,
         entry: EntryMeta,
@@ -278,9 +287,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok(off)
     }
 
-    /// Stages a batch of entries into `wal_prepares` FIRST and `wal_headers` SECOND,
-    /// tombstoning any genuinely conflicting overwritten suffix above the batch tail (`P0-2`),
-    /// then flushes the ENTIRE batch with ONE coalesced `sync_data()` per ring!
+    /// Stages a batch of entries into `wal_prepares` first and `wal_headers` second,
+    /// tombstoning any genuinely conflicting overwritten suffix above the batch tail,
+    /// then flushes the batch with one `sync_data()` per ring via `sync_both_rings`.
     pub fn append_batch_and_sync(
         &mut self,
         batch: &[(EntryMeta, &[u8])],
@@ -288,9 +297,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.append_batch_and_sync_with_truncate(batch, true)
     }
 
-    /// Stages a batch of entries into `wal_prepares` FIRST and `wal_headers` SECOND with
+    /// Stages a batch of entries into `wal_prepares` first and `wal_headers` second with
     /// explicit `truncate_suffix` control (never writing suffix tombstones when
-    /// `truncate_suffix == false`), then flushes with ONE coalesced `sync_data()` per ring.
+    /// `truncate_suffix == false`), then flushes with one `sync_data()` per ring.
     pub fn append_batch_and_sync_with_truncate(
         &mut self,
         batch: &[(EntryMeta, &[u8])],
@@ -336,9 +345,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     /// Writes Ring 1 (`wal_prepares`) then Ring 2 (`wal_headers`) without syncing yet.
     ///
     /// When `truncate_suffix == false` (CTRL repair, idempotent duplicate `AppendReq`, or
-    /// non-conflicting append), this NEVER writes `FLAG_TRUNCATED` suffix tombstones even if
-    /// headers above `entry.index` are unreadable (Bug 4). When `truncate_suffix == true`,
-    /// stages `FLAG_TRUNCATED` tombstones if overwriting a conflicting prior suffix (`P0-2`).
+    /// non-conflicting append), this never writes `FLAG_TRUNCATED` suffix tombstones even if
+    /// headers above `entry.index` are unreadable. When `truncate_suffix == true`,
+    /// stages `FLAG_TRUNCATED` tombstones if overwriting a conflicting prior suffix.
     pub fn stage_append_with_truncate(
         &mut self,
         entry: EntryMeta,
@@ -408,7 +417,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     }
 
     /// Stages a CTRL `.faulty` slot repair into Ring 1 then Ring 2 without syncing yet.
-    /// NEVER writes suffix tombstones even when neighboring headers are unreadable (Bug 4).
+    /// Never writes suffix tombstones even when neighboring headers are unreadable.
     pub fn stage_repair(&mut self, entry: EntryMeta, payload: &[u8]) -> Result<u64, StorageError> {
         self.stage_append_with_truncate(entry, payload, false)
     }
@@ -571,8 +580,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok(())
     }
 
-    /// Executes one coalesced `fdatasync` on Ring 1 then Ring 2.
-    /// Poisons the WAL handle on any sync error (`P1-2`).
+    /// Syncs Ring 1 (`wal_prepares`) followed by Ring 2 (`wal_headers`) via `sync_data()`.
+    /// Poisons the WAL handle on any sync error until `recover()`.
     pub fn sync_both_rings(&mut self) -> Result<(), StorageError> {
         self.check_not_poisoned()?;
         if let Err(e) = self.prepares.sync_data() {
@@ -1345,22 +1354,24 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok((off, frame.len() as u32, crc32c(payload)))
     }
 
-    /// Exposes `wal_prepares` device (for fault-injection tests).
+    /// Borrows the prepare device.
     pub fn prepares_device(&self) -> &P {
         &self.prepares
     }
 
-    /// Exposes mutable `wal_prepares` device (for fault-injection tests).
+    /// Borrows the prepare device mutably. Direct writes bypass frame integrity
+    /// checks and can invalidate the current slot map.
     pub fn prepares_device_mut(&mut self) -> &mut P {
         &mut self.prepares
     }
 
-    /// Exposes `wal_headers` device (for fault-injection tests).
+    /// Borrows the header device.
     pub fn headers_device(&self) -> &H {
         &self.headers
     }
 
-    /// Exposes mutable `wal_headers` device (for fault-injection tests).
+    /// Borrows the header device mutably. Direct writes bypass the ordering
+    /// between prepare frames and their headers.
     pub fn headers_device_mut(&mut self) -> &mut H {
         &mut self.headers
     }

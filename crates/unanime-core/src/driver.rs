@@ -4,7 +4,7 @@
 //! - Zero-unbounded-leader-RAM committed payload eviction,
 //! - Dual-lane `DualLanePeerRouter` isolation,
 //! - Safety-orthogonal `FailSlowCanary`,
-//! - Zero-cost pluggable `LivenessProvider` (`NoopLiveness` for V1).
+//! - Zero-cost pluggable `LivenessProvider` (`NoopLiveness` by default).
 
 use std::collections::{BTreeMap, btree_map::Entry};
 use std::fmt;
@@ -41,7 +41,7 @@ pub const MAX_PENDING_SHADOW_PROBES: usize = 64;
 
 /// Maximum client payload admitted by `UnanimeReplica::propose` (`DEFAULT_MAX_BODY_BYTES - 512`),
 /// reserving headroom for `AppendReq` + `EntryMeta` + `body_len` framing (163..187 B) so every
-/// admitted proposal decodes cleanly under `DEFAULT_MAX_BODY_BYTES` (`D-38`).
+/// admitted proposal decodes cleanly under `DEFAULT_MAX_BODY_BYTES`.
 pub const MAX_PROPOSE_PAYLOAD_BYTES: usize = DEFAULT_MAX_BODY_BYTES - 512;
 
 /// Fail-closed configuration validation error (rejects dangerous zero/degenerate defaults).
@@ -55,7 +55,9 @@ pub enum ConfigError {
     ZeroLeaseDelta,
     /// In `LocalMonotonic` mode, `lease_delta` must strictly exceed `drift_epsilon`.
     LeaseDeltaNotAboveDrift {
+        /// Configured lease duration.
         lease_delta: u64,
+        /// Configured clock drift bound.
         drift_epsilon: u64,
     },
     /// Flow-control bounds (`max_inflight_msgs`, `max_inflight_bytes`, `max_uncommitted_bytes`) must be non-zero.
@@ -120,7 +122,7 @@ impl RemovalLatch {
  */
 /// Sans-IO work batch drained by the host application.
 ///
-/// # Mandatory Persistence Ordering (Rule P5 / Bug 19)
+/// # Mandatory Persistence Ordering
 ///
 /// Hosts MUST persist and acknowledge `persist_hard_states` (`SuperblockStore::commit_update`
 /// followed by `UnanimeReplica::step_persist_ack(pid, PersistAckKind::HardState { .. }, now)`)
@@ -139,13 +141,13 @@ pub struct ReadyWork {
     pub persist_hard_states: Vec<(PersistId, Term, NodeId)>,
     /// WAL entries + payloads + explicit `truncate_suffix` flag (`(pid, entry, body, truncate_suffix)`)
     /// to append via `TwoRingWal::append_and_sync_with_truncate` / `stage_append_with_truncate`
-    /// (`wal_prepares` -> `wal_headers` -> `fdatasync`).
+    /// (`wal_prepares` -> `wal_headers` -> `sync_both_rings`).
     /// Guaranteed by `UnanimeReplica` to contain ONLY entries whose `entry.term <= persisted_term()`,
-    /// with `truncate_suffix == true` ONLY on genuine conflicting overwrites (Bug 4).
+    /// with `truncate_suffix == true` ONLY on genuine conflicting overwrites.
     pub persist_wal: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
     /// Snapshot anchors to persist (`SuperblockStore::commit_update` with `snapshot_anchor`,
     /// including `anchor.dedup_ring`, plus application checkpoint fsync). Covers both inbound
-    /// follower `InstallSnapshot` transfers and deduplicated leader Bug 20 snapshot refreshes.
+    /// follower `InstallSnapshot` transfers and deduplicated leader membership snapshot refreshes.
     pub persist_snapshots: Vec<(PersistId, SnapshotAnchor)>,
     /// Framed messages ready for peer transmission (Control prioritized ahead of Data!).
     pub sends: Vec<WireEnvelope>,
@@ -189,12 +191,12 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     latch: RemovalLatch,
     router: DualLanePeerRouter,
     canary: FailSlowCanary,
-    /// Bounded hot payload cache keyed by `(LogIndex, Digest)` (`S5-P0-8`: prevents delayed
-    /// lower-term frames from overwriting a newer term's payload at the same index!).
+    /// Bounded hot payload cache keyed by `(LogIndex, Digest)` so delayed
+    /// lower-term frames cannot overwrite a newer term's payload at the same index.
     hot_payloads: BTreeMap<(LogIndex, Digest), Vec<u8>>,
-    /// Highest `leader_commit` observed in valid `AppendReq` frames (`P1-11` fail-slow lag guard).
+    /// Highest `leader_commit` observed in valid `AppendReq` frames (fail-slow lag guard).
     last_leader_commit: LogIndex,
-    /// Last observed `(staged_term, current_leader)` for fail-slow bucket reset on leader change (`P1-12`).
+    /// Last observed `(staged_term, current_leader)` for fail-slow bucket reset on leader change.
     last_observed_leader: (Term, NodeId),
     /// Count of inbound wire frames dropped for payload length, digest, or routing mismatch.
     rejected_corrupt_wire_frames: u64,
@@ -204,8 +206,7 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     pending_probes: BTreeMap<u64, (NodeId, u64)>,
     /// Count of oldest control frames evicted due to `LaneLimits::max_control_msgs` overflow.
     control_evicted_count: u64,
-    /// WAL persistence items withheld behind SPEC Rule P5 (`LogTermMonotonicity` / Bug 19)
-    /// until `state.persisted.term >= entry.term`.
+    /// WAL persistence items withheld until `state.persisted.term >= entry.term`.
     deferred_wal_persists: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
     /// Accumulated sans-IO ready work waiting for `take_ready()`.
     ready: ReadyWork,
@@ -300,8 +301,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.control_evicted_count
     }
 
-    /// Number of WAL persistence items currently gated behind `PersistAckKind::HardState`
-    /// under SPEC Rule P5 (`LogTermMonotonicity` / Bug 19).
+    /// Number of WAL persistence items currently gated behind `PersistAckKind::HardState`.
     pub fn deferred_wal_persist_count(&self) -> usize {
         self.state
             .volatile
@@ -310,7 +310,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Returns the committed, locally applied log index the leader should compact up to so
-    /// that snapshots sent to newly added members name them in `anchor.membership` (Bug 20).
+    /// that snapshots sent to newly added members name them in `anchor.membership`.
     ///
     /// Delegates directly to `unanime_kernel::compaction_needed_for_members` so driver and
     /// kernel agree on a single precondition. Automatic leader refreshes are triggered once
@@ -325,8 +325,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     /// Builds a durable `SnapshotAnchor` for local log compaction up through `upto_index`
     /// (`anchor.index < upto_index <= applied_index`, zero unknown-header faulty slots `<= upto_index`),
     /// delegating to `unanime_kernel::build_local_snapshot_anchor` so `anchor.dedup_ring`,
-    /// `anchor.membership`, and `max_compacted_ts_latest` are populated deterministically (Bug 6,
-    /// Bug 10, Bug 13, Bug 20).
+    /// `anchor.membership`, and `max_compacted_ts_latest` are populated deterministically.
     ///
     /// Hosts should persist the returned anchor (including its `dedup_ring`) into
     /// `SuperblockRecord.snapshot_anchor` (plus application checkpoint state) and then call
@@ -345,7 +344,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Completes a host-driven local compaction once the snapshot and `SuperblockRecord`
-    /// covering `anchor_index` are durable on disk (Bug 13 / Bug 20).
+    /// covering `anchor_index` are durable on disk.
     ///
     /// Refuses compaction strictly above `applied_index` or at/below the current anchor.
     pub fn complete_local_compaction(
@@ -483,9 +482,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         &self.state
     }
 
-    /// Proposes a client payload (`52 KiB–2 MiB` streaming WAL frame or small KV op).
-    /// Returns the newly assigned `LogIndex` if admitted into `vol_log`, or `None` if rejected
-    /// (rejection reason is recorded in `ReadyWork::rejected_proposals`).
+    /// Proposes a client payload and returns the tentative `LogIndex` if admitted into
+    /// `vol_log`, or `None` if rejected (the reason is recorded in
+    /// `ReadyWork::rejected_proposals`).
     pub fn propose(
         &mut self,
         client_id: ClientId,
@@ -640,8 +639,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Initiates a safety-orthogonal stickiness-bypassing PreVote -> Vote rotation when the
-    /// Avicenna/ADR fail-slow canary detects a slow leader (Bug 17), delegating directly to
-    /// `Input::TriggerCanaryRotation` in `unanime-kernel` (preserving D-27 active-leader refusal).
+    /// Avicenna/ADR fail-slow canary detects a slow leader, delegating directly to
+    /// `Input::TriggerCanaryRotation` in `unanime-kernel`.
     fn initiate_fail_slow_rotation(&mut self, now: ClockInterval) {
         self.drive(Input::TriggerCanaryRotation { now });
     }

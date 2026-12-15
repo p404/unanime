@@ -19,22 +19,46 @@ pub const SUBSECTOR_SIZE: usize = 512;
 pub enum StorageError {
     /// Underlying OS I/O error.
     Io(io::Error),
-    /// Requested read exceeded device bounds.
-    OutOfBounds { offset: u64, len: usize, cap: u64 },
+    /// Requested read or write exceeded device bounds.
+    OutOfBounds {
+        /// Byte offset of the access.
+        offset: u64,
+        /// Requested byte length.
+        len: usize,
+        /// Device capacity in bytes.
+        cap: u64,
+    },
     /// Superblock write/verify failed to reach the mandatory write quorum.
-    SuperblockWriteQuorumLost { verified: usize, required: usize },
+    SuperblockWriteQuorumLost {
+        /// Number of distinct copies verified after writing.
+        verified: usize,
+        /// Minimum copies required to commit.
+        required: usize,
+    },
     /// Superblock open failed to reach the mandatory open quorum.
-    SuperblockOpenQuorumLost { valid: usize, required: usize },
-    /// Two distinct valid superblock copies share the exact same sequence number!
-    SuperblockFork { sequence: u64 },
+    SuperblockOpenQuorumLost {
+        /// Number of matching valid copies found.
+        valid: usize,
+        /// Minimum matching copies required to open.
+        required: usize,
+    },
+    /// Two distinct valid superblock copies share the exact same sequence number.
+    SuperblockFork {
+        /// Conflicting superblock sequence number.
+        sequence: u64,
+    },
     /// Highest valid superblock skipped or disconnected from its parent chain.
-    SuperblockParentMismatch { sequence: u64 },
+    SuperblockParentMismatch {
+        /// Sequence number where the parent chain broke.
+        sequence: u64,
+    },
     /// WAL segment capacity exceeded; recycle or snapshot compaction required.
     WalCapacityExceeded,
-    /// Injected `EIO` or read-only storage fault.
-    InjectedIoError { offset: u64 },
     /// Invalid binary frame or magic header.
-    MalformedRecord { reason: &'static str },
+    MalformedRecord {
+        /// Static description of the malformed record condition.
+        reason: &'static str,
+    },
 }
 
 impl fmt::Display for StorageError {
@@ -66,9 +90,6 @@ impl fmt::Display for StorageError {
                 )
             }
             Self::WalCapacityExceeded => write!(f, "WAL ring capacity exceeded"),
-            Self::InjectedIoError { offset } => {
-                write!(f, "injected storage EIO at offset={offset}")
-            }
             Self::MalformedRecord { reason } => write!(f, "malformed storage record: {reason}"),
         }
     }
@@ -232,7 +253,7 @@ pub struct FaultyMemDevice {
     durable: Vec<u8>,
     /// When true, `sync_data()` silently returns `Ok(())` without persisting!
     pub drop_fdatasync: bool,
-    /// When true, all writes return `InjectedIoError`.
+    /// When true, all writes return `StorageError::Io`.
     pub read_only: bool,
     /// Optional byte range returning `EIO` on read or write.
     pub eio_write_range: Option<Range<u64>>,
@@ -360,7 +381,9 @@ impl FaultyMemDevice {
 impl BlockDevice for FaultyMemDevice {
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), StorageError> {
         if Self::overlaps(&self.eio_read_range, offset, buf.len()) {
-            return Err(StorageError::InjectedIoError { offset });
+            return Err(StorageError::Io(io::Error::other(format!(
+                "injected storage EIO at offset={offset}"
+            ))));
         }
         let start = offset as usize;
         let end = start.saturating_add(buf.len());
@@ -377,7 +400,9 @@ impl BlockDevice for FaultyMemDevice {
 
     fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), StorageError> {
         if self.read_only || Self::overlaps(&self.eio_write_range, offset, data.len()) {
-            return Err(StorageError::InjectedIoError { offset });
+            return Err(StorageError::Io(io::Error::other(format!(
+                "injected storage EIO at offset={offset}"
+            ))));
         }
         let start = offset as usize;
         let end = start.saturating_add(data.len());

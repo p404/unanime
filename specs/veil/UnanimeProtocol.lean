@@ -10,20 +10,20 @@ core consensus and fencing mechanisms, checked with cvc5 proof reconstruction
 inside the Lean 4.35 kernel (`smt_trusted: false`) and 6-kernel `--paranoid`
 replay:
 
-1. **Disjoint term ownership (`P1`)**: each term is owned by at most one voter;
+1. **Disjoint term ownership**: each term is owned by at most one voter;
    at most one leader can be elected per term, and voters cast at most one vote
    per term.
-2. **Leader completeness & commit agreement (`P1`/`P3`)**: an abstract leader
+2. **Leader completeness & commit agreement**: an abstract leader
    proposes at most one value per `(slot, term)` and respects any prior-term
    committed value, preserving cross-term commit agreement (`commit_agreement`).
    *(Abstract protocol-level model; quorum-intersection derivation is proved
    separately in TLA+, Kani, Z3/cvc5, and Lean 4.)*
-3. **LeaseGuard exclusivity (`P6`)**: at most one replica holds an active read
+3. **LeaseGuard exclusivity**: at most one replica holds an active read
    lease globally across all terms; acquiring a lease in term `t` requires prior
    leases to be fenced/expired (`lease_fenced`).
-4. **RemovalLatch fencing (`P13`)**: once a replica latches removal, its lease
+4. **RemovalLatch fencing**: once a replica latches removal, its lease
    is revoked and it can never re-acquire leadership or a read lease.
-5. **Persistence barrier (`P2`)**: a leader can only activate a read lease once
+5. **Persistence barrier**: a leader can only activate a read lease once
    its current term is durably persisted (`persisted_term`).
 -/
 

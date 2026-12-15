@@ -604,7 +604,9 @@ impl BlockDevice for RecordingSyncDevice {
 
     fn sync_data(&mut self) -> Result<(), StorageError> {
         if self.fail_sync {
-            return Err(StorageError::InjectedIoError { offset: 0 });
+            return Err(StorageError::Io(std::io::Error::other(
+                "injected sync failure",
+            )));
         }
         self.inner.sync_data()?;
         self.snapshots.push(self.inner.clone());
@@ -983,7 +985,7 @@ fn superblock_d17_d18_prevents_rollback_repairs_before_advance_and_verifies_repa
     sb_sync_fail.device_mut().fail_sync = true;
     assert!(matches!(
         sb_sync_fail.commit_update(r2),
-        Err(StorageError::InjectedIoError { .. })
+        Err(StorageError::Io(_))
     ));
     assert!(sb_sync_fail.is_poisoned());
 }
@@ -1557,10 +1559,7 @@ fn wal_recycle_upto_zeroes_evicted_headers_survives_bitflips_aliasing_and_poison
         .append_and_sync(entries[0].0, &entries[0].1)
         .unwrap();
     sync_eio.headers_device_mut().fail_sync = true;
-    assert!(matches!(
-        sync_eio.recycle_upto(1),
-        Err(StorageError::InjectedIoError { .. })
-    ));
+    assert!(matches!(sync_eio.recycle_upto(1), Err(StorageError::Io(_))));
     assert!(sync_eio.is_sync_poisoned());
     sync_eio.headers_device_mut().fail_sync = false;
     assert!(matches!(

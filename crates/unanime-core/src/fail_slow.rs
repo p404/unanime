@@ -66,9 +66,15 @@ impl Default for FailSlowConfig {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FailSlowReason {
     /// Sustained graded slowdown (`>= 6/10` buckets exceeding `1.5 * g_b + margin`).
-    SustainedGradedSlowdown { slow_buckets: usize },
-    /// Severe leader NVMe/network stall (`>= 2` buckets > 250 ms while shadow < 20 ms).
-    SevereLeaderStall { severe_buckets: usize },
+    SustainedGradedSlowdown {
+        /// Count of trailing buckets exceeding the slowdown threshold.
+        slow_buckets: usize,
+    },
+    /// Severe leader disk/network stall (`>= 2` buckets > 250 ms while shadow < 20 ms).
+    SevereLeaderStall {
+        /// Count of trailing buckets exceeding the severe stall threshold.
+        severe_buckets: usize,
+    },
 }
 
 /// Decision returned by `FailSlowCanary::evaluate`.
@@ -79,8 +85,11 @@ pub enum CanaryDecision {
     /// Rotation suppressed by `n = 3` quorum-liveness guard (peer silent or self lagging).
     SuppressedQuorumGuard,
     /// Rotation suppressed by exponential anti-ping-pong cooldown.
-    SuppressedCooldown { until_ms: u64 },
-    /// Trigger cooperative `TakeoverHandoff` (or `PreVote(bypass_stickiness)` if leader unresponsive).
+    SuppressedCooldown {
+        /// Monotonic timestamp (ms) when cooldown expires.
+        until_ms: u64,
+    },
+    /// Recommend triggering a pre-vote leader rotation via `Input::TriggerCanaryRotation`.
     RotateLeader(FailSlowReason),
 }
 
@@ -178,8 +187,8 @@ impl FailSlowCanary {
     }
 
     /// Clears stale latency buckets and starts an anti-ping-pong cooldown whenever the
-    /// observed leader or term changes (`P1-12`: prevents old-leader samples from deposing
-    /// a healthy newly elected leader).
+    /// observed leader or term changes, so samples from an older leader cannot trigger
+    /// rotation against a newly elected leader.
     pub fn on_leader_change(&mut self, now_ms: u64) {
         for b in &mut self.buckets {
             *b = TimeBucket::default();

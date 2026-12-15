@@ -1,18 +1,19 @@
 [package]
 name = "unanime-storage"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 description = "Write-ahead logging, durable replica metadata, and crash recovery for Unanime."
+repository = "https://github.com/p404/unanime"
 documentation = "https://docs.rs/unanime-storage"
 keywords = ["raft", "replication", "wal", "storage"]
 categories = ["filesystem"]
 readme = "README.md"
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [dependencies]
-unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
+unanime-kernel = { version = "0.1.1", path = "../unanime-kernel" }
 
 [dev-dependencies]
 proptest = "1"

@@ -245,7 +245,7 @@ fn p0_3_ctrl_never_false_nacks_compacted_or_vol_log_and_enforces_joint_nack_quor
         membership: Membership::simple(voters),
         dedup_ring: DedupRing::new(),
     };
-    pers.log.install_snapshot(anchor, false, 50);
+    pers.log.install_snapshot(anchor, 50);
     let mut compacted_peer = crash_recover(
         cfg_for(2, ClockMode::BoundedUncertainty),
         pers,
@@ -653,7 +653,7 @@ fn p0_7_dedup_ring_survives_crash_recovery() {
         }
     )));
 
-    // Crash & recover, then append & commit duplicate (42, 7) at slot 2
+    // Crash & recover, then replay committed slot 1 and duplicate (42, 7) at slot 2
     let mut pers = leader.persisted;
     pers.log.push_new(e2_dup, 20).unwrap();
     let mut rebooted = crash_recover(
@@ -661,7 +661,6 @@ fn p0_7_dedup_ring_survives_crash_recovery() {
         pers,
         ClockInterval::exact(50),
     );
-    rebooted.volatile.applied_index = 1;
     rebooted.volatile.commit_index = 2;
     let fx2 = step(
         &mut rebooted,
@@ -868,7 +867,7 @@ fn p0_r1_apply_append_on_faulty_placeholder_preserves_intact_committed_suffix() 
     assert!(conflict_lw.mark_faulty(2));
     conflict_lw.push_new(e3, 13).unwrap();
     let e2_conflict = make_entry(2, 2, e1.entry_hash, 99, 99);
-    let outcome = conflict_lw.apply_append_entry(1, 1, e2_conflict, 30, false);
+    let outcome = conflict_lw.apply_append_entry(1, 1, e2_conflict, 30);
     assert!(matches!(
         outcome,
         unanime_kernel::AppendOutcome::Accepted {
@@ -897,7 +896,7 @@ fn p0_r2_compacted_index_zero_returns_none_and_append_below_anchor_replies_witho
     };
     let mut pers = PersistedState::bootstrap(voters);
     pers.term = 2;
-    pers.log.install_snapshot(anchor, false, 50);
+    pers.log.install_snapshot(anchor, 50);
 
     // P0 #2: When anchor.index > 0, term_of(0) and hash_of(0) MUST return None!
     assert_eq!(pers.log.term_of(0), None);
@@ -1334,7 +1333,7 @@ fn d3_d5_d8_d13_d14_d24_d25_d27_d28_d40_kernel_hardening_regressions() {
     lw.push_new(e2, 12).unwrap();
     assert!(lw.mark_faulty(1));
     assert!(matches!(
-        lw.apply_append_entry(2, 1, e3, 13, false),
+        lw.apply_append_entry(2, 1, e3, 13),
         unanime_kernel::AppendOutcome::PrevMismatch {
             conflict_idx: 1,
             conflict_term: 0

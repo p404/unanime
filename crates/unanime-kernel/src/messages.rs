@@ -17,7 +17,7 @@ pub enum CtrlSlotStatus {
     Nack,
     /// Peer's own copy of this slot is `.faulty` (or unsynced volatile; indeterminate).
     Faulty,
-    /// Peer has already compacted past this index into a snapshot (`P0-3a`: never a NACK!).
+    /// Peer has already compacted past this index into a snapshot (never treated as a NACK).
     Compacted,
 }
 
@@ -194,6 +194,27 @@ pub enum ProposeError {
     InvalidMembership,
 }
 
+impl core::fmt::Display for ProposeError {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        match self {
+            Self::NotLeader => write!(f, "replica is not an active leader with a durable term"),
+            Self::Removed => write!(f, "replica has been removed from cluster membership"),
+            Self::FaultyUncommitted => {
+                write!(f, "replica has unrepaired faulty uncommitted log slots")
+            }
+            Self::Backpressure => {
+                write!(f, "leader uncommitted byte budget or log window is full")
+            }
+            Self::ConfigChangeBlocked => {
+                write!(f, "configuration change blocked until prerequisites commit")
+            }
+            Self::InvalidMembership => write!(f, "invalid target cluster membership"),
+        }
+    }
+}
+
+impl core::error::Error for ProposeError {}
+
 /// All external events entering `unanime-kernel::step` (zero hidden nondeterminism!).
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -266,12 +287,12 @@ pub enum Input {
         /// Peer whose data send was dropped.
         peer: NodeId,
     },
-    /// V2 `LivenessProvider` tick update (CockroachDB SIGMOD '26 `LSU`).
+    /// `LivenessProvider` tick update (CockroachDB SIGMOD '26 `LSU`).
     UpdateLiveness {
         /// Current computed `LeadSupportUntil`.
         lsu: u64,
     },
-    /// Fail-slow canary rotation trigger on a follower (Bug 17): starts a
+    /// Fail-slow canary rotation trigger on a follower: starts a
     /// stickiness-bypassing PreVote (and matching `force_transfer` VoteReq).
     TriggerCanaryRotation {
         /// Current clock reading.
@@ -299,7 +320,7 @@ pub enum Effect {
         /// Entry metadata (paired with bulk payload by `payload_digest`).
         entry: EntryMeta,
         /// True ONLY when `LogWindow` genuinely truncated/replaced a conflicting entry
-        /// (Bug 4: `false` for appends, duplicates, and CTRL/AppendReq in-place repairs).
+        /// (`false` for appends, duplicates, and CTRL/AppendReq in-place repairs).
         truncate_suffix: bool,
     },
     /// Persist snapshot anchor + rename + dir-fsync + truncate WAL `<= anchor.index`.
@@ -403,7 +424,7 @@ impl StepEffects {
         }
     }
 
-    /// True if `push` can accept at least one more effect without dropping (`P0-0`).
+    /// True if `push` can accept at least one more effect without dropping.
     #[inline]
     pub const fn has_room(&self) -> bool {
         self.len < MAX_STEP_EFFECTS

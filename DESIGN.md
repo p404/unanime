@@ -123,10 +123,6 @@ Now the conflicting write itself retires the old entries. Acknowledging it
 never queues a second truncation. When a snapshot or repair requires a
 separate truncation, the host completes it before writing any new entries.
 
-<a name="papers-behind-the-design"></a>
-
-<a name="papers-and-code"></a>
-
 ## References
 
 | Paper | Idea in Unanime | Rust entry point |
@@ -139,8 +135,6 @@ separate truncation, the host completes it before writing any new entries.
 | [One-Size-Fits-None][adr] (2025) | Detect sustained slowdowns | `FailSlowCanary::evaluate` |
 | [Protocol-Aware Recovery][ctrl] (2018) | Ask peers about damaged log entries | `handle_local_corrupt_slot` |
 | [Lean 4][lean] (2021) | Verify how replicas choose election terms | `next_owned_term` |
-
-<a name="implementation-references"></a>
 
 **Related code** · [etcd Raft][etcd] · [TigerBeetle journal][journal] · [TigerBeetle superblock][superblock]
 

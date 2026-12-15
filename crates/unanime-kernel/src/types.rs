@@ -33,7 +33,7 @@ pub const MAX_STEP_EFFECTS: usize = 32;
 /// Maximum outbound messages held waiting for a single `PersistAck` barrier.
 pub const MAX_PENDING_SENDS: usize = 16;
 
-/// Maximum WAL writes deferred while awaiting `PersistAck(HardState)` (`SPEC.md:89-90`, Bug 19).
+/// Maximum WAL writes deferred while awaiting `PersistAck(HardState)`.
 pub const MAX_PENDING_WAL: usize = 16;
 
 /// 1-based replica identifier (`0` is reserved for `None`).
@@ -57,7 +57,7 @@ pub type ClientId = u64;
 /// Per-client monotonic command sequence number.
 pub type SeqNo = u64;
 
-/// 128-bit cryptographic/CRC hash anchor (entry digest & hash-chain parent link).
+/// 128-bit integrity digest (entry hash-chain link and payload digest).
 pub type Digest = u128;
 
 /// Bounded-uncertainty timestamp interval (`[earliest, latest]` containing true time).
@@ -121,9 +121,9 @@ pub enum Role {
 }
 
 impl Role {
-    /// Canonical string name matching `UnanimeBase.tla`.
+    /// Returns the role name as a static string.
     #[inline]
-    pub const fn as_tla_str(self) -> &'static str {
+    pub const fn as_str(self) -> &'static str {
         match self {
             Self::Follower => "Follower",
             Self::PreCandidate => "PreCandidate",
@@ -347,7 +347,7 @@ impl Membership {
 
     /// Returns true iff `nack_peers` contains a CTRL negative-ack quorum of
     /// `voters_old`, and if in Joint Consensus (`C_old,new`), ALSO of `voters_new`.
-    /// Every peer counted is strictly intersected with its voting set (`P0-3`).
+    /// Every peer counted is strictly intersected with its voting set.
     #[allow(clippy::needless_bool)]
     #[inline]
     pub const fn is_nack_quorum(self, nack_peers: NodeSet) -> bool {
@@ -400,7 +400,7 @@ pub struct EntryMeta {
     pub parent_hash: Digest,
     /// Entry hash covering `(index, term, parent_hash, payload_digest, ts, client_id, seq_no)`.
     pub entry_hash: Digest,
-    /// External payload digest (bulk frame CRC/BLAKE3).
+    /// External payload digest (128-bit integrity digest computed by the host or storage layer).
     pub payload_digest: Digest,
     /// Payload size in bytes (for Layer 1/2 flow-control accounting).
     pub payload_bytes: u32,
@@ -434,7 +434,7 @@ impl EntryMeta {
 
     /// Deterministic non-cryptographic mixing hash for kernel hash-chain integrity
     /// (`entry_hash = mix(index, term, parent_hash, payload_digest, ts, client_id, seq_no)`).
-    /// Storage adapters additionally verify full CRC32C/BLAKE3 over payload bytes.
+    /// Storage adapters additionally verify CRC32C and 128-bit digests over payload bytes.
     pub const fn compute_hash(
         index: LogIndex,
         term: Term,
@@ -457,7 +457,7 @@ impl EntryMeta {
     }
 
     /// Full metadata hash covering `compute_hash` PLUS `payload_bytes`, `key_hint`, and `kind`
-    /// (`D-40`: distinguishes `NoOp`, `EndLease`, `EnterJoint`, `LeaveJoint`, and `Data` entries).
+    /// (Distinguishes `NoOp`, `EndLease`, `EnterJoint`, `LeaveJoint`, and `Data` entries.)
     #[allow(clippy::too_many_arguments)]
     pub const fn compute_full_hash(
         index: LogIndex,
@@ -534,7 +534,7 @@ impl DedupEntry {
     };
 }
 
-/// Deterministic fixed-size client-session deduplication ring (closes Bodega Bug #2, Holt Q2, Bug 6).
+/// Deterministic fixed-size client-session deduplication ring (`MAX_DEDUP_ENTRIES = 64`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct DedupRing {
     entries: [DedupEntry; MAX_DEDUP_ENTRIES],
@@ -673,7 +673,7 @@ impl Default for DedupRing {
     }
 }
 
-/// Durable snapshot & hash-chain anchor (TigerBeetle PR #1951 + LeaseGuard §3.2 + Bug 6 dedup).
+/// Durable snapshot, hash-chain, lease, and deduplication anchor.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Default)]
 pub struct SnapshotAnchor {
     /// Highest log index included in the snapshot (`0` if none).
@@ -692,7 +692,7 @@ pub struct SnapshotAnchor {
     pub max_compacted_ts_latest: u64,
     /// Membership active at `index`.
     pub membership: Membership,
-    /// Deterministic client-session dedup ring at `index` (Bug 6).
+    /// Deterministic client-session dedup ring as of `index`.
     pub dedup_ring: DedupRing,
 }
 
@@ -735,7 +735,7 @@ pub struct KernelConfig {
     pub max_inflight_msgs: u16,
     /// Maximum in-flight payload bytes per follower (Layer 1 soft byte bound).
     pub max_inflight_bytes: u64,
-    /// Whether CockroachDB-style `LivenessProvider` fortification is active (V2).
+    /// Whether CockroachDB-style `LivenessProvider` fortification is active.
     pub liveness_fabric_enabled: bool,
 }
 

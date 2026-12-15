@@ -1,12 +1,13 @@
-//! `unanime-storage` — 100% `#![forbid(unsafe_code)]`, zero-external-dep
+//! `unanime-storage` — `#![forbid(unsafe_code)]`, zero-external-dep
 //! storage engine implementing:
-//! - TigerBeetle-style 5-copy serial write-verify superblock (`4/5` write, `2/5` open with `>= 3/5`
+//! - 5-copy serial write-verify superblock (`4/5` write, `2/5` open with `>= 3/5`
 //!   auto-repair on open, `copy` excluded from CRC),
-//! - TigerBeetle VSR 2-ring physically separated WAL (`wal_prepares` before `wal_headers`, single `fdatasync`),
-//! - Background physical pre-zeroing + in-place segment recycling,
-//! - CTRL recovery classifier (5-condition `@TruncateTorn` + PR `#2711` view-mismatch `.faulty`).
+//! - 2-ring physically separated WAL (`wal_prepares` written and synced before `wal_headers`),
+//! - Synchronous file pre-zeroing on open and in-place segment recycling,
+//! - CTRL recovery classifier (proven torn-tail truncation and view-mismatch `.faulty` marking).
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 pub mod block_io;
 pub mod checksum;

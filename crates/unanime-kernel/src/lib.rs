@@ -38,7 +38,7 @@ mod kani_proofs {
     use super::*;
 
     /// Proves disjoint term ownership (`(T' - 1) % MAX_PEERS == (id - 1) % MAX_PEERS`) and strict
-    /// monotonicity across ALL valid `NodeId` pairs in `1..=MAX_PEERS`, even after replacement (Bug 16).
+    /// monotonicity across all valid `NodeId` pairs in `1..=MAX_PEERS`, even after replacement.
     #[kani::proof]
     fn kani_disjoint_term_ownership() {
         let n: usize = kani::any();
@@ -129,7 +129,7 @@ mod kani_proofs {
         assert!(lw.push_new(e1, 10).is_ok());
         assert!(lw.push_new(e2, 11).is_ok());
 
-        let outcome = lw.apply_append_entry(0, 0, e1, 12, false);
+        let outcome = lw.apply_append_entry(0, 0, e1, 12);
         assert!(matches!(
             outcome,
             AppendOutcome::Accepted {

@@ -362,7 +362,7 @@ impl<const BUG_TRUNCATE_RULE3: bool> StateMachineTest for SutLogWindow<BUG_TRUNC
                 let entry = make_entry(idx, term, prev_hash, payload_tag);
                 let prev_faulty =
                     prev_idx > state.window.anchor.index && state.window.has_faulty_upto(prev_idx);
-                let outcome = state.window.apply_append_entry(
+                let outcome = state.window.apply_append_entry_with_fault(
                     prev_idx,
                     prev_term,
                     entry,
@@ -391,7 +391,7 @@ impl<const BUG_TRUNCATE_RULE3: bool> StateMachineTest for SutLogWindow<BUG_TRUNC
                 let prev_term = state.window.term_of(prev_idx).unwrap();
                 let prev_faulty =
                     prev_idx > state.window.anchor.index && state.window.has_faulty_upto(prev_idx);
-                let outcome = state.window.apply_append_entry(
+                let outcome = state.window.apply_append_entry_with_fault(
                     prev_idx,
                     prev_term,
                     existing,
@@ -435,7 +435,7 @@ impl<const BUG_TRUNCATE_RULE3: bool> StateMachineTest for SutLogWindow<BUG_TRUNC
                     prev_hash,
                     payload_tag,
                 );
-                let outcome = state.window.apply_append_entry(
+                let outcome = state.window.apply_append_entry_with_fault(
                     prev_idx,
                     prev_term,
                     new_entry,
@@ -468,7 +468,7 @@ impl<const BUG_TRUNCATE_RULE3: bool> StateMachineTest for SutLogWindow<BUG_TRUNC
                 state.oracle_entries.retain(|&k, _| k <= keep_idx);
             }
             LogTransition::InstallSnapshot { .. } => {
-                state.window.install_snapshot(ref_state.anchor, false, 0);
+                state.window.install_snapshot(ref_state.anchor, 0);
                 state
                     .oracle_entries
                     .retain(|&k, _| k > ref_state.anchor.index);

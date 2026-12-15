@@ -537,7 +537,7 @@ fn bug3_snapshot_over_faulty_preserves_committed_suffix_and_election_cancels_sta
     lw_ok.push_new(placeholder1, 10).unwrap();
     assert!(lw_ok.mark_faulty(1));
     lw_ok.push_new(e2, 12).unwrap();
-    lw_ok.install_snapshot(snap1, false, 22);
+    lw_ok.install_snapshot(snap1, 22);
     assert_eq!(lw_ok.last_index(), 2);
     assert_eq!(lw_ok.get(2), Some(e2));
 
@@ -546,7 +546,7 @@ fn bug3_snapshot_over_faulty_preserves_committed_suffix_and_election_cancels_sta
     lw_bad.push_new(placeholder1, 10).unwrap();
     assert!(lw_bad.mark_faulty(1));
     lw_bad.push_new(e2_bad, 12).unwrap();
-    lw_bad.install_snapshot(snap1, false, 22);
+    lw_bad.install_snapshot(snap1, 22);
     assert_eq!(
         lw_bad.last_index(),
         1,
@@ -2040,7 +2040,6 @@ fn p0_1_bug6_snapshot_below_applied_merges_dedup_chronologically_preserving_op_2
     for i in 1..=70u64 {
         dedup_at_70.record(1, i, i);
     }
-    pers3.dedup = dedup_at_70;
     let mut r3 = crash_recover(
         cfg_for(3, ClockMode::BoundedUncertainty),
         pers3,
@@ -2049,6 +2048,7 @@ fn p0_1_bug6_snapshot_below_applied_merges_dedup_chronologically_preserving_op_2
     r3.volatile.commit_index = 70;
     r3.volatile.applied_index = 70;
     r3.volatile.known_leader_commit = 70;
+    r3.volatile.dedup = dedup_at_70;
     assert_eq!(r3.volatile.dedup.len(), MAX_DEDUP_ENTRIES);
     assert_eq!(r3.volatile.dedup.lookup(1, 21), Some(21));
 
@@ -2445,7 +2445,7 @@ fn p1_2_multi_faulty_slot_suffix_enforces_log_terms_sorted_on_append_and_snapsho
         !lw_app.can_repair_faulty_slot(y1_t2),
         "P1-2(A): can_repair_faulty_slot MUST reject term-2 repair above intact term-1 slot 3!"
     );
-    let out = lw_app.apply_append_entry(0, 0, y1_t2, 20, false);
+    let out = lw_app.apply_append_entry(0, 0, y1_t2, 20);
     assert!(
         matches!(
             out,
@@ -2477,7 +2477,7 @@ fn p1_2_multi_faulty_slot_suffix_enforces_log_terms_sorted_on_append_and_snapsho
         !lw_snap.snapshot_compatible_with_suffix(&snap_t2),
         "P1-2(B): snapshot_compatible_with_suffix MUST reject lower-term slot 3 behind faulty slot 2!"
     );
-    lw_snap.install_snapshot(snap_t2, false, 25);
+    lw_snap.install_snapshot(snap_t2, 25);
     assert_eq!(
         lw_snap.last_index(),
         1,
@@ -2502,8 +2502,8 @@ fn p1_5_bug20_saturated_step_effects_retries_snapshot_refresh_on_next_tick() {
     l1.volatile.commit_index = 1;
     l1.volatile.applied_index = 1;
     let anchor1 = build_local_snapshot_anchor(&l1, 1).expect("anchor at 1");
-    l1.persisted.log.install_snapshot(anchor1, false, 12);
-    l1.volatile.vol_log.install_snapshot(anchor1, false, 12);
+    l1.persisted.log.install_snapshot(anchor1, 12);
+    l1.volatile.vol_log.install_snapshot(anchor1, 12);
 
     // Append 31 entries (indices 2..=32): 29 data entries + EnterJoint(31) + LeaveJoint(32) adding learner 3!
     let mut prev_h = anchor1.entry_hash;
@@ -2674,8 +2674,8 @@ fn compaction_and_reboot_during_catchup_between_removal_and_readd_keeps_latch_op
     l_minor.volatile.commit_index = 1;
     l_minor.volatile.applied_index = 1;
     let ma1 = build_local_snapshot_anchor(&l_minor, 1).unwrap();
-    l_minor.persisted.log.install_snapshot(ma1, false, 12);
-    l_minor.volatile.vol_log.install_snapshot(ma1, false, 12);
+    l_minor.persisted.log.install_snapshot(ma1, 12);
+    l_minor.volatile.vol_log.install_snapshot(ma1, 12);
     let j4 = Membership {
         voters_old: v123,
         voters_new: v123,
@@ -2790,7 +2790,7 @@ fn compaction_and_reboot_during_catchup_between_removal_and_readd_keeps_latch_op
     };
     let mut p_reboot = PersistedState::bootstrap(v1234);
     p_reboot.term = 1;
-    p_reboot.log.install_snapshot(anchor12, false, 60);
+    p_reboot.log.install_snapshot(anchor12, 60);
     for e in &entries[12..20] {
         p_reboot.log.push_new(*e, 10 + e.index).unwrap();
     }
@@ -2843,7 +2843,7 @@ fn compaction_and_reboot_during_catchup_between_removal_and_readd_keeps_latch_op
     // Scenario C: Genuine removal (anchor@12 omits 4 AND WAL has no re-add) still boots removed.
     let mut p_gone = PersistedState::bootstrap(v1234);
     p_gone.term = 1;
-    p_gone.log.install_snapshot(anchor12, false, 60);
+    p_gone.log.install_snapshot(anchor12, 60);
     let x_gone = crash_recover(
         cfg_for(4, ClockMode::BoundedUncertainty),
         p_gone,
@@ -2909,8 +2909,8 @@ fn compacted_cluster_single_node_to_two_nodes_rejects_direct_voter_add_and_succe
     l1.volatile.peers[0].match_index = 5;
     l1.volatile.peers[0].last_ack_tick = 20;
     let a5 = build_local_snapshot_anchor(&l1, 5).expect("anchor at 5");
-    l1.persisted.log.install_snapshot(a5, false, 20);
-    l1.volatile.vol_log.install_snapshot(a5, false, 20);
+    l1.persisted.log.install_snapshot(a5, 20);
+    l1.volatile.vol_log.install_snapshot(a5, 20);
 
     // 1. Direct `{1}` -> `{1, 2}` while compacted MUST be rejected with InvalidMembership!
     let fx_direct = step(
@@ -3270,31 +3270,65 @@ fn mutants_dedup_ring_snapshot_upto_and_crash_recover_dual_merge() {
     assert_eq!(snap_all.get(0).map(|e| e.applied_index), Some(7));
     assert_eq!(snap_all.get(63).map(|e| e.applied_index), Some(70));
 
-    // `crash_recover` dual-non-empty WRAPPED dedup merge (`anchor.dedup_ring` + `persisted.dedup`)
+    // `crash_recover` MUST initialize dedup strictly from `anchor.dedup_ring` so stale
+    // post-anchor `persisted.dedup` records never evict anchored ops before WAL replay!
     let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
     let mut persisted = PersistedState::bootstrap(voters);
     let mut anchor_ring = DedupRing::new();
     for i in 1..=64u64 {
         anchor_ring.record(1, i, i);
     }
-    let mut mem_ring = DedupRing::new();
-    for i in 60..=125u64 {
-        mem_ring.record(1, i, i);
-    }
-    assert_eq!(mem_ring.len(), MAX_DEDUP_ENTRIES);
-    assert_eq!(mem_ring.cursor(), 2); // wrapped!
-    persisted.log.anchor.dedup_ring = anchor_ring;
-    persisted.dedup = mem_ring;
-    let recovered = crash_recover(
+    let anchor64 = SnapshotAnchor {
+        index: 64,
+        term: 1,
+        entry_hash: 0x6464,
+        parent_hash: 0x6363,
+        state_checksum: 0,
+        last_included_ts: ClockInterval::exact(74),
+        max_compacted_ts_latest: 74,
+        membership: Membership::simple(voters),
+        dedup_ring: anchor_ring,
+    };
+    persisted.term = 1;
+    persisted.log = unanime_kernel::LogWindow::new(anchor64);
+    let retry65 = make_entry(65, 1, anchor64.entry_hash, 1, 1);
+    let fresh66 = make_entry(66, 1, retry65.entry_hash, 1, 65);
+    persisted.log.push_new(retry65, 75).unwrap();
+    persisted.log.push_new(fresh66, 76).unwrap();
+    let mut stale_mem_ring = anchor_ring;
+    stale_mem_ring.record(1, 65, 66); // would evict (1, 1) if merged before replay!
+    persisted.dedup = stale_mem_ring;
+    let mut recovered = crash_recover(
         cfg_for(1, ClockMode::BoundedUncertainty),
         persisted,
-        ClockInterval::exact(10),
+        ClockInterval::exact(80),
     );
-    // Chronological merge MUST keep newest 64 entries (62..=125) and evict oldest (1..=61)!
-    assert_eq!(recovered.volatile.dedup.len(), MAX_DEDUP_ENTRIES);
-    assert_eq!(recovered.volatile.dedup.lookup(1, 125), Some(125));
-    assert_eq!(recovered.volatile.dedup.lookup(1, 62), Some(62));
-    assert_eq!(recovered.volatile.dedup.lookup(1, 1), None);
+    assert_eq!(recovered.volatile.dedup, anchor_ring);
+    assert_eq!(recovered.persisted.dedup, anchor_ring);
+    assert_eq!(recovered.volatile.dedup.lookup(1, 1), Some(1));
+    recovered.volatile.commit_index = 66;
+    let fx_replay = step(
+        &mut recovered,
+        Input::Tick {
+            now: ClockInterval::exact(81),
+            retry_jitter: 0,
+        },
+    );
+    let applied_replay: Vec<(u64, bool)> = fx_vec(&fx_replay)
+        .into_iter()
+        .filter_map(|e| match e {
+            Effect::ApplyCommitted {
+                entry,
+                is_duplicate,
+            } => Some((entry.index, is_duplicate)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        applied_replay,
+        vec![(65, true), (66, false)],
+        "retry at 65 MUST remain deduplicated against anchor64 even when entry 66 was recorded prior to crash!"
+    );
 
     // `PersistAckKind::Snapshot` with `new_anchor.index < prev_applied` (merges wrapped volatile dedup!)
     let mut p_f2 = PersistedState::bootstrap(voters);
@@ -3523,7 +3557,7 @@ fn mutants_log_window_max_term_from_has_unknown_header_upto_and_snapshot_compat(
         membership: Membership::simple(voters),
         dedup_ring: DedupRing::new(),
     };
-    full.install_snapshot(a60, false, 0);
+    full.install_snapshot(a60, 0);
     let mut fresh = unanime_kernel::LogWindow::new(a60);
     fresh.stamp_reboot_local_ts(160);
     for e in &all64[60..] {

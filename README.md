@@ -17,6 +17,11 @@ Unanime gives your service a write request and holds the reply. In this
 example, write `42` stores the term and vote. Only after the write is
 durable can your service acknowledge `42` and collect the reply.
 
+*Flow summary:* `Candidate` requests a vote in term 7 -> your service calls
+`step_wire` and `take_ready` -> Unanime returns write ID `42` and holds the
+reply -> if storage confirms durability, `step_persist_ack(42)` + `take_ready`
+releases the vote grant; if storage fails, no reply is ever released.
+
 ```mermaid
 sequenceDiagram
     accTitle: When can a replica send its vote?
@@ -91,18 +96,22 @@ The host remains responsible for durable writes and clock accuracy.
 The full library requires Rust 1.100 or later and Unix file APIs.
 The standalone `unanime-kernel` crate also works in `no_std` environments.
 
-To use a local checkout, run the following in your application directory,
-adjusting the path to the root of the Unanime workspace.
+Add `unanime` to your project:
+
+```sh
+cargo add unanime
+```
+
+Or depend on a local checkout from your application directory:
 
 ```sh
 cargo add unanime --path ../unanime
 ```
 
-For the registry package, use `cargo add unanime` once it is published.
-
-For a new group, give each replica a unique ID and the same initial set of
-voters. On restart, recover the replica's state and log payloads from disk
-instead of calling `bootstrap` again.
+For a new group, give each replica a unique ID in `1..=7` and the same initial
+set of voters. On restart, recover the replica's state and log payloads from
+disk via `SuperblockStore::open` and `TwoRingWal::recover` instead of calling
+`bootstrap` again.
 
 <details>
 <summary>Open the first replica in a three-node group</summary>
@@ -170,15 +179,23 @@ For a local read, call `authorize_read` on the leader. If it returns
 `LocalImmediate`, serve the read from application state at the returned index.
 
 The host transfers snapshot data separately from the snapshot anchor.
-Acknowledge installation only after both are durable. Run
-`cargo doc --workspace --locked --no-deps --open` in the checkout and see
-`ReadyWork` for the full persistence order.
+Acknowledge installation only after both are durable. Compact applied entries
+proactively with `build_local_snapshot_anchor`, `complete_local_compaction`,
+and `TwoRingWal::recycle_upto` before filling the 56-entry normal log window;
+a newly elected leader can call `propose_noop` to commit prior-term entries
+without waiting for a client write. See `ReadyWork` in the API documentation
+(`cargo doc --workspace --locked --no-deps --open`) for the full persistence
+order.
 
 ## Limits
 
-A group supports up to seven replicas in one region, including learners and
-replicas involved in a membership change. The API, wire format, and on-disk
-format may change before 1.0.
+A group supports up to seven replicas (`1..=7`) in one region, including
+learners and replicas involved in a membership change. The in-memory log window
+holds up to 64 uncompacted entries (`MAX_LOG_WINDOW = 64`: 56 normal write
+slots plus 8 slots reserved for control entries and leader commit barriers), so
+hosts must compact applied history periodically and size `TwoRingWal`'s prepare
+ring with spare room for recovery control frames. The API, wire format, and
+on-disk format may change before 1.0.
 
 ## License
 

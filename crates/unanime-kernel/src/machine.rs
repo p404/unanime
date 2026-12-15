@@ -27,11 +27,11 @@ pub struct PersistedState {
     pub voted_for: NodeId,
     /// Durable WAL prefix + snapshot anchor + CTRL `.faulty` bitset.
     pub log: LogWindow,
-    /// Fortified leader ID (V2 `LivenessProvider`; `0` when unused).
+    /// Reserved fortified leader ID (`0` when unused).
     pub fortified_lead: NodeId,
-    /// Fortified store epoch (V2 `LivenessProvider`; `0` when unused).
+    /// Reserved fortified store epoch (`0` when unused).
     pub fortified_lead_epoch: u64,
-    /// Bounded 64-entry deterministic client deduplication ring preserved across crash/snapshot (`P0-7`).
+    /// Bounded 64-entry deterministic client deduplication ring at `log.anchor.index`.
     pub dedup: DedupRing,
 }
 
@@ -42,7 +42,7 @@ impl PersistedState {
     }
 
     /// Creates an empty initial persisted state naming both initial voters and initial
-    /// non-voting learners (Bug 8: lets a joining learner start with an open `RemovalLatch`).
+    /// non-voting learners (lets a joining learner start with an open `RemovalLatch`).
     pub const fn bootstrap_with_learners(
         initial_voters: NodeSet,
         initial_learners: NodeSet,
@@ -74,14 +74,14 @@ impl PersistedState {
     }
 }
 
-/// Deferred WAL write held strictly until `persisted.term >= entry.term` (`SPEC.md:89-90`, Bug 19).
+/// Deferred WAL write held strictly until `persisted.term >= entry.term`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingWalWrite {
     /// Correlated persistence ID matching any `PendingSend` awaiting this WAL write.
     pub persist_id: PersistId,
     /// Entry metadata to persist once `persisted.term >= entry.term`.
     pub entry: EntryMeta,
-    /// True ONLY when `LogWindow` genuinely truncated a conflicting suffix (Bug 4).
+    /// True only when `LogWindow` genuinely truncated a conflicting suffix.
     pub truncate_suffix: bool,
 }
 
@@ -94,12 +94,12 @@ impl PendingWalWrite {
 }
 
 /// Outbound message held strictly until `Input::PersistAck(persist_id)` completes
-/// AND `persisted.term >= min_persisted_term` (`P0-6` / Rule P1).
+/// AND `persisted.term >= min_persisted_term`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingSend {
     /// Required persistence barrier ID (`0` = WAL barrier already cleared, awaiting HardState term).
     pub persist_id: PersistId,
-    /// Minimum durable `persisted.term` required before this message may leave (`P0-6`).
+    /// Minimum durable `persisted.term` required before this message may leave.
     pub min_persisted_term: Term,
     /// Recipient peer ID.
     pub to: NodeId,
@@ -161,16 +161,16 @@ pub struct VolatileState {
     /// Outbound messages held behind `PersistAck` barriers (Rule P1).
     pending_sends: [PendingSend; MAX_PENDING_SENDS],
     pending_sends_len: usize,
-    /// Deferred WAL writes held until `persisted.term >= entry.term` (Rule P5 / Bug 19).
+    /// Deferred WAL writes held until `persisted.term >= entry.term`.
     pending_wal_writes: [PendingWalWrite; MAX_PENDING_WAL],
     pending_wal_writes_len: usize,
     /// Monotonic generator for `PersistId`.
     pub next_persist_id: PersistId,
     /// Highest log index known committed by a quorum.
     pub commit_index: LogIndex,
-    /// Pending follower `leader_commit` ceiling staged for `PersistAck(Wal)` (`D-1`).
+    /// Pending follower `leader_commit` ceiling staged for `PersistAck(Wal)`.
     staged_leader_commit: LogIndex,
-    /// Highest uncapped `leader_commit` observed from valid leaders (Bug 8 catch-up latch guard).
+    /// Highest uncapped `leader_commit` observed from valid leaders (catch-up latch guard).
     pub known_leader_commit: LogIndex,
     /// Highest index delivered to local state machine (`<= min(commit_index, persisted.log.last_index())`).
     pub applied_index: LogIndex,
@@ -186,7 +186,7 @@ pub struct VolatileState {
     pub pre_votes_granted: NodeSet,
     /// Active Pre-Vote target term (`0` when not in `PreCandidate`).
     pub pre_vote_term: Term,
-    /// True if the active Pre-Vote was started with `bypass_leader_stickiness` (Bug 17).
+    /// True if the active Pre-Vote was started with `bypass_leader_stickiness`.
     pub pre_vote_bypass_stickiness: bool,
     /// Volatile burned-term escape floor (never mutates durable term).
     pub pre_vote_base_term: Term,
@@ -202,19 +202,19 @@ pub struct VolatileState {
     pub current_leader: NodeId,
     /// Sticky removal fence once this node has been removed from active membership.
     pub removal_latch: bool,
-    /// Term in which an `EndLease` entry was proposed (`P0-1`: immediately revokes leader reads/proposals).
+    /// Term in which an `EndLease` entry was proposed (immediately revokes leader reads/proposals).
     pub end_lease_proposed_term: Term,
     /// Term in which an `EndLease` entry committed (lets successor skip LeaseGuard wait).
     pub end_lease_committed_term: Term,
-    /// Staged inbound snapshot persist ID (`P0-4`, `0` = none).
+    /// Staged inbound snapshot persist ID (`0` = none).
     staged_snapshot_id: PersistId,
-    /// Staged inbound snapshot anchor awaiting `PersistAck(Snapshot)` (`P0-4`).
+    /// Staged inbound snapshot anchor awaiting `PersistAck(Snapshot)`.
     staged_snapshot_anchor: SnapshotAnchor,
-    /// Leader peer that sent the staged inbound snapshot (`P1-1`, `0` = local compaction).
+    /// Leader peer that sent the staged inbound snapshot (`0` = local compaction).
     staged_snapshot_from: NodeId,
-    /// Highest index for which the leader has already emitted a local compaction request (Bug 20).
+    /// Highest index for which the leader has already emitted a local compaction request.
     staged_compaction_index: LogIndex,
-    /// Current V2 `LeadSupportUntil` reported by `LivenessProvider`.
+    /// Current `LeadSupportUntil` reported by `LivenessProvider`.
     pub current_lsu: u64,
     /// Peak `LSU` observed in the current leader term (`LSU == max_lsu` required for conf change!).
     pub max_lsu: u64,
@@ -238,7 +238,7 @@ impl VolatileState {
         }
     }
 
-    /// Number of WAL writes currently deferred inside the kernel behind `PersistAck(HardState)` (Rule P5 / Bug 19).
+    /// Number of WAL writes currently deferred inside the kernel behind `PersistAck(HardState)`.
     #[inline]
     pub const fn pending_wal_writes_len(&self) -> usize {
         self.pending_wal_writes_len
@@ -450,29 +450,11 @@ pub fn crash_recover(
 
     let anchor_idx = persisted.log.anchor.index;
     let boot_anchor = persisted.log.anchor;
-    // Bug 6: Restore client deduplication state from BOTH durable `anchor.dedup_ring`
-    // (persisted in snapshots / superblock) AND any in-memory `persisted.dedup` records!
-    let boot_dedup = if persisted.dedup.is_empty() {
-        boot_anchor.dedup_ring
-    } else if boot_anchor.dedup_ring.is_empty() {
-        persisted.dedup
-    } else {
-        let mut merged = boot_anchor.dedup_ring;
-        let start = if persisted.dedup.len() == crate::types::MAX_DEDUP_ENTRIES {
-            persisted.dedup.cursor()
-        } else {
-            0
-        };
-        let mut i = 0;
-        while i < persisted.dedup.len() {
-            let idx = (start + i) % crate::types::MAX_DEDUP_ENTRIES;
-            if let Some(de) = persisted.dedup.get(idx) {
-                merged.record(de.client_id, de.seq_no, de.applied_index);
-            }
-            i += 1;
-        }
-        merged
-    };
+    // Restore client deduplication state strictly from the durable `anchor.dedup_ring`
+    // at `anchor_idx` (since `applied_index` resets to `anchor_idx` and post-anchor
+    // committed entries replay from `persisted.log`). Merging uncompacted post-anchor
+    // `persisted.dedup` records here would evict older anchored entries before replay.
+    let boot_dedup = boot_anchor.dedup_ring;
     persisted.dedup = boot_dedup;
 
     let volatile = VolatileState {
@@ -536,7 +518,7 @@ pub fn crash_recover(
  * Computes the next disjoint election term owned by `self_id` above `base`.
  * For distinct valid `a, b in 1..=MAX_PEERS`, `next_owned_term` returns a term
  * strictly greater than `base` with `(term - 1) % MAX_PEERS == (self_id - 1) % MAX_PEERS`,
- * making same-term split votes structurally impossible even after replica replacement (Bug 16).
+ * making same-term split votes structurally impossible even after replica replacement.
  */
 pub const fn next_owned_term(self_id: NodeId, base: Term, _voter_count: usize) -> Term {
     let n = MAX_PEERS as u64;
@@ -551,8 +533,8 @@ pub const fn next_owned_term(self_id: NodeId, base: Term, _voter_count: usize) -
     cand
 }
 
-/// Deterministic failover rank `0..MAX_PEERS-1` from previous term `prev_term` (Bug 16:
-/// uses `MAX_PEERS` stride so replaced replicas with higher IDs never collide in rank).
+/// Deterministic failover rank `0..MAX_PEERS-1` from previous term `prev_term` (uses
+/// `MAX_PEERS` stride so replaced replicas with higher IDs never collide in rank).
 pub const fn failover_rank(self_id: NodeId, prev_term: Term, voters: NodeSet) -> u64 {
     if voters.is_empty() {
         return 0;
@@ -563,10 +545,10 @@ pub const fn failover_rank(self_id: NodeId, prev_term: Term, voters: NodeSet) ->
     (idx + n - prev) % n
 }
 
-/// Triggers a fail-slow canary rotation from a follower (Bug 17): starts a
+/// Triggers a fail-slow canary rotation from a follower: starts a
 /// stickiness-bypassing PreVote (and propagates `force_transfer = true` into the
 /// subsequent `VoteReq` once PreVote quorum is reached), while an active `Role::Leader`
-/// continues to reject PreVotes against itself per D-27.
+/// continues to reject PreVotes against itself.
 pub fn start_pre_vote_canary(state: &mut NodeState, now: ClockInterval) -> StepEffects {
     step(state, Input::TriggerCanaryRotation { now })
 }
@@ -601,7 +583,7 @@ fn replay_dedup_range(
 }
 
 /// Builds a verified local compaction `SnapshotAnchor` at `anchor_index`, embedding the
-/// exact membership, LeaseGuard `max_compacted_ts_latest`, and `DedupRing` (Bug 6, Bug 10, Bug 13).
+/// exact membership, LeaseGuard `max_compacted_ts_latest`, and `DedupRing`.
 /// Returns `None` if `anchor_index` is not strictly above the current anchor, exceeds
 /// `applied_index`, crosses a lost-header (`term == 0 || entry_hash == 0`) faulty slot,
 /// or lacks metadata at `anchor_index`.
@@ -1015,7 +997,7 @@ const fn hardstate_barrier_met(pid: PersistId, acked_id: PersistId) -> bool {
     }
 }
 
-/// P0-6: Releases HardState-bound messages AND any WAL-cleared messages (`persist_id == 0`)
+/// Releases HardState-bound messages and any WAL-cleared messages (`persist_id == 0`)
 /// whose `min_persisted_term` is now satisfied by `state.persisted.term` (in-place, zero stack temp).
 fn flush_pending_sends_after_hardstate(
     state: &mut NodeState,
@@ -1046,7 +1028,7 @@ fn flush_pending_sends_after_hardstate(
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// P0-6: Releases WAL-bound messages ONLY if `state.persisted.term >= ps.min_persisted_term`;
+/// Releases WAL-bound messages only if `state.persisted.term >= ps.min_persisted_term`;
 /// otherwise clears `persist_id = 0` so `PersistAck(HardState)` releases them once durable!
 fn flush_pending_sends_after_wal(
     state: &mut NodeState,
@@ -1082,7 +1064,7 @@ fn flush_pending_sends_after_wal(
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// P1-4: Frees `pending_sends` slots for stale WAL acks so slots never leak (in-place).
+/// Frees `pending_sends` slots for stale WAL acks so slots never leak (in-place).
 fn drop_pending_sends_exact(state: &mut NodeState, stale_id: PersistId) {
     let old_len = state.volatile.pending_sends_len;
     let mut kept_len = 0usize;
@@ -1105,7 +1087,7 @@ fn drop_pending_sends_exact(state: &mut NodeState, stale_id: PersistId) {
     state.volatile.pending_sends_len = kept_len;
 }
 
-/// P1-3: Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
+/// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
 fn refresh_recovery_role(state: &mut NodeState) {
     match state.persisted.log.lowest_faulty_index() {
         None => {
@@ -1144,7 +1126,7 @@ fn clear_pending_wal_writes(state: &mut NodeState) {
     state.volatile.pending_wal_writes_len = 0;
 }
 
-/// Rule P5 / Bug 19: Emit `Effect::PersistWalEntry` ONLY if `state.persisted.term >= entry.term`
+/// Emits `Effect::PersistWalEntry` only if `state.persisted.term >= entry.term`
 /// (and `out` has room); otherwise queue in `pending_wal_writes` until `PersistAck(HardState)`
 /// confirms the term is durable on disk!
 fn emit_or_defer_wal_write(
@@ -1172,7 +1154,7 @@ fn emit_or_defer_wal_write(
 }
 
 /// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor
-/// and matching the current intact `vol_log` slot, P0-2 / D-15).
+/// and matching the current intact `vol_log` slot).
 fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     if pw.entry.index <= state.persisted.log.anchor.index {
         return false;
@@ -1190,7 +1172,7 @@ fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     }
 }
 
-/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes` (P0-2).
+/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes`.
 fn prune_pending_wal_writes(state: &mut NodeState) {
     let old_len = state.volatile.pending_wal_writes_len;
     if old_len == 0 {
@@ -1217,7 +1199,7 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
 }
 
 /// Flushes live deferred `PendingWalWrite` items whose `entry.term <= state.persisted.term`
-/// once `PersistAck(HardState)` confirms term durability (Bug 19 / Rule P5 / P0-2, in-place).
+/// once `PersistAck(HardState)` confirms term durability (in-place).
 fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     let old_len = state.volatile.pending_wal_writes_len;
     if old_len == 0 {
@@ -1251,7 +1233,7 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     state.volatile.pending_wal_writes_len = kept_len;
 }
 
-/// Bug 8 (P1-1): Computes the safe `leader_commit` to advertise to `peer` in `AppendReq`.
+/// Computes the safe `leader_commit` to advertise to `peer` in `AppendReq`.
 /// When `peer` is an incoming or re-added member present in uncommitted `vol_log.latest_membership()`
 /// yet absent from committed `vol_log.membership_at(commit_index)`, advertise `0` until the
 /// configuration entry adding `peer` commits so `peer` never trips `RemovalLatch` on an older
@@ -1276,7 +1258,7 @@ fn replication_members(state: &NodeState) -> NodeSet {
         .union(log.latest_membership().all_members())
 }
 
-/// Fail-slow canary rotation handler (Bug 17): starts a stickiness-bypassing PreVote
+/// Fail-slow canary rotation handler: starts a stickiness-bypassing PreVote
 /// on a healthy Follower so a single follower detecting a slow leader can rotate leadership.
 fn handle_canary_rotation(state: &mut NodeState, now: ClockInterval, out: &mut StepEffects) {
     if state.volatile.role != Role::Follower
@@ -2692,7 +2674,7 @@ fn handle_net_recv(
                         ) {
                             AppendOutcome::WindowFull
                         } else {
-                            state.volatile.vol_log.apply_append_entry(
+                            state.volatile.vol_log.apply_append_entry_inner(
                                 prev_idx,
                                 prev_term,
                                 e,
@@ -3561,9 +3543,9 @@ fn handle_persist_ack(
             // are NEVER evicted by older snapshot records!). Ignore stale snapshots that do not
             // advance `persisted.log.anchor.index`.
             if new_anchor.index > state.persisted.log.anchor.index {
+                state.persisted.dedup = new_anchor.dedup_ring;
                 if new_anchor.index >= prev_applied {
                     state.volatile.dedup = new_anchor.dedup_ring;
-                    state.persisted.dedup = new_anchor.dedup_ring;
                 } else if !new_anchor.dedup_ring.is_empty() {
                     let mut merged = new_anchor.dedup_ring;
                     let cur_dedup = state.volatile.dedup;
@@ -3581,20 +3563,19 @@ fn handle_persist_ack(
                         di += 1;
                     }
                     state.volatile.dedup = merged;
-                    state.persisted.dedup = merged;
                 }
             }
 
-            // P0-5: Compact persisted.log and vol_log independently — NEVER overwrite
-            // vol_log = persisted.log (which would erase leader's forwarded suffix!).
+            // Compact persisted.log and vol_log independently — never overwrite
+            // vol_log = persisted.log (which would erase leader's forwarded suffix).
             state
                 .persisted
                 .log
-                .install_snapshot(new_anchor, bug_keep_tail, now.earliest);
+                .install_snapshot_inner(new_anchor, bug_keep_tail, now.earliest);
             state
                 .volatile
                 .vol_log
-                .install_snapshot(new_anchor, bug_keep_tail, now.earliest);
+                .install_snapshot_inner(new_anchor, bug_keep_tail, now.earliest);
             // P0-2: Drop any deferred WAL writes now compacted or superseded by the snapshot.
             prune_pending_wal_writes(state);
             if new_anchor.index >= state.volatile.staged_compaction_index {
@@ -3968,11 +3949,6 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
             if !is_duplicate && !disable_dedup {
                 state
                     .volatile
-                    .dedup
-                    .record(entry.client_id, entry.seq_no, next);
-                // P0-7: Mirror dedup ring into PersistedState so crash-restart preserves dedup!
-                state
-                    .persisted
                     .dedup
                     .record(entry.client_id, entry.seq_no, next);
             }

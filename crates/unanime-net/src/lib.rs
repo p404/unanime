@@ -3,6 +3,7 @@
 //! stream I/O helpers for `unanime`.
 
 #![forbid(unsafe_code)]
+#![warn(missing_docs)]
 
 pub mod codec;
 pub mod lanes;

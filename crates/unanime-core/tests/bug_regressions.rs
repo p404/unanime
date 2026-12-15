@@ -574,8 +574,8 @@ fn compaction_ack_after_newer_applies_keeps_exact_dedup_ring() {
             st.persisted.log.anchor.dedup_ring,
             pre_eviction_anchor.dedup_ring
         );
+        assert_eq!(st.persisted.dedup, pre_eviction_anchor.dedup_ring);
         assert_eq!(st.volatile.dedup, expected_live_dedup);
-        assert_eq!(st.persisted.dedup, expected_live_dedup);
     }
 }
 

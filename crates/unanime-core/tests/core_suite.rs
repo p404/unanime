@@ -4159,7 +4159,7 @@ fn mutants_driver_compaction_guard_branches() {
         };
         let mut persisted = PersistedState::bootstrap(v1);
         persisted.term = 1;
-        persisted.log.install_snapshot(a1, false, 101);
+        persisted.log.install_snapshot(a1, 101);
         persisted.log.push_new(e2, 102).unwrap();
         persisted.log.push_new(e3, 103).unwrap();
         if with_missing_payload_at_4 {

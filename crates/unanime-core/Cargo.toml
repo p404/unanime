@@ -1,20 +1,21 @@
 [package]
 name = "unanime-core"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 description = "A Raft-based replica driver for Rust services that manage their own storage and networking."
+repository = "https://github.com/p404/unanime"
 documentation = "https://docs.rs/unanime-core"
 keywords = ["raft", "consensus", "replication", "sans-io"]
 categories = ["algorithms", "network-programming"]
 readme = "README.md"
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "LICENSE"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [dependencies]
-unanime-kernel = { version = "0.1.0", path = "../unanime-kernel" }
-unanime-storage = { version = "0.1.0", path = "../unanime-storage" }
-unanime-net = { version = "0.1.0", path = "../unanime-net" }
+unanime-kernel = { version = "0.1.1", path = "../unanime-kernel" }
+unanime-storage = { version = "0.1.1", path = "../unanime-storage" }
+unanime-net = { version = "0.1.1", path = "../unanime-net" }
 
 [target.'cfg(loom)'.dependencies]
 loom = "0.7"

@@ -744,7 +744,7 @@ def log_window.LogWindow.truncate_tail_to
   else ok self
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 0:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop0.body
@@ -766,7 +766,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop0.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 0:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop0
@@ -781,7 +781,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop0
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 1:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop1.body
@@ -803,7 +803,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop1.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 1:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop1
@@ -818,7 +818,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop1
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 2:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop2.body
@@ -840,7 +840,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop2.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 2:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop2
@@ -855,7 +855,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop2
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 3:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop3.body
@@ -877,7 +877,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop3.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 3:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop3
@@ -892,7 +892,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop3
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 4:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop4.body
@@ -914,7 +914,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop4.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 4:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop4
@@ -929,7 +929,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop4
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 5:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop5.body
@@ -951,7 +951,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop5.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 5:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop5
@@ -966,7 +966,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop5
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 6:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop6.body
@@ -988,7 +988,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop6.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 6:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop6
@@ -1003,7 +1003,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop6
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 7:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop7.body
@@ -1025,7 +1025,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop7.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 7:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop7
@@ -1040,7 +1040,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop7
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 8:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop8.body
@@ -1062,7 +1062,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop8.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 8:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop8
@@ -1077,7 +1077,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop8
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 9:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop9.body
@@ -1099,7 +1099,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop9.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 9:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop9
@@ -1114,7 +1114,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop9
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 10:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop10.body
@@ -1136,7 +1136,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop10.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 10:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop10
@@ -1151,7 +1151,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop10
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 11:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop11.body
@@ -1173,7 +1173,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop11.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 11:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop11
@@ -1188,7 +1188,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop11
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 12:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop12.body
@@ -1210,7 +1210,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop12.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 12:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop12
@@ -1225,7 +1225,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop12
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 13:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop13.body
@@ -1247,7 +1247,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop13.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 13:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop13
@@ -1262,7 +1262,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop13
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 14:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop14.body
@@ -1284,7 +1284,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop14.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 14:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop14
@@ -1299,7 +1299,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop14
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 15:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop15.body
@@ -1321,7 +1321,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop15.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 15:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop15
@@ -1336,7 +1336,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop15
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 16:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop16.body
@@ -1358,7 +1358,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop16.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 16:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop16
@@ -1373,7 +1373,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop16
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 17:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop17.body
@@ -1395,7 +1395,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop17.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 17:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop17
@@ -1410,7 +1410,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop17
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 18:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop18.body
@@ -1432,7 +1432,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop18.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 18:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop18
@@ -1447,7 +1447,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop18
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 19:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop19.body
@@ -1469,7 +1469,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop19.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 19:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop19
@@ -1484,7 +1484,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop19
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 20:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop20.body
@@ -1506,7 +1506,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop20.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 20:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop20
@@ -1521,7 +1521,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop20
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 21:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop21.body
@@ -1543,7 +1543,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop21.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 21:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop21
@@ -1558,7 +1558,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop21
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 22:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop22.body
@@ -1580,7 +1580,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop22.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 22:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop22
@@ -1595,7 +1595,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop22
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 23:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop23.body
@@ -1617,7 +1617,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop23.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 23:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop23
@@ -1632,7 +1632,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop23
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 24:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop24.body
@@ -1654,7 +1654,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop24.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 24:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop24
@@ -1669,7 +1669,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop24
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 25:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop25.body
@@ -1691,7 +1691,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop25.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 25:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop25
@@ -1706,7 +1706,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop25
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 26:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop26.body
@@ -1728,7 +1728,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop26.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 26:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop26
@@ -1743,7 +1743,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop26
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 27:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop27.body
@@ -1765,7 +1765,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop27.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 27:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop27
@@ -1780,7 +1780,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop27
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 28:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop28.body
@@ -1802,7 +1802,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop28.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 28:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop28
@@ -1817,7 +1817,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop28
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 29:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop29.body
@@ -1839,7 +1839,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop29.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 29:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop29
@@ -1854,7 +1854,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop29
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 30:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop30.body
@@ -1876,7 +1876,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop30.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 30:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop30
@@ -1891,7 +1891,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop30
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 31:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop31.body
@@ -1913,7 +1913,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop31.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 31:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop31
@@ -1928,7 +1928,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop31
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 32:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop32.body
@@ -1950,7 +1950,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop32.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 32:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop32
@@ -1965,7 +1965,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop32
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 33:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop33.body
@@ -1987,7 +1987,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop33.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 33:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop33
@@ -2002,7 +2002,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop33
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 34:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop34.body
@@ -2024,7 +2024,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop34.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 34:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop34
@@ -2039,7 +2039,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop34
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 35:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop35.body
@@ -2061,7 +2061,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop35.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 35:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop35
@@ -2076,7 +2076,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop35
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 36:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop36.body
@@ -2098,7 +2098,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop36.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 36:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop36
@@ -2113,7 +2113,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop36
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 37:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop37.body
@@ -2135,7 +2135,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop37.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 37:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop37
@@ -2150,7 +2150,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop37
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 38:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop38.body
@@ -2172,7 +2172,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop38.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 38:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop38
@@ -2187,7 +2187,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop38
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 39:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop39.body
@@ -2209,7 +2209,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop39.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 39:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop39
@@ -2224,7 +2224,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop39
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 40:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop40.body
@@ -2246,7 +2246,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop40.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 40:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop40
@@ -2261,7 +2261,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop40
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 41:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop41.body
@@ -2283,7 +2283,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop41.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 41:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop41
@@ -2298,7 +2298,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop41
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 42:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop42.body
@@ -2320,7 +2320,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop42.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 42:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop42
@@ -2335,7 +2335,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop42
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 43:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop43.body
@@ -2357,7 +2357,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop43.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 43:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop43
@@ -2372,7 +2372,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop43
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 44:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop44.body
@@ -2394,7 +2394,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop44.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 44:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop44
@@ -2409,7 +2409,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop44
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 45:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop45.body
@@ -2431,7 +2431,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop45.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 45:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop45
@@ -2446,7 +2446,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop45
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 46:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop46.body
@@ -2468,7 +2468,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop46.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 46:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop46
@@ -2483,7 +2483,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop46
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 47:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop47.body
@@ -2505,7 +2505,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop47.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 47:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop47
@@ -2520,7 +2520,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop47
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 48:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop48.body
@@ -2542,7 +2542,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop48.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 48:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop48
@@ -2557,7 +2557,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop48
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 49:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop49.body
@@ -2579,7 +2579,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop49.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 49:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop49
@@ -2594,7 +2594,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop49
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 50:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop50.body
@@ -2616,7 +2616,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop50.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 50:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop50
@@ -2631,7 +2631,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop50
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 51:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop51.body
@@ -2653,7 +2653,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop51.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 51:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop51
@@ -2668,7 +2668,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop51
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 52:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop52.body
@@ -2690,7 +2690,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop52.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 52:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop52
@@ -2705,7 +2705,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop52
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 53:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop53.body
@@ -2727,7 +2727,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop53.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 53:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop53
@@ -2742,7 +2742,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop53
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 54:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop54.body
@@ -2764,7 +2764,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop54.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 54:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop54
@@ -2779,7 +2779,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop54
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 55:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop55.body
@@ -2801,7 +2801,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop55.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 55:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop55
@@ -2816,7 +2816,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop55
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 56:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop56.body
@@ -2838,7 +2838,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop56.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 56:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop56
@@ -2853,7 +2853,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop56
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 57:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop57.body
@@ -2875,7 +2875,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop57.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 57:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop57
@@ -2890,7 +2890,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop57
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 58:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop58.body
@@ -2912,7 +2912,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop58.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 58:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop58
@@ -2927,7 +2927,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop58
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 59:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop59.body
@@ -2949,7 +2949,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop59.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 59:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop59
@@ -2964,7 +2964,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop59
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 60:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop60.body
@@ -2986,7 +2986,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop60.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 60:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop60
@@ -3001,7 +3001,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop60
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 61:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop61.body
@@ -3023,7 +3023,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop61.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 61:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop61
@@ -3038,7 +3038,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop61
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 62:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop62.body
@@ -3060,7 +3060,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop62.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 62:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop62
@@ -3075,7 +3075,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop62
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 63:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop63.body
@@ -3097,7 +3097,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop63.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 63:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop63
@@ -3112,7 +3112,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop63
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 64:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop64.body
@@ -3134,7 +3134,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop64.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 64:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop64
@@ -3149,7 +3149,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop64
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 65:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop65.body
@@ -3171,7 +3171,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop65.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 65:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop65
@@ -3186,7 +3186,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop65
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 66:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop66.body
@@ -3208,7 +3208,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop66.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 66:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop66
@@ -3223,7 +3223,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop66
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 67:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop67.body
@@ -3245,7 +3245,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop67.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 67:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop67
@@ -3260,7 +3260,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop67
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 68:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop68.body
@@ -3282,7 +3282,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop68.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 68:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop68
@@ -3297,7 +3297,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop68
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 69:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop69.body
@@ -3319,7 +3319,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop69.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 69:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop69
@@ -3334,7 +3334,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop69
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 70:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop70.body
@@ -3356,7 +3356,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop70.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 70:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop70
@@ -3371,7 +3371,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop70
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 71:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop71.body
@@ -3393,7 +3393,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop71.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 71:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop71
@@ -3408,7 +3408,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop71
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 72:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop72.body
@@ -3430,7 +3430,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop72.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 72:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop72
@@ -3445,7 +3445,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop72
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 73:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop73.body
@@ -3467,7 +3467,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop73.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 73:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop73
@@ -3482,7 +3482,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop73
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 74:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop74.body
@@ -3504,7 +3504,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop74.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 74:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop74
@@ -3519,7 +3519,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop74
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 75:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop75.body
@@ -3541,7 +3541,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop75.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 75:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop75
@@ -3556,7 +3556,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop75
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 76:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop76.body
@@ -3578,7 +3578,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop76.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 76:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop76
@@ -3593,7 +3593,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop76
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 77:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop77.body
@@ -3615,7 +3615,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop77.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 77:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop77
@@ -3630,7 +3630,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop77
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 78:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop78.body
@@ -3652,7 +3652,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop78.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 78:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop78
@@ -3667,7 +3667,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop78
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 79:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop79.body
@@ -3689,7 +3689,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop79.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 79:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop79
@@ -3704,7 +3704,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop79
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 80:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop80.body
@@ -3726,7 +3726,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop80.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 80:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop80
@@ -3741,7 +3741,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop80
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 81:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop81.body
@@ -3763,7 +3763,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop81.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 81:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop81
@@ -3778,7 +3778,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop81
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 82:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop82.body
@@ -3800,7 +3800,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop82.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 82:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop82
@@ -3815,7 +3815,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop82
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 83:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop83.body
@@ -3837,7 +3837,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop83.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 83:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop83
@@ -3852,7 +3852,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop83
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 84:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop84.body
@@ -3874,7 +3874,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop84.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 84:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop84
@@ -3889,7 +3889,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop84
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 85:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop85.body
@@ -3911,7 +3911,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop85.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 85:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop85
@@ -3926,7 +3926,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop85
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 86:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop86.body
@@ -3948,7 +3948,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop86.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 86:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop86
@@ -3963,7 +3963,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop86
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 87:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop87.body
@@ -3985,7 +3985,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop87.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 87:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop87
@@ -4000,7 +4000,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop87
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 88:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop88.body
@@ -4022,7 +4022,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop88.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 88:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop88
@@ -4037,7 +4037,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop88
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 89:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop89.body
@@ -4059,7 +4059,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop89.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 89:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop89
@@ -4074,7 +4074,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop89
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 90:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop90.body
@@ -4096,7 +4096,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop90.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 90:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop90
@@ -4111,7 +4111,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop90
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 91:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop91.body
@@ -4133,7 +4133,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop91.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 91:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop91
@@ -4148,7 +4148,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop91
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 92:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop92.body
@@ -4170,7 +4170,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop92.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 92:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop92
@@ -4185,7 +4185,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop92
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 93:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop93.body
@@ -4207,7 +4207,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop93.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 93:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop93
@@ -4222,7 +4222,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop93
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 94:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop94.body
@@ -4244,7 +4244,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop94.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 94:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop94
@@ -4259,7 +4259,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop94
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 95:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop95.body
@@ -4281,7 +4281,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop95.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 95:
-    Source: 'src/log_window.rs', lines 523:8-529:9
+    Source: 'src/log_window.rs', lines 554:8-560:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop95
@@ -4296,7 +4296,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop95
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 96:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop96.body
@@ -4318,7 +4318,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop96.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 96:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop96
@@ -4333,7 +4333,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop96
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 97:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop97.body
@@ -4355,7 +4355,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop97.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 97:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop97
@@ -4370,7 +4370,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop97
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 98:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop98.body
@@ -4392,7 +4392,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop98.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 98:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop98
@@ -4407,7 +4407,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop98
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 99:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop99.body
@@ -4429,7 +4429,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop99.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 99:
-    Source: 'src/log_window.rs', lines 549:8-555:9
+    Source: 'src/log_window.rs', lines 580:8-586:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop99
@@ -4444,7 +4444,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop99
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]:
-    Source: 'src/log_window.rs', lines 488:4-557:5
+    Source: 'src/log_window.rs', lines 519:4-588:5
     Visibility: public -/
 def log_window.LogWindow.can_repair_faulty_slot
   (self : log_window.LogWindow) (entry : types.EntryMeta) : Result Bool := do
@@ -5347,7 +5347,7 @@ def log_window.LogWindow.can_repair_faulty_slot
   else ok false
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::repair_faulty_slot]:
-    Source: 'src/log_window.rs', lines 562:4-570:5
+    Source: 'src/log_window.rs', lines 593:4-601:5
     Visibility: public -/
 def log_window.LogWindow.repair_faulty_slot
   (self : log_window.LogWindow) (entry : types.EntryMeta) :
@@ -5367,7 +5367,7 @@ def log_window.LogWindow.repair_faulty_slot
   else ok (false, self)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::repair_faulty_slot_with_ts]:
-    Source: 'src/log_window.rs', lines 574:4-583:5
+    Source: 'src/log_window.rs', lines 605:4-614:5
     Visibility: public -/
 def log_window.LogWindow.repair_faulty_slot_with_ts
   (self : log_window.LogWindow) (entry : types.EntryMeta) (local_now : Std.U64)
@@ -5388,10 +5388,9 @@ def log_window.LogWindow.repair_faulty_slot_with_ts
     else ok (true, self1)
   else ok (false, self1)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::apply_append_entry]:
-    Source: 'src/log_window.rs', lines 373:4-483:5
-    Visibility: public -/
-def log_window.LogWindow.apply_append_entry
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::apply_append_entry_inner]:
+    Source: 'src/log_window.rs', lines 404:4-514:5 -/
+def log_window.LogWindow.apply_append_entry_inner
   (self : log_window.LogWindow) (prev_idx : Std.U64) (prev_term : Std.U64)
   (entry : types.EntryMeta) (local_now : Std.U64)
   (bug_truncate_on_matching : Bool) :
@@ -5673,7 +5672,7 @@ def log_window.LogWindow.apply_append_entry
         else ok (log_window.AppendOutcome.PrevMismatch prev_idx t, self)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]: loop body 0:
-    Source: 'src/log_window.rs', lines 667:16-673:17
+    Source: 'src/log_window.rs', lines 698:16-704:17
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.snapshot_compatible_with_suffix_loop.body
@@ -5695,7 +5694,7 @@ def log_window.LogWindow.snapshot_compatible_with_suffix_loop.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]: loop 0:
-    Source: 'src/log_window.rs', lines 667:16-673:17
+    Source: 'src/log_window.rs', lines 698:16-704:17
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.snapshot_compatible_with_suffix_loop
@@ -5710,7 +5709,7 @@ def log_window.LogWindow.snapshot_compatible_with_suffix_loop
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]:
-    Source: 'src/log_window.rs', lines 592:4-677:5
+    Source: 'src/log_window.rs', lines 623:4-708:5
     Visibility: public -/
 def log_window.LogWindow.snapshot_compatible_with_suffix
   (self : log_window.LogWindow) (new_anchor : types.SnapshotAnchor) :
@@ -5796,11 +5795,10 @@ def log_window.LogWindow.snapshot_compatible_with_suffix
       else ok false
     else ok false
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 0:
-    Source: 'src/log_window.rs', lines 701:8-711:9
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 0:
+    Source: 'src/log_window.rs', lines 734:8-744:9 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop0.body
+def log_window.LogWindow.install_snapshot_inner_loop0.body
   (i : Std.U64) (a : Array Std.U64 64#usize) (i1 : Std.Usize) (i2 : Std.U64)
   (compacted_local : Std.U64) (scan : Std.Usize) :
   Result (ControlFlow (Std.U64 × Std.Usize) Std.U64)
@@ -5823,26 +5821,24 @@ def log_window.LogWindow.install_snapshot_loop0.body
     ok (cont (compacted_local1, scan1))
   else ok (done compacted_local)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 0:
-    Source: 'src/log_window.rs', lines 701:8-711:9
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 0:
+    Source: 'src/log_window.rs', lines 734:8-744:9 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop0
+def log_window.LogWindow.install_snapshot_inner_loop0
   (i : Std.U64) (a : Array Std.U64 64#usize) (i1 : Std.Usize) (i2 : Std.U64)
   (compacted_local : Std.U64) (scan : Std.Usize) :
   Result Std.U64
   := do
   loop
     (fun (compacted_local1, scan1) =>
-      log_window.LogWindow.install_snapshot_loop0.body i a i1 i2
+      log_window.LogWindow.install_snapshot_inner_loop0.body i a i1 i2
       compacted_local1 scan1)
     (compacted_local, scan)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 1:
-    Source: 'src/log_window.rs', lines 723:12-733:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 1:
+    Source: 'src/log_window.rs', lines 756:12-766:13 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop1.body
+def log_window.LogWindow.install_snapshot_inner_loop1.body
   (i : Std.Usize) (i1 : Std.U64) (shift : Std.Usize) (keep : Std.Usize)
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (new_faulty : Std.U64) (i2 : Std.Usize) :
@@ -5875,11 +5871,10 @@ def log_window.LogWindow.install_snapshot_loop1.body
     ok (cont (a2, a3, new_faulty1, i3))
   else ok (done (a, a1, new_faulty))
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 1:
-    Source: 'src/log_window.rs', lines 723:12-733:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 1:
+    Source: 'src/log_window.rs', lines 756:12-766:13 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop1
+def log_window.LogWindow.install_snapshot_inner_loop1
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (i : Std.Usize) (i1 : Std.U64) (shift : Std.Usize) (keep : Std.Usize)
   (new_faulty : Std.U64) (i2 : Std.Usize) :
@@ -5888,15 +5883,14 @@ def log_window.LogWindow.install_snapshot_loop1
   := do
   loop
     (fun (a2, a3, new_faulty1, i3) =>
-      log_window.LogWindow.install_snapshot_loop1.body i i1 shift keep a2 a3
-      new_faulty1 i3)
+      log_window.LogWindow.install_snapshot_inner_loop1.body i i1 shift keep a2
+      a3 new_faulty1 i3)
     (a, a1, new_faulty, i2)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 2:
-    Source: 'src/log_window.rs', lines 735:12-739:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 2:
+    Source: 'src/log_window.rs', lines 768:12-772:13 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop2.body
+def log_window.LogWindow.install_snapshot_inner_loop2.body
   (i : Std.Usize) (a : Array types.EntryMeta 64#usize)
   (a1 : Array Std.U64 64#usize) (z : Std.Usize) :
   Result (ControlFlow ((Array types.EntryMeta 64#usize) × (Array Std.U64
@@ -5912,25 +5906,23 @@ def log_window.LogWindow.install_snapshot_loop2.body
     ok (cont (a2, a3, z1))
   else ok (done (a, a1))
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 2:
-    Source: 'src/log_window.rs', lines 735:12-739:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 2:
+    Source: 'src/log_window.rs', lines 768:12-772:13 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop2
+def log_window.LogWindow.install_snapshot_inner_loop2
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (i : Std.Usize) (z : Std.Usize) :
   Result ((Array types.EntryMeta 64#usize) × (Array Std.U64 64#usize))
   := do
   loop
-    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_loop2.body i a2
-      a3 z1)
+    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_inner_loop2.body
+      i a2 a3 z1)
     (a, a1, z)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 3:
-    Source: 'src/log_window.rs', lines 723:12-733:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 3:
+    Source: 'src/log_window.rs', lines 756:12-766:13 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop3.body
+def log_window.LogWindow.install_snapshot_inner_loop3.body
   (i : Std.Usize) (i1 : Std.U64) (shift : Std.Usize) (keep : Std.Usize)
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (new_faulty : Std.U64) (i2 : Std.Usize) :
@@ -5963,11 +5955,10 @@ def log_window.LogWindow.install_snapshot_loop3.body
     ok (cont (a2, a3, new_faulty1, i3))
   else ok (done (a, a1, new_faulty))
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 3:
-    Source: 'src/log_window.rs', lines 723:12-733:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 3:
+    Source: 'src/log_window.rs', lines 756:12-766:13 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop3
+def log_window.LogWindow.install_snapshot_inner_loop3
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (i : Std.Usize) (i1 : Std.U64) (shift : Std.Usize) (keep : Std.Usize)
   (new_faulty : Std.U64) (i2 : Std.Usize) :
@@ -5976,15 +5967,14 @@ def log_window.LogWindow.install_snapshot_loop3
   := do
   loop
     (fun (a2, a3, new_faulty1, i3) =>
-      log_window.LogWindow.install_snapshot_loop3.body i i1 shift keep a2 a3
-      new_faulty1 i3)
+      log_window.LogWindow.install_snapshot_inner_loop3.body i i1 shift keep a2
+      a3 new_faulty1 i3)
     (a, a1, new_faulty, i2)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 4:
-    Source: 'src/log_window.rs', lines 735:12-739:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 4:
+    Source: 'src/log_window.rs', lines 768:12-772:13 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop4.body
+def log_window.LogWindow.install_snapshot_inner_loop4.body
   (i : Std.Usize) (a : Array types.EntryMeta 64#usize)
   (a1 : Array Std.U64 64#usize) (z : Std.Usize) :
   Result (ControlFlow ((Array types.EntryMeta 64#usize) × (Array Std.U64
@@ -6000,25 +5990,23 @@ def log_window.LogWindow.install_snapshot_loop4.body
     ok (cont (a2, a3, z1))
   else ok (done (a, a1))
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 4:
-    Source: 'src/log_window.rs', lines 735:12-739:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 4:
+    Source: 'src/log_window.rs', lines 768:12-772:13 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop4
+def log_window.LogWindow.install_snapshot_inner_loop4
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (i : Std.Usize) (z : Std.Usize) :
   Result ((Array types.EntryMeta 64#usize) × (Array Std.U64 64#usize))
   := do
   loop
-    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_loop4.body i a2
-      a3 z1)
+    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_inner_loop4.body
+      i a2 a3 z1)
     (a, a1, z)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop body 5:
-    Source: 'src/log_window.rs', lines 746:12-750:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 5:
+    Source: 'src/log_window.rs', lines 779:12-783:13 -/
 @[rust_loop_body]
-def log_window.LogWindow.install_snapshot_loop5.body
+def log_window.LogWindow.install_snapshot_inner_loop5.body
   (i : Std.Usize) (a : Array types.EntryMeta 64#usize)
   (a1 : Array Std.U64 64#usize) (z : Std.Usize) :
   Result (ControlFlow ((Array types.EntryMeta 64#usize) × (Array Std.U64
@@ -6034,24 +6022,22 @@ def log_window.LogWindow.install_snapshot_loop5.body
     ok (cont (a2, a3, z1))
   else ok (done (a, a1))
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]: loop 5:
-    Source: 'src/log_window.rs', lines 746:12-750:13
-    Visibility: public -/
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 5:
+    Source: 'src/log_window.rs', lines 779:12-783:13 -/
 @[rust_loop]
-def log_window.LogWindow.install_snapshot_loop5
+def log_window.LogWindow.install_snapshot_inner_loop5
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
   (i : Std.Usize) (z : Std.Usize) :
   Result ((Array types.EntryMeta 64#usize) × (Array Std.U64 64#usize))
   := do
   loop
-    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_loop5.body i a2
-      a3 z1)
+    (fun (a2, a3, z1) => log_window.LogWindow.install_snapshot_inner_loop5.body
+      i a2 a3 z1)
     (a, a1, z)
 
-/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot]:
-    Source: 'src/log_window.rs', lines 685:4-755:5
-    Visibility: public -/
-def log_window.LogWindow.install_snapshot
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]:
+    Source: 'src/log_window.rs', lines 718:4-788:5 -/
+def log_window.LogWindow.install_snapshot_inner
   (self : log_window.LogWindow) (new_anchor : types.SnapshotAnchor)
   (bug_keep_tail : Bool) (local_now : Std.U64) :
   Result log_window.LogWindow
@@ -6064,7 +6050,7 @@ def log_window.LogWindow.install_snapshot
       then ok local_now
       else ok self.max_compacted_local_ts
     let compacted_local1 ←
-      log_window.LogWindow.install_snapshot_loop0 self.anchor.index
+      log_window.LogWindow.install_snapshot_inner_loop0 self.anchor.index
         self.local_ts self.len new_anchor.index compacted_local 0#usize
     let matches_local ←
       log_window.LogWindow.snapshot_compatible_with_suffix
@@ -6075,10 +6061,10 @@ def log_window.LogWindow.install_snapshot
       let shift ← lift (UScalar.cast .Usize i)
       let keep ← lift (core.num.Usize.saturating_sub self.len shift)
       let (a, a1, new_faulty) ←
-        log_window.LogWindow.install_snapshot_loop1 self.entries self.local_ts
-          self.len self.faulty_bits shift keep 0#u64 0#usize
+        log_window.LogWindow.install_snapshot_inner_loop1 self.entries
+          self.local_ts self.len self.faulty_bits shift keep 0#u64 0#usize
       let (a2, a3) ←
-        log_window.LogWindow.install_snapshot_loop2 a a1 self.len keep
+        log_window.LogWindow.install_snapshot_inner_loop2 a a1 self.len keep
       ok
         {
           anchor := new_anchor,
@@ -6095,10 +6081,10 @@ def log_window.LogWindow.install_snapshot
         let shift ← lift (UScalar.cast .Usize i)
         let keep ← lift (core.num.Usize.saturating_sub self.len shift)
         let (a, a1, new_faulty) ←
-          log_window.LogWindow.install_snapshot_loop3 self.entries
+          log_window.LogWindow.install_snapshot_inner_loop3 self.entries
             self.local_ts self.len self.faulty_bits shift keep 0#u64 0#usize
         let (a2, a3) ←
-          log_window.LogWindow.install_snapshot_loop4 a a1 self.len keep
+          log_window.LogWindow.install_snapshot_inner_loop4 a a1 self.len keep
         ok
           {
             anchor := new_anchor,
@@ -6110,7 +6096,7 @@ def log_window.LogWindow.install_snapshot
           }
       else
         let (a, a1) ←
-          log_window.LogWindow.install_snapshot_loop5 self.entries
+          log_window.LogWindow.install_snapshot_inner_loop5 self.entries
             self.local_ts self.len 0#usize
         ok
           {
@@ -6123,7 +6109,7 @@ def log_window.LogWindow.install_snapshot
           }
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]: loop body 0:
-    Source: 'src/log_window.rs', lines 766:8-775:9
+    Source: 'src/log_window.rs', lines 799:8-808:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_prior_term_ts_latest_loop.body
@@ -6151,7 +6137,7 @@ def log_window.LogWindow.max_prior_term_ts_latest_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]: loop 0:
-    Source: 'src/log_window.rs', lines 766:8-775:9
+    Source: 'src/log_window.rs', lines 799:8-808:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_prior_term_ts_latest_loop
@@ -6165,7 +6151,7 @@ def log_window.LogWindow.max_prior_term_ts_latest_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]:
-    Source: 'src/log_window.rs', lines 760:4-777:5
+    Source: 'src/log_window.rs', lines 793:4-810:5
     Visibility: public -/
 def log_window.LogWindow.max_prior_term_ts_latest
   (self : log_window.LogWindow) (current_term : Std.U64) :
@@ -6182,7 +6168,7 @@ def log_window.LogWindow.max_prior_term_ts_latest
     current_term best 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]: loop body 0:
-    Source: 'src/log_window.rs', lines 786:8-795:9
+    Source: 'src/log_window.rs', lines 819:8-828:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_prior_term_local_ts_loop.body
@@ -6212,7 +6198,7 @@ def log_window.LogWindow.max_prior_term_local_ts_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]: loop 0:
-    Source: 'src/log_window.rs', lines 786:8-795:9
+    Source: 'src/log_window.rs', lines 819:8-828:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_prior_term_local_ts_loop
@@ -6227,7 +6213,7 @@ def log_window.LogWindow.max_prior_term_local_ts_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]:
-    Source: 'src/log_window.rs', lines 780:4-797:5
+    Source: 'src/log_window.rs', lines 813:4-830:5
     Visibility: public -/
 def log_window.LogWindow.max_prior_term_local_ts
   (self : log_window.LogWindow) (current_term : Std.U64) :
@@ -6244,7 +6230,7 @@ def log_window.LogWindow.max_prior_term_local_ts
     self.len current_term best 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]: loop body 0:
-    Source: 'src/log_window.rs', lines 807:8-812:9
+    Source: 'src/log_window.rs', lines 840:8-845:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.last_prior_term_index_loop.body
@@ -6263,7 +6249,7 @@ def log_window.LogWindow.last_prior_term_index_loop.body
   else ok (done last)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]: loop 0:
-    Source: 'src/log_window.rs', lines 807:8-812:9
+    Source: 'src/log_window.rs', lines 840:8-845:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.last_prior_term_index_loop
@@ -6277,7 +6263,7 @@ def log_window.LogWindow.last_prior_term_index_loop
     (last, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]:
-    Source: 'src/log_window.rs', lines 800:4-814:5
+    Source: 'src/log_window.rs', lines 833:4-847:5
     Visibility: public -/
 def log_window.LogWindow.last_prior_term_index
   (self : log_window.LogWindow) (current_term : Std.U64) : Result Std.U64 := do
@@ -6297,7 +6283,7 @@ def log_window.LogWindow.last_prior_term_index
 @[global_simps, irreducible] def types.MAX_LIMBO_KEYS : Std.Usize := 64#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop body 1:
-    Source: 'src/log_window.rs', lines 837:20-842:21
+    Source: 'src/log_window.rs', lines 870:20-875:21
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.limbo_keys_loop0_loop0.body
@@ -6316,7 +6302,7 @@ def log_window.LogWindow.limbo_keys_loop0_loop0.body
   else ok (done seen)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop 1:
-    Source: 'src/log_window.rs', lines 837:20-842:21
+    Source: 'src/log_window.rs', lines 870:20-875:21
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.limbo_keys_loop0_loop0
@@ -6330,7 +6316,7 @@ def log_window.LogWindow.limbo_keys_loop0_loop0
     (seen, j)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop body 0:
-    Source: 'src/log_window.rs', lines 828:8-854:9
+    Source: 'src/log_window.rs', lines 861:8-887:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.limbo_keys_loop0.body
@@ -6374,7 +6360,7 @@ def log_window.LogWindow.limbo_keys_loop0.body
   else ok (done (keys, count, overflowed))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop 0:
-    Source: 'src/log_window.rs', lines 828:8-854:9
+    Source: 'src/log_window.rs', lines 861:8-887:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.limbo_keys_loop0
@@ -6390,7 +6376,7 @@ def log_window.LogWindow.limbo_keys_loop0
     (keys, count, overflowed, i)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]:
-    Source: 'src/log_window.rs', lines 818:4-856:5
+    Source: 'src/log_window.rs', lines 851:4-889:5
     Visibility: public -/
 def log_window.LogWindow.limbo_keys
   (self : log_window.LogWindow) (commit_index : Std.U64)
@@ -6404,7 +6390,7 @@ def log_window.LogWindow.limbo_keys
     last_prior 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]: loop body 0:
-    Source: 'src/log_window.rs', lines 862:8-872:5
+    Source: 'src/log_window.rs', lines 895:8-905:5
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.has_conf_change_after_loop.body
@@ -6432,7 +6418,7 @@ def log_window.LogWindow.has_conf_change_after_loop.body
   else ok (done false)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]: loop 0:
-    Source: 'src/log_window.rs', lines 862:8-872:5
+    Source: 'src/log_window.rs', lines 895:8-905:5
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.has_conf_change_after_loop
@@ -6445,7 +6431,7 @@ def log_window.LogWindow.has_conf_change_after_loop
     i
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]:
-    Source: 'src/log_window.rs', lines 860:4-872:5
+    Source: 'src/log_window.rs', lines 893:4-905:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.has_conf_change_after
@@ -6453,7 +6439,7 @@ def log_window.LogWindow.has_conf_change_after
   log_window.LogWindow.has_conf_change_after_loop self after_index 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]: loop body 0:
-    Source: 'src/log_window.rs', lines 878:8-884:9
+    Source: 'src/log_window.rs', lines 911:8-917:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.last_conf_change_index_loop.body
@@ -6479,7 +6465,7 @@ def log_window.LogWindow.last_conf_change_index_loop.body
   else ok (done last)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]: loop 0:
-    Source: 'src/log_window.rs', lines 878:8-884:9
+    Source: 'src/log_window.rs', lines 911:8-917:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.last_conf_change_index_loop
@@ -6493,7 +6479,7 @@ def log_window.LogWindow.last_conf_change_index_loop
     (last, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]:
-    Source: 'src/log_window.rs', lines 875:4-886:5
+    Source: 'src/log_window.rs', lines 908:4-919:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.last_conf_change_index
@@ -6502,7 +6488,7 @@ def log_window.LogWindow.last_conf_change_index
     self.anchor.index 0#usize
 
 /-- [unanime_kernel::log_window::entry_membership_or]:
-    Source: 'src/log_window.rs', lines 999:0-1004:1 -/
+    Source: 'src/log_window.rs', lines 1032:0-1037:1 -/
 def log_window.entry_membership_or
   (kind : types.EntryKind) (fallback : types.Membership) :
   Result types.Membership
@@ -6515,7 +6501,7 @@ def log_window.entry_membership_or
   | types.EntryKind.LeaveJoint cfg => ok cfg
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]: loop body 0:
-    Source: 'src/log_window.rs', lines 892:8-898:9
+    Source: 'src/log_window.rs', lines 925:8-931:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.membership_at_loop.body
@@ -6535,7 +6521,7 @@ def log_window.LogWindow.membership_at_loop.body
   else ok (done m)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]: loop 0:
-    Source: 'src/log_window.rs', lines 892:8-898:9
+    Source: 'src/log_window.rs', lines 925:8-931:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.membership_at_loop
@@ -6549,7 +6535,7 @@ def log_window.LogWindow.membership_at_loop
     (m, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]:
-    Source: 'src/log_window.rs', lines 889:4-900:5
+    Source: 'src/log_window.rs', lines 922:4-933:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.membership_at
@@ -6645,7 +6631,7 @@ def types.NodeSet.raw (self : types.NodeSet) : Result Std.U16 := do
 def types.NodeSet.EMPTY : types.NodeSet := { bits := 0#u16 }
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]: loop body 0:
-    Source: 'src/log_window.rs', lines 923:8-944:9 -/
+    Source: 'src/log_window.rs', lines 956:8-977:9 -/
 @[rust_loop_body]
 def log_window.LogWindow.committed_departures_loop.body
   (a : Array types.EntryMeta 64#usize) (i : Std.Usize) (upto_index : Std.U64)
@@ -6690,7 +6676,7 @@ def log_window.LogWindow.committed_departures_loop.body
       leave_index))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]: loop 0:
-    Source: 'src/log_window.rs', lines 923:8-944:9 -/
+    Source: 'src/log_window.rs', lines 956:8-977:9 -/
 @[rust_loop]
 def log_window.LogWindow.committed_departures_loop
   (a : Array types.EntryMeta 64#usize) (i : Std.Usize) (upto_index : Std.U64)
@@ -6709,7 +6695,7 @@ def log_window.LogWindow.committed_departures_loop
       i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]:
-    Source: 'src/log_window.rs', lines 916:4-956:5 -/
+    Source: 'src/log_window.rs', lines 949:4-989:5 -/
 def log_window.LogWindow.committed_departures
   (self : log_window.LogWindow) (upto_index : Std.U64) :
   Result (Std.U64 × types.NodeSet)
@@ -6744,7 +6730,7 @@ def log_window.LogWindow.committed_departures
     ok (leave_index, departures)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_removal_transitioned_out]:
-    Source: 'src/log_window.rs', lines 907:4-913:5
+    Source: 'src/log_window.rs', lines 940:4-946:5
     Visibility: public -/
 def log_window.LogWindow.committed_removal_transitioned_out
   (self : log_window.LogWindow) (upto_index : Std.U64) (self_id : Std.U16) :
@@ -6754,7 +6740,7 @@ def log_window.LogWindow.committed_removal_transitioned_out
   types.NodeSet.contains ns self_id
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]: loop body 0:
-    Source: 'src/log_window.rs', lines 962:8-968:9
+    Source: 'src/log_window.rs', lines 995:8-1001:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_ts_latest_upto_loop.body
@@ -6776,7 +6762,7 @@ def log_window.LogWindow.max_ts_latest_upto_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]: loop 0:
-    Source: 'src/log_window.rs', lines 962:8-968:9
+    Source: 'src/log_window.rs', lines 995:8-1001:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_ts_latest_upto_loop
@@ -6790,7 +6776,7 @@ def log_window.LogWindow.max_ts_latest_upto_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]:
-    Source: 'src/log_window.rs', lines 959:4-970:5
+    Source: 'src/log_window.rs', lines 992:4-1003:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.max_ts_latest_upto
@@ -6799,7 +6785,7 @@ def log_window.LogWindow.max_ts_latest_upto
     self.anchor.max_compacted_ts_latest 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]: loop body 0:
-    Source: 'src/log_window.rs', lines 976:8-980:9
+    Source: 'src/log_window.rs', lines 1009:8-1013:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.latest_membership_loop.body
@@ -6816,7 +6802,7 @@ def log_window.LogWindow.latest_membership_loop.body
   else ok (done m)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]: loop 0:
-    Source: 'src/log_window.rs', lines 976:8-980:9
+    Source: 'src/log_window.rs', lines 1009:8-1013:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.latest_membership_loop
@@ -6830,7 +6816,7 @@ def log_window.LogWindow.latest_membership_loop
     (m, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]:
-    Source: 'src/log_window.rs', lines 973:4-982:5
+    Source: 'src/log_window.rs', lines 1006:4-1015:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.latest_membership
@@ -6839,7 +6825,7 @@ def log_window.LogWindow.latest_membership
     self.anchor.membership 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]: loop body 0:
-    Source: 'src/log_window.rs', lines 988:8-993:9
+    Source: 'src/log_window.rs', lines 1021:8-1026:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.uncommitted_payload_bytes_loop.body
@@ -6862,7 +6848,7 @@ def log_window.LogWindow.uncommitted_payload_bytes_loop.body
   else ok (done total)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]: loop 0:
-    Source: 'src/log_window.rs', lines 988:8-993:9
+    Source: 'src/log_window.rs', lines 1021:8-1026:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.uncommitted_payload_bytes_loop
@@ -6877,7 +6863,7 @@ def log_window.LogWindow.uncommitted_payload_bytes_loop
     (total, i)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]:
-    Source: 'src/log_window.rs', lines 985:4-995:5
+    Source: 'src/log_window.rs', lines 1018:4-1028:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.uncommitted_payload_bytes
@@ -7364,6 +7350,274 @@ def machine.opt_u64_lt
   | none => ok false
   | some v => ok (v < limit)
 
+/-- [unanime_kernel::types::{impl core::cmp::PartialEq<unanime_kernel::types::ClockMode> for unanime_kernel::types::ClockMode}::eq]:
+    Source: 'src/types.rs', lines 98:29-98:38
+    Visibility: public -/
+def types.ClockMode.Insts.CoreCmpPartialEqClockMode.eq
+  (self : types.ClockMode) (other : types.ClockMode) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [unanime_kernel::types::{unanime_kernel::types::NodeSet}::insert]:
+    Source: 'src/types.rs', lines 168:4-176:5
+    Visibility: public -/
+def types.NodeSet.insert
+  (self : types.NodeSet) (id : Std.U16) : Result types.NodeSet := do
+  let b ← types.NodeSet.valid_id id
+  if b
+  then
+    let i ← id - 1#u16
+    let i1 ← 1#u16 <<< i
+    let i2 ← lift (self.bits ||| i1)
+    ok { bits := i2 }
+  else ok self
+
+/-- [unanime_kernel::types::{impl core::cmp::PartialEq<unanime_kernel::types::Role> for unanime_kernel::types::Role}::eq]:
+    Source: 'src/types.rs', lines 109:29-109:38
+    Visibility: public -/
+def types.Role.Insts.CoreCmpPartialEqRole.eq
+  (self : types.Role) (other : types.Role) : Result Bool := do
+  let self1 := read_discriminant self
+  let other1 := read_discriminant other
+  ok (self1 = other1)
+
+/-- [unanime_kernel::machine::refresh_recovery_role]:
+    Source: 'src/machine.rs', lines 1091:0-1109:1 -/
+def machine.refresh_recovery_role
+  (state : machine.NodeState) : Result machine.NodeState := do
+  let o ← log_window.LogWindow.lowest_faulty_index state.persisted.log
+  match o with
+  | none =>
+    let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
+    let b ←
+      types.Role.Insts.CoreCmpPartialEqRole.eq state.volatile.role
+        types.Role.RecoveringHead
+    if b
+    then
+      ok
+        {
+          state
+            with
+            volatile :=
+              {
+                state.volatile
+                  with
+                  role := types.Role.Follower, ctrl_query := cqs
+              }
+        }
+    else
+      ok { state with volatile := { state.volatile with ctrl_query := cqs } }
+  | some lowest =>
+    if state.volatile.ctrl_query.target_index != lowest
+    then
+      let ns ← types.NodeSet.insert types.NodeSet.EMPTY state.cfg.self_id
+      ok
+        {
+          state
+            with
+            volatile :=
+              {
+                state.volatile
+                  with
+                  ctrl_query :=
+                    {
+                      target_index := lowest,
+                      nack_peers := types.NodeSet.EMPTY,
+                      faulty_peers := ns
+                    }
+              }
+        }
+    else ok state
+
+/-- [unanime_kernel::machine::failover_rank]:
+    Source: 'src/machine.rs', lines 538:0-546:1
+    Visibility: public -/
+def machine.failover_rank
+  (self_id : Std.U16) (prev_term : Std.U64) (voters : types.NodeSet) :
+  Result Std.U64
+  := do
+  let b ← types.NodeSet.is_empty voters
+  if b
+  then ok 0#u64
+  else
+    let n ← lift (UScalar.cast .U64 types.MAX_PEERS)
+    let i ← lift (core.num.U16.saturating_sub self_id 1#u16)
+    let i1 ← lift (UScalar.cast .U64 i)
+    let idx ← i1 % n
+    let prev ← prev_term % n
+    let i2 ← idx + n
+    let i3 ← i2 - prev
+    i3 % n
+
+/-- [unanime_kernel::machine::crash_recover]:
+    Source: 'src/machine.rs', lines 414:0-515:1
+    Visibility: public -/
+def machine.crash_recover
+  (cfg : types.KernelConfig) (persisted : machine.PersistedState)
+  (boot_now : types.ClockInterval) :
+  Result machine.NodeState
+  := do
+  let b ←
+    types.ClockMode.Insts.CoreCmpPartialEqClockMode.eq cfg.clock_mode
+      types.ClockMode.LocalMonotonic
+  let (persisted1, boot_now1) ←
+    if b
+    then
+      do
+      let lw ←
+        log_window.LogWindow.stamp_reboot_local_ts persisted.log
+          boot_now.latest
+      ok ({ persisted with log := lw }, boot_now)
+    else ok (persisted, boot_now)
+  let damaged ← log_window.LogWindow.has_any_faulty persisted1.log
+  let initial_role ←
+    if damaged
+    then ok types.Role.RecoveringHead
+    else ok types.Role.Follower
+  let membership ← log_window.LogWindow.latest_membership persisted1.log
+  let ns ← types.Membership.all_members persisted1.log.anchor.membership
+  let b1 ← types.NodeSet.contains ns cfg.self_id
+  let ns1 ← types.Membership.all_members membership
+  let b2 ← types.NodeSet.contains ns1 cfg.self_id
+  let b3 ← machine.bool_and (¬ b1) (¬ b2)
+  let removed ← machine.bool_and (¬ damaged) b3
+  let rank ←
+    machine.failover_rank cfg.self_id persisted1.term membership.voters_old
+  let i ←
+    lift (core.num.U64.saturating_add boot_now1.earliest cfg.detect_ticks)
+  let i1 ← machine.sat_mul_u64 rank cfg.rank_stagger_ticks
+  let initial_deadline ← lift (core.num.U64.saturating_add i i1)
+  let a := Array.repeat 16#usize machine.PendingSend.EMPTY
+  let pww ← machine.PendingWalWrite.EMPTY
+  let a1 := Array.repeat 16#usize pww
+  let pp ← machine.PeerProgress.Insts.CoreDefaultDefault.default
+  let a2 := Array.repeat 7#usize pp
+  let a3 := Array.repeat 7#usize 0#u64
+  let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
+  let b4 ← log_window.LogWindow.has_any_faulty persisted1.log
+  if b4
+  then
+    machine.refresh_recovery_role
+      {
+        cfg,
+        persisted :=
+          { persisted1 with dedup := persisted1.log.anchor.dedup_ring },
+        volatile :=
+          {
+            role := initial_role,
+            staged_term := persisted1.term,
+            staged_voted_for := persisted1.voted_for,
+            vol_log := persisted1.log,
+            pending_sends := a,
+            pending_sends_len := 0#usize,
+            pending_wal_writes := a1,
+            pending_wal_writes_len := 0#usize,
+            next_persist_id := 1#u64,
+            commit_index := persisted1.log.anchor.index,
+            staged_leader_commit := persisted1.log.anchor.index,
+            known_leader_commit := persisted1.log.anchor.index,
+            applied_index := persisted1.log.anchor.index,
+            peers := a2,
+            pending_departed_commit := a3,
+            notified_departures := types.NodeSet.EMPTY,
+            votes_granted := types.NodeSet.EMPTY,
+            pre_votes_granted := types.NodeSet.EMPTY,
+            pre_vote_term := 0#u64,
+            pre_vote_bypass_stickiness := false,
+            pre_vote_base_term := persisted1.term,
+            election_deadline_tick := initial_deadline,
+            election_attempt := 0#u32,
+            last_leader_contact_tick := boot_now1.earliest,
+            last_quorum_ack_tick := boot_now1.earliest,
+            current_leader := 0#u16,
+            removal_latch := removed,
+            end_lease_proposed_term := 0#u64,
+            end_lease_committed_term := 0#u64,
+            staged_snapshot_id := 0#u64,
+            staged_snapshot_anchor := persisted1.log.anchor,
+            staged_snapshot_from := 0#u16,
+            staged_compaction_index := 0#u64,
+            current_lsu := 0#u64,
+            max_lsu := 0#u64,
+            observed_max_clock := boot_now1.latest,
+            dedup := persisted1.log.anchor.dedup_ring,
+            ctrl_query := cqs,
+            halted := none
+          }
+      }
+  else
+    ok
+      {
+        cfg,
+        persisted :=
+          { persisted1 with dedup := persisted1.log.anchor.dedup_ring },
+        volatile :=
+          {
+            role := initial_role,
+            staged_term := persisted1.term,
+            staged_voted_for := persisted1.voted_for,
+            vol_log := persisted1.log,
+            pending_sends := a,
+            pending_sends_len := 0#usize,
+            pending_wal_writes := a1,
+            pending_wal_writes_len := 0#usize,
+            next_persist_id := 1#u64,
+            commit_index := persisted1.log.anchor.index,
+            staged_leader_commit := persisted1.log.anchor.index,
+            known_leader_commit := persisted1.log.anchor.index,
+            applied_index := persisted1.log.anchor.index,
+            peers := a2,
+            pending_departed_commit := a3,
+            notified_departures := types.NodeSet.EMPTY,
+            votes_granted := types.NodeSet.EMPTY,
+            pre_votes_granted := types.NodeSet.EMPTY,
+            pre_vote_term := 0#u64,
+            pre_vote_bypass_stickiness := false,
+            pre_vote_base_term := persisted1.term,
+            election_deadline_tick := initial_deadline,
+            election_attempt := 0#u32,
+            last_leader_contact_tick := boot_now1.earliest,
+            last_quorum_ack_tick := boot_now1.earliest,
+            current_leader := 0#u16,
+            removal_latch := removed,
+            end_lease_proposed_term := 0#u64,
+            end_lease_committed_term := 0#u64,
+            staged_snapshot_id := 0#u64,
+            staged_snapshot_anchor := persisted1.log.anchor,
+            staged_snapshot_from := 0#u16,
+            staged_compaction_index := 0#u64,
+            current_lsu := 0#u64,
+            max_lsu := 0#u64,
+            observed_max_clock := boot_now1.latest,
+            dedup := persisted1.log.anchor.dedup_ring,
+            ctrl_query := cqs,
+            halted := none
+          }
+      }
+
+/-- [unanime_kernel::machine::next_owned_term]:
+    Source: 'src/machine.rs', lines 523:0-534:1
+    Visibility: public -/
+def machine.next_owned_term
+  (self_id : Std.U16) (base : Std.U64) (_voter_count : Std.Usize) :
+  Result Std.U64
+  := do
+  let n ← lift (UScalar.cast .U64 types.MAX_PEERS)
+  let i ← lift (core.num.U16.saturating_sub self_id 1#u16)
+  let i1 ← lift (UScalar.cast .U64 i)
+  let target_rem ← i1 % n
+  let cand ← lift (core.num.U64.saturating_add base 1#u64)
+  let i2 ← lift (core.num.U64.saturating_sub cand 1#u64)
+  let rem ← i2 % n
+  if rem <= target_rem
+  then let i3 ← target_rem - rem
+       ok (core.num.U64.saturating_add cand i3)
+  else
+    let i3 ← rem - target_rem
+    let i4 ← n - i3
+    ok (core.num.U64.saturating_add cand i4)
+
 /-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::lookup]: loop body 0:
     Source: 'src/types.rs', lines 620:8-628:5
     Visibility: public -/
@@ -7445,571 +7699,8 @@ def types.DedupRing.record
         let a := index_mut_back { client_id, seq_no, applied_index }
         ok { self with entries := a, cursor := i1 }
 
-/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::get]:
-    Source: 'src/types.rs', lines 581:4-587:5
-    Visibility: public -/
-def types.DedupRing.get
-  (self : types.DedupRing) (idx : Std.Usize) :
-  Result (Option types.DedupEntry)
-  := do
-  if idx < self.len
-  then let de ← Array.index_usize self.entries idx
-       ok (some de)
-  else ok none
-
-/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::cursor]:
-    Source: 'src/types.rs', lines 569:4-571:5
-    Visibility: public -/
-def types.DedupRing.impl.cursor
-  (self : types.DedupRing) : Result Std.Usize := do
-  ok self.cursor
-
-/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::is_empty]:
-    Source: 'src/types.rs', lines 563:4-565:5
-    Visibility: public -/
-def types.DedupRing.is_empty (self : types.DedupRing) : Result Bool := do
-  ok (self.len = 0#usize)
-
-/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::len]:
-    Source: 'src/types.rs', lines 557:4-559:5
-    Visibility: public -/
-def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
-  ok self.len
-
-/-- [unanime_kernel::types::{impl core::cmp::PartialEq<unanime_kernel::types::ClockMode> for unanime_kernel::types::ClockMode}::eq]:
-    Source: 'src/types.rs', lines 98:29-98:38
-    Visibility: public -/
-def types.ClockMode.Insts.CoreCmpPartialEqClockMode.eq
-  (self : types.ClockMode) (other : types.ClockMode) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- [unanime_kernel::types::{unanime_kernel::types::NodeSet}::insert]:
-    Source: 'src/types.rs', lines 168:4-176:5
-    Visibility: public -/
-def types.NodeSet.insert
-  (self : types.NodeSet) (id : Std.U16) : Result types.NodeSet := do
-  let b ← types.NodeSet.valid_id id
-  if b
-  then
-    let i ← id - 1#u16
-    let i1 ← 1#u16 <<< i
-    let i2 ← lift (self.bits ||| i1)
-    ok { bits := i2 }
-  else ok self
-
-/-- [unanime_kernel::types::{impl core::cmp::PartialEq<unanime_kernel::types::Role> for unanime_kernel::types::Role}::eq]:
-    Source: 'src/types.rs', lines 109:29-109:38
-    Visibility: public -/
-def types.Role.Insts.CoreCmpPartialEqRole.eq
-  (self : types.Role) (other : types.Role) : Result Bool := do
-  let self1 := read_discriminant self
-  let other1 := read_discriminant other
-  ok (self1 = other1)
-
-/-- [unanime_kernel::machine::refresh_recovery_role]:
-    Source: 'src/machine.rs', lines 1109:0-1127:1 -/
-def machine.refresh_recovery_role
-  (state : machine.NodeState) : Result machine.NodeState := do
-  let o ← log_window.LogWindow.lowest_faulty_index state.persisted.log
-  match o with
-  | none =>
-    let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
-    let b ←
-      types.Role.Insts.CoreCmpPartialEqRole.eq state.volatile.role
-        types.Role.RecoveringHead
-    if b
-    then
-      ok
-        {
-          state
-            with
-            volatile :=
-              {
-                state.volatile
-                  with
-                  role := types.Role.Follower, ctrl_query := cqs
-              }
-        }
-    else
-      ok { state with volatile := { state.volatile with ctrl_query := cqs } }
-  | some lowest =>
-    if state.volatile.ctrl_query.target_index != lowest
-    then
-      let ns ← types.NodeSet.insert types.NodeSet.EMPTY state.cfg.self_id
-      ok
-        {
-          state
-            with
-            volatile :=
-              {
-                state.volatile
-                  with
-                  ctrl_query :=
-                    {
-                      target_index := lowest,
-                      nack_peers := types.NodeSet.EMPTY,
-                      faulty_peers := ns
-                    }
-              }
-        }
-    else ok state
-
-/-- [unanime_kernel::machine::failover_rank]:
-    Source: 'src/machine.rs', lines 556:0-564:1
-    Visibility: public -/
-def machine.failover_rank
-  (self_id : Std.U16) (prev_term : Std.U64) (voters : types.NodeSet) :
-  Result Std.U64
-  := do
-  let b ← types.NodeSet.is_empty voters
-  if b
-  then ok 0#u64
-  else
-    let n ← lift (UScalar.cast .U64 types.MAX_PEERS)
-    let i ← lift (core.num.U16.saturating_sub self_id 1#u16)
-    let i1 ← lift (UScalar.cast .U64 i)
-    let idx ← i1 % n
-    let prev ← prev_term % n
-    let i2 ← idx + n
-    let i3 ← i2 - prev
-    i3 % n
-
-/-- [unanime_kernel::machine::crash_recover]: loop body 0:
-    Source: 'src/machine.rs', lines 467:8-473:9
-    Visibility: public -/
-@[rust_loop_body]
-def machine.crash_recover_loop.body
-  (boot_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
-  (i : Std.Usize) :
-  Result (ControlFlow (types.DedupRing × Std.Usize) types.DedupRing)
-  := do
-  let i1 ← types.DedupRing.impl.len boot_dedup
-  if i < i1
-  then
-    let i2 ← start + i
-    let idx ← i2 % types.MAX_DEDUP_ENTRIES
-    let o ← types.DedupRing.get boot_dedup idx
-    let merged1 ←
-      match o with
-      | none => ok merged
-      | some de =>
-        types.DedupRing.record merged de.client_id de.seq_no de.applied_index
-    let i3 ← i + 1#usize
-    ok (cont (merged1, i3))
-  else ok (done merged)
-
-/-- [unanime_kernel::machine::crash_recover]: loop 0:
-    Source: 'src/machine.rs', lines 467:8-473:9
-    Visibility: public -/
-@[rust_loop]
-def machine.crash_recover_loop
-  (boot_dedup : types.DedupRing) (merged : types.DedupRing) (start : Std.Usize)
-  (i : Std.Usize) :
-  Result types.DedupRing
-  := do
-  loop
-    (fun (merged1, i1) => machine.crash_recover_loop.body boot_dedup start
-      merged1 i1)
-    (merged, i)
-
-/-- [unanime_kernel::machine::crash_recover]:
-    Source: 'src/machine.rs', lines 414:0-533:1
-    Visibility: public -/
-def machine.crash_recover
-  (cfg : types.KernelConfig) (persisted : machine.PersistedState)
-  (boot_now : types.ClockInterval) :
-  Result machine.NodeState
-  := do
-  let b ←
-    types.ClockMode.Insts.CoreCmpPartialEqClockMode.eq cfg.clock_mode
-      types.ClockMode.LocalMonotonic
-  let (persisted1, boot_now1) ←
-    if b
-    then
-      do
-      let lw ←
-        log_window.LogWindow.stamp_reboot_local_ts persisted.log
-          boot_now.latest
-      ok ({ persisted with log := lw }, boot_now)
-    else ok (persisted, boot_now)
-  let damaged ← log_window.LogWindow.has_any_faulty persisted1.log
-  let initial_role ←
-    if damaged
-    then ok types.Role.RecoveringHead
-    else ok types.Role.Follower
-  let membership ← log_window.LogWindow.latest_membership persisted1.log
-  let ns ← types.Membership.all_members persisted1.log.anchor.membership
-  let b1 ← types.NodeSet.contains ns cfg.self_id
-  let ns1 ← types.Membership.all_members membership
-  let b2 ← types.NodeSet.contains ns1 cfg.self_id
-  let b3 ← machine.bool_and (¬ b1) (¬ b2)
-  let removed ← machine.bool_and (¬ damaged) b3
-  let rank ←
-    machine.failover_rank cfg.self_id persisted1.term membership.voters_old
-  let i ←
-    lift (core.num.U64.saturating_add boot_now1.earliest cfg.detect_ticks)
-  let i1 ← machine.sat_mul_u64 rank cfg.rank_stagger_ticks
-  let initial_deadline ← lift (core.num.U64.saturating_add i i1)
-  let b4 ← types.DedupRing.is_empty persisted1.dedup
-  if b4
-  then
-    let a := Array.repeat 16#usize machine.PendingSend.EMPTY
-    let pww ← machine.PendingWalWrite.EMPTY
-    let a1 := Array.repeat 16#usize pww
-    let pp ← machine.PeerProgress.Insts.CoreDefaultDefault.default
-    let a2 := Array.repeat 7#usize pp
-    let a3 := Array.repeat 7#usize 0#u64
-    let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
-    let b5 ← log_window.LogWindow.has_any_faulty persisted1.log
-    if b5
-    then
-      machine.refresh_recovery_role
-        {
-          cfg,
-          persisted :=
-            { persisted1 with dedup := persisted1.log.anchor.dedup_ring },
-          volatile :=
-            {
-              role := initial_role,
-              staged_term := persisted1.term,
-              staged_voted_for := persisted1.voted_for,
-              vol_log := persisted1.log,
-              pending_sends := a,
-              pending_sends_len := 0#usize,
-              pending_wal_writes := a1,
-              pending_wal_writes_len := 0#usize,
-              next_persist_id := 1#u64,
-              commit_index := persisted1.log.anchor.index,
-              staged_leader_commit := persisted1.log.anchor.index,
-              known_leader_commit := persisted1.log.anchor.index,
-              applied_index := persisted1.log.anchor.index,
-              peers := a2,
-              pending_departed_commit := a3,
-              notified_departures := types.NodeSet.EMPTY,
-              votes_granted := types.NodeSet.EMPTY,
-              pre_votes_granted := types.NodeSet.EMPTY,
-              pre_vote_term := 0#u64,
-              pre_vote_bypass_stickiness := false,
-              pre_vote_base_term := persisted1.term,
-              election_deadline_tick := initial_deadline,
-              election_attempt := 0#u32,
-              last_leader_contact_tick := boot_now1.earliest,
-              last_quorum_ack_tick := boot_now1.earliest,
-              current_leader := 0#u16,
-              removal_latch := removed,
-              end_lease_proposed_term := 0#u64,
-              end_lease_committed_term := 0#u64,
-              staged_snapshot_id := 0#u64,
-              staged_snapshot_anchor := persisted1.log.anchor,
-              staged_snapshot_from := 0#u16,
-              staged_compaction_index := 0#u64,
-              current_lsu := 0#u64,
-              max_lsu := 0#u64,
-              observed_max_clock := boot_now1.latest,
-              dedup := persisted1.log.anchor.dedup_ring,
-              ctrl_query := cqs,
-              halted := none
-            }
-        }
-    else
-      ok
-        {
-          cfg,
-          persisted :=
-            { persisted1 with dedup := persisted1.log.anchor.dedup_ring },
-          volatile :=
-            {
-              role := initial_role,
-              staged_term := persisted1.term,
-              staged_voted_for := persisted1.voted_for,
-              vol_log := persisted1.log,
-              pending_sends := a,
-              pending_sends_len := 0#usize,
-              pending_wal_writes := a1,
-              pending_wal_writes_len := 0#usize,
-              next_persist_id := 1#u64,
-              commit_index := persisted1.log.anchor.index,
-              staged_leader_commit := persisted1.log.anchor.index,
-              known_leader_commit := persisted1.log.anchor.index,
-              applied_index := persisted1.log.anchor.index,
-              peers := a2,
-              pending_departed_commit := a3,
-              notified_departures := types.NodeSet.EMPTY,
-              votes_granted := types.NodeSet.EMPTY,
-              pre_votes_granted := types.NodeSet.EMPTY,
-              pre_vote_term := 0#u64,
-              pre_vote_bypass_stickiness := false,
-              pre_vote_base_term := persisted1.term,
-              election_deadline_tick := initial_deadline,
-              election_attempt := 0#u32,
-              last_leader_contact_tick := boot_now1.earliest,
-              last_quorum_ack_tick := boot_now1.earliest,
-              current_leader := 0#u16,
-              removal_latch := removed,
-              end_lease_proposed_term := 0#u64,
-              end_lease_committed_term := 0#u64,
-              staged_snapshot_id := 0#u64,
-              staged_snapshot_anchor := persisted1.log.anchor,
-              staged_snapshot_from := 0#u16,
-              staged_compaction_index := 0#u64,
-              current_lsu := 0#u64,
-              max_lsu := 0#u64,
-              observed_max_clock := boot_now1.latest,
-              dedup := persisted1.log.anchor.dedup_ring,
-              ctrl_query := cqs,
-              halted := none
-            }
-        }
-  else
-    let b5 ← types.DedupRing.is_empty persisted1.log.anchor.dedup_ring
-    if b5
-    then
-      let a := Array.repeat 16#usize machine.PendingSend.EMPTY
-      let pww ← machine.PendingWalWrite.EMPTY
-      let a1 := Array.repeat 16#usize pww
-      let pp ← machine.PeerProgress.Insts.CoreDefaultDefault.default
-      let a2 := Array.repeat 7#usize pp
-      let a3 := Array.repeat 7#usize 0#u64
-      let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
-      let b6 ← log_window.LogWindow.has_any_faulty persisted1.log
-      if b6
-      then
-        machine.refresh_recovery_role
-          {
-            cfg,
-            persisted := persisted1,
-            volatile :=
-              {
-                role := initial_role,
-                staged_term := persisted1.term,
-                staged_voted_for := persisted1.voted_for,
-                vol_log := persisted1.log,
-                pending_sends := a,
-                pending_sends_len := 0#usize,
-                pending_wal_writes := a1,
-                pending_wal_writes_len := 0#usize,
-                next_persist_id := 1#u64,
-                commit_index := persisted1.log.anchor.index,
-                staged_leader_commit := persisted1.log.anchor.index,
-                known_leader_commit := persisted1.log.anchor.index,
-                applied_index := persisted1.log.anchor.index,
-                peers := a2,
-                pending_departed_commit := a3,
-                notified_departures := types.NodeSet.EMPTY,
-                votes_granted := types.NodeSet.EMPTY,
-                pre_votes_granted := types.NodeSet.EMPTY,
-                pre_vote_term := 0#u64,
-                pre_vote_bypass_stickiness := false,
-                pre_vote_base_term := persisted1.term,
-                election_deadline_tick := initial_deadline,
-                election_attempt := 0#u32,
-                last_leader_contact_tick := boot_now1.earliest,
-                last_quorum_ack_tick := boot_now1.earliest,
-                current_leader := 0#u16,
-                removal_latch := removed,
-                end_lease_proposed_term := 0#u64,
-                end_lease_committed_term := 0#u64,
-                staged_snapshot_id := 0#u64,
-                staged_snapshot_anchor := persisted1.log.anchor,
-                staged_snapshot_from := 0#u16,
-                staged_compaction_index := 0#u64,
-                current_lsu := 0#u64,
-                max_lsu := 0#u64,
-                observed_max_clock := boot_now1.latest,
-                dedup := persisted1.dedup,
-                ctrl_query := cqs,
-                halted := none
-              }
-          }
-      else
-        ok
-          {
-            cfg,
-            persisted := persisted1,
-            volatile :=
-              {
-                role := initial_role,
-                staged_term := persisted1.term,
-                staged_voted_for := persisted1.voted_for,
-                vol_log := persisted1.log,
-                pending_sends := a,
-                pending_sends_len := 0#usize,
-                pending_wal_writes := a1,
-                pending_wal_writes_len := 0#usize,
-                next_persist_id := 1#u64,
-                commit_index := persisted1.log.anchor.index,
-                staged_leader_commit := persisted1.log.anchor.index,
-                known_leader_commit := persisted1.log.anchor.index,
-                applied_index := persisted1.log.anchor.index,
-                peers := a2,
-                pending_departed_commit := a3,
-                notified_departures := types.NodeSet.EMPTY,
-                votes_granted := types.NodeSet.EMPTY,
-                pre_votes_granted := types.NodeSet.EMPTY,
-                pre_vote_term := 0#u64,
-                pre_vote_bypass_stickiness := false,
-                pre_vote_base_term := persisted1.term,
-                election_deadline_tick := initial_deadline,
-                election_attempt := 0#u32,
-                last_leader_contact_tick := boot_now1.earliest,
-                last_quorum_ack_tick := boot_now1.earliest,
-                current_leader := 0#u16,
-                removal_latch := removed,
-                end_lease_proposed_term := 0#u64,
-                end_lease_committed_term := 0#u64,
-                staged_snapshot_id := 0#u64,
-                staged_snapshot_anchor := persisted1.log.anchor,
-                staged_snapshot_from := 0#u16,
-                staged_compaction_index := 0#u64,
-                current_lsu := 0#u64,
-                max_lsu := 0#u64,
-                observed_max_clock := boot_now1.latest,
-                dedup := persisted1.dedup,
-                ctrl_query := cqs,
-                halted := none
-              }
-          }
-    else
-      let i2 ← types.DedupRing.impl.len persisted1.dedup
-      let start ←
-        if i2 = types.MAX_DEDUP_ENTRIES
-        then types.DedupRing.impl.cursor persisted1.dedup
-        else ok 0#usize
-      let boot_dedup ←
-        machine.crash_recover_loop persisted1.dedup
-          persisted1.log.anchor.dedup_ring start 0#usize
-      let a := Array.repeat 16#usize machine.PendingSend.EMPTY
-      let pww ← machine.PendingWalWrite.EMPTY
-      let a1 := Array.repeat 16#usize pww
-      let pp ← machine.PeerProgress.Insts.CoreDefaultDefault.default
-      let a2 := Array.repeat 7#usize pp
-      let a3 := Array.repeat 7#usize 0#u64
-      let cqs ← machine.CtrlQueryState.Insts.CoreDefaultDefault.default
-      let b6 ← log_window.LogWindow.has_any_faulty persisted1.log
-      if b6
-      then
-        machine.refresh_recovery_role
-          {
-            cfg,
-            persisted := { persisted1 with dedup := boot_dedup },
-            volatile :=
-              {
-                role := initial_role,
-                staged_term := persisted1.term,
-                staged_voted_for := persisted1.voted_for,
-                vol_log := persisted1.log,
-                pending_sends := a,
-                pending_sends_len := 0#usize,
-                pending_wal_writes := a1,
-                pending_wal_writes_len := 0#usize,
-                next_persist_id := 1#u64,
-                commit_index := persisted1.log.anchor.index,
-                staged_leader_commit := persisted1.log.anchor.index,
-                known_leader_commit := persisted1.log.anchor.index,
-                applied_index := persisted1.log.anchor.index,
-                peers := a2,
-                pending_departed_commit := a3,
-                notified_departures := types.NodeSet.EMPTY,
-                votes_granted := types.NodeSet.EMPTY,
-                pre_votes_granted := types.NodeSet.EMPTY,
-                pre_vote_term := 0#u64,
-                pre_vote_bypass_stickiness := false,
-                pre_vote_base_term := persisted1.term,
-                election_deadline_tick := initial_deadline,
-                election_attempt := 0#u32,
-                last_leader_contact_tick := boot_now1.earliest,
-                last_quorum_ack_tick := boot_now1.earliest,
-                current_leader := 0#u16,
-                removal_latch := removed,
-                end_lease_proposed_term := 0#u64,
-                end_lease_committed_term := 0#u64,
-                staged_snapshot_id := 0#u64,
-                staged_snapshot_anchor := persisted1.log.anchor,
-                staged_snapshot_from := 0#u16,
-                staged_compaction_index := 0#u64,
-                current_lsu := 0#u64,
-                max_lsu := 0#u64,
-                observed_max_clock := boot_now1.latest,
-                dedup := boot_dedup,
-                ctrl_query := cqs,
-                halted := none
-              }
-          }
-      else
-        ok
-          {
-            cfg,
-            persisted := { persisted1 with dedup := boot_dedup },
-            volatile :=
-              {
-                role := initial_role,
-                staged_term := persisted1.term,
-                staged_voted_for := persisted1.voted_for,
-                vol_log := persisted1.log,
-                pending_sends := a,
-                pending_sends_len := 0#usize,
-                pending_wal_writes := a1,
-                pending_wal_writes_len := 0#usize,
-                next_persist_id := 1#u64,
-                commit_index := persisted1.log.anchor.index,
-                staged_leader_commit := persisted1.log.anchor.index,
-                known_leader_commit := persisted1.log.anchor.index,
-                applied_index := persisted1.log.anchor.index,
-                peers := a2,
-                pending_departed_commit := a3,
-                notified_departures := types.NodeSet.EMPTY,
-                votes_granted := types.NodeSet.EMPTY,
-                pre_votes_granted := types.NodeSet.EMPTY,
-                pre_vote_term := 0#u64,
-                pre_vote_bypass_stickiness := false,
-                pre_vote_base_term := persisted1.term,
-                election_deadline_tick := initial_deadline,
-                election_attempt := 0#u32,
-                last_leader_contact_tick := boot_now1.earliest,
-                last_quorum_ack_tick := boot_now1.earliest,
-                current_leader := 0#u16,
-                removal_latch := removed,
-                end_lease_proposed_term := 0#u64,
-                end_lease_committed_term := 0#u64,
-                staged_snapshot_id := 0#u64,
-                staged_snapshot_anchor := persisted1.log.anchor,
-                staged_snapshot_from := 0#u16,
-                staged_compaction_index := 0#u64,
-                current_lsu := 0#u64,
-                max_lsu := 0#u64,
-                observed_max_clock := boot_now1.latest,
-                dedup := boot_dedup,
-                ctrl_query := cqs,
-                halted := none
-              }
-          }
-
-/-- [unanime_kernel::machine::next_owned_term]:
-    Source: 'src/machine.rs', lines 541:0-552:1
-    Visibility: public -/
-def machine.next_owned_term
-  (self_id : Std.U16) (base : Std.U64) (_voter_count : Std.Usize) :
-  Result Std.U64
-  := do
-  let n ← lift (UScalar.cast .U64 types.MAX_PEERS)
-  let i ← lift (core.num.U16.saturating_sub self_id 1#u16)
-  let i1 ← lift (UScalar.cast .U64 i)
-  let target_rem ← i1 % n
-  let cand ← lift (core.num.U64.saturating_add base 1#u64)
-  let i2 ← lift (core.num.U64.saturating_sub cand 1#u64)
-  let rem ← i2 % n
-  if rem <= target_rem
-  then let i3 ← target_rem - rem
-       ok (core.num.U64.saturating_add cand i3)
-  else
-    let i3 ← rem - target_rem
-    let i4 ← n - i3
-    ok (core.num.U64.saturating_add cand i4)
-
 /-- [unanime_kernel::machine::replay_dedup_range]: loop body 0:
-    Source: 'src/machine.rs', lines 589:4-599:5 -/
+    Source: 'src/machine.rs', lines 571:4-581:5 -/
 @[rust_loop_body]
 def machine.replay_dedup_range_loop.body
   (log : log_window.LogWindow) (upto_index : Std.U64) (ring : types.DedupRing)
@@ -8038,7 +7729,7 @@ def machine.replay_dedup_range_loop.body
       else ok (cont (ring1, ok2, idx, true))
 
 /-- [unanime_kernel::machine::replay_dedup_range]: loop 0:
-    Source: 'src/machine.rs', lines 589:4-599:5 -/
+    Source: 'src/machine.rs', lines 571:4-581:5 -/
 @[rust_loop]
 def machine.replay_dedup_range_loop
   (ring : types.DedupRing) (log : log_window.LogWindow) (upto_index : Std.U64)
@@ -8051,7 +7742,7 @@ def machine.replay_dedup_range_loop
     (ring, ok1, idx, done1)
 
 /-- [unanime_kernel::machine::replay_dedup_range]:
-    Source: 'src/machine.rs', lines 577:0-601:1 -/
+    Source: 'src/machine.rs', lines 559:0-583:1 -/
 def machine.replay_dedup_range
   (ring : types.DedupRing) (log : log_window.LogWindow) (from_index : Std.U64)
   (upto_index : Std.U64) :
@@ -8067,7 +7758,7 @@ def machine.replay_dedup_range
     else ok none
 
 /-- [unanime_kernel::machine::build_local_snapshot_anchor]:
-    Source: 'src/machine.rs', lines 608:0-678:1
+    Source: 'src/machine.rs', lines 590:0-660:1
     Visibility: public -/
 def machine.build_local_snapshot_anchor
   (state : machine.NodeState) (anchor_index : Std.U64) :
@@ -8205,7 +7896,7 @@ impl_def types.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq types.Role
 }
 
 /-- [unanime_kernel::machine::compaction_needed_for_members]:
-    Source: 'src/machine.rs', lines 682:0-708:1
+    Source: 'src/machine.rs', lines 664:0-690:1
     Visibility: public -/
 def machine.compaction_needed_for_members
   (state : machine.NodeState) : Result (Option Std.U64) := do
@@ -8256,7 +7947,7 @@ inductive messages.ProposeError where
 | InvalidMembership : messages.ProposeError
 
 /-- [unanime_kernel::messages::Effect]
-    Source: 'src/messages.rs', lines 285:0-352:1
+    Source: 'src/messages.rs', lines 306:0-373:1
     Visibility: public -/
 @[discriminant isize]
 inductive messages.Effect where
@@ -8275,14 +7966,14 @@ inductive messages.Effect where
 | SafeHalt : messages.SafeHaltReason → messages.Effect
 
 /-- [unanime_kernel::messages::StepEffects]
-    Source: 'src/messages.rs', lines 384:0-391:1
+    Source: 'src/messages.rs', lines 405:0-412:1
     Visibility: public -/
 structure messages.StepEffects where
   effects : Array messages.Effect 32#usize
   len : Std.Usize
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::push]:
-    Source: 'src/messages.rs', lines 413:4-421:5
+    Source: 'src/messages.rs', lines 434:4-442:5
     Visibility: public -/
 def messages.StepEffects.push
   (self : messages.StepEffects) (effect : messages.Effect) :
@@ -8296,14 +7987,14 @@ def messages.StepEffects.push
   else ok (false, self)
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::has_room]:
-    Source: 'src/messages.rs', lines 408:4-410:5
+    Source: 'src/messages.rs', lines 429:4-431:5
     Visibility: public -/
 def messages.StepEffects.has_room
   (self : messages.StepEffects) : Result Bool := do
   ok (self.len < types.MAX_STEP_EFFECTS)
 
 /-- [unanime_kernel::machine::alloc_persist_id]:
-    Source: 'src/machine.rs', lines 958:0-962:1 -/
+    Source: 'src/machine.rs', lines 940:0-944:1 -/
 def machine.alloc_persist_id
   (state : machine.NodeState) : Result (Std.U64 × machine.NodeState) := do
   let i ←
@@ -8312,7 +8003,7 @@ def machine.alloc_persist_id
     { state with volatile := { state.volatile with next_persist_id := i } })
 
 /-- [unanime_kernel::machine::stage_membership_snapshot]:
-    Source: 'src/machine.rs', lines 710:0-724:1 -/
+    Source: 'src/machine.rs', lines 692:0-706:1 -/
 def machine.stage_membership_snapshot
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -8348,7 +8039,7 @@ def machine.stage_membership_snapshot
   else ok (state, out)
 
 /-- [unanime_kernel::machine::log_at_least_as_up_to_date]:
-    Source: 'src/machine.rs', lines 728:0-730:1
+    Source: 'src/machine.rs', lines 710:0-712:1
     Visibility: public -/
 def machine.log_at_least_as_up_to_date
   (t1 : Std.U64) (i1 : Std.U64) (t2 : Std.U64) (i2 : Std.U64) :
@@ -8370,7 +8061,7 @@ inductive types.ReadAuth where
 | NoLease : types.ReadAuth
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 0:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop0.body
@@ -8389,7 +8080,7 @@ def machine.authorize_read_loop0.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 0:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop0
@@ -8404,7 +8095,7 @@ def machine.authorize_read_loop0
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 1:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop1.body
@@ -8423,7 +8114,7 @@ def machine.authorize_read_loop1.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 1:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop1
@@ -8438,7 +8129,7 @@ def machine.authorize_read_loop1
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 2:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop2.body
@@ -8457,7 +8148,7 @@ def machine.authorize_read_loop2.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 2:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop2
@@ -8472,7 +8163,7 @@ def machine.authorize_read_loop2
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 3:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop3.body
@@ -8491,7 +8182,7 @@ def machine.authorize_read_loop3.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 3:
-    Source: 'src/machine.rs', lines 815:12-849:1
+    Source: 'src/machine.rs', lines 797:12-831:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop3
@@ -8506,7 +8197,7 @@ def machine.authorize_read_loop3
     i1
 
 /-- [unanime_kernel::machine::authorize_read]:
-    Source: 'src/machine.rs', lines 739:0-849:1
+    Source: 'src/machine.rs', lines 721:0-831:1
     Visibility: public -/
 def machine.authorize_read
   (state : machine.NodeState) (key : Std.U64) (now : types.ClockInterval) :
@@ -8821,20 +8512,20 @@ def machine.authorize_read
                         else ok types.ReadAuth.NoLease
 
 /-- [unanime_kernel::messages::EMPTY_EFFECT]
-    Source: 'src/messages.rs', lines 380:0-380:67 -/
+    Source: 'src/messages.rs', lines 401:0-401:67 -/
 @[global_simps, irreducible]
 def messages.EMPTY_EFFECT : messages.Effect :=
   messages.Effect.TruncateWal 0#u64
 
 /-- [unanime_kernel::messages::{impl core::clone::Clone for unanime_kernel::messages::Effect}::clone]:
-    Source: 'src/messages.rs', lines 284:9-284:14
+    Source: 'src/messages.rs', lines 305:9-305:14
     Visibility: public -/
 def messages.Effect.Insts.CoreCloneClone.clone
   (self : messages.Effect) : Result messages.Effect := do
   ok self
 
 /-- Trait implementation: [unanime_kernel::messages::{impl core::clone::Clone for unanime_kernel::messages::Effect}]
-    Source: 'src/messages.rs', lines 284:9-284:14 -/
+    Source: 'src/messages.rs', lines 305:9-305:14 -/
 @[reducible]
 def messages.Effect.Insts.CoreCloneClone : core.clone.Clone messages.Effect
   := {
@@ -8842,7 +8533,7 @@ def messages.Effect.Insts.CoreCloneClone : core.clone.Clone messages.Effect
 }
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::new]:
-    Source: 'src/messages.rs', lines 395:4-404:5
+    Source: 'src/messages.rs', lines 416:4-425:5
     Visibility: public -/
 def messages.StepEffects.new : Result messages.StepEffects := do
   let a := Array.repeat 32#usize messages.EMPTY_EFFECT
@@ -8858,7 +8549,7 @@ inductive messages.PersistAckKind where
 | Snapshot : Std.U64 → messages.PersistAckKind
 
 /-- [unanime_kernel::messages::Input]
-    Source: 'src/messages.rs', lines 200:0-280:1
+    Source: 'src/messages.rs', lines 221:0-301:1
     Visibility: public -/
 @[discriminant isize]
 inductive messages.Input where
@@ -8894,7 +8585,7 @@ inductive messages.Input where
 | TriggerCanaryRotation : types.ClockInterval → messages.Input
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop body 0:
-    Source: 'src/machine.rs', lines 1518:4-1527:5 -/
+    Source: 'src/machine.rs', lines 1500:4-1509:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_voters_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -8929,7 +8620,7 @@ def machine.broadcast_to_voters_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop 0:
-    Source: 'src/machine.rs', lines 1518:4-1527:5 -/
+    Source: 'src/machine.rs', lines 1500:4-1509:5 -/
 @[rust_loop]
 def machine.broadcast_to_voters_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -8942,7 +8633,7 @@ def machine.broadcast_to_voters_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]:
-    Source: 'src/machine.rs', lines 1509:0-1528:1 -/
+    Source: 'src/machine.rs', lines 1491:0-1510:1 -/
 def machine.broadcast_to_voters
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -8952,7 +8643,7 @@ def machine.broadcast_to_voters
   machine.broadcast_to_voters_loop state is_control msg out voters 1#u16
 
 /-- [unanime_kernel::machine::pending_wal_write_is_live]:
-    Source: 'src/machine.rs', lines 1176:0-1191:1 -/
+    Source: 'src/machine.rs', lines 1158:0-1173:1 -/
 def machine.pending_wal_write_is_live
   (state : machine.NodeState) (pw : machine.PendingWalWrite) :
   Result Bool
@@ -8974,7 +8665,7 @@ def machine.pending_wal_write_is_live
         else ok (cur.entry_hash = pw.entry.entry_hash)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 1201:4-1210:5 -/
+    Source: 'src/machine.rs', lines 1183:4-1192:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop0.body
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -9062,7 +8753,7 @@ def machine.prune_pending_wal_writes_loop0.body
   else ok (done (a3, kept_len))
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 1201:4-1210:5 -/
+    Source: 'src/machine.rs', lines 1183:4-1192:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop0
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -9089,7 +8780,7 @@ def machine.prune_pending_wal_writes_loop0
     (a1, kept_len, i23)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 1212:4-1215:5 -/
+    Source: 'src/machine.rs', lines 1194:4-1197:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingWalWrite 16#usize)
@@ -9106,7 +8797,7 @@ def machine.prune_pending_wal_writes_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 1212:4-1215:5 -/
+    Source: 'src/machine.rs', lines 1194:4-1197:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop1
   (a : Array machine.PendingWalWrite 16#usize) (old_len : Std.Usize)
@@ -9118,7 +8809,7 @@ def machine.prune_pending_wal_writes_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 1194:0-1217:1 -/
+    Source: 'src/machine.rs', lines 1176:0-1199:1 -/
 def machine.prune_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   if state.volatile.pending_wal_writes_len = 0#usize
@@ -9164,7 +8855,7 @@ def machine.prune_pending_wal_writes
       }
 
 /-- [unanime_kernel::machine::handle_local_corrupt_slot]:
-    Source: 'src/machine.rs', lines 3665:0-3727:1 -/
+    Source: 'src/machine.rs', lines 3646:0-3708:1 -/
 def machine.handle_local_corrupt_slot
   (state : machine.NodeState) (index : Std.U64) (is_proven_torn_tail : Bool)
   (out : messages.StepEffects) :
@@ -9257,6 +8948,37 @@ def machine.handle_local_corrupt_slot
       ok ({ state1 with persisted := { state1.persisted with log := lw } },
         out)
 
+/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::get]:
+    Source: 'src/types.rs', lines 581:4-587:5
+    Visibility: public -/
+def types.DedupRing.get
+  (self : types.DedupRing) (idx : Std.Usize) :
+  Result (Option types.DedupEntry)
+  := do
+  if idx < self.len
+  then let de ← Array.index_usize self.entries idx
+       ok (some de)
+  else ok none
+
+/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::cursor]:
+    Source: 'src/types.rs', lines 569:4-571:5
+    Visibility: public -/
+def types.DedupRing.impl.cursor
+  (self : types.DedupRing) : Result Std.Usize := do
+  ok self.cursor
+
+/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::is_empty]:
+    Source: 'src/types.rs', lines 563:4-565:5
+    Visibility: public -/
+def types.DedupRing.is_empty (self : types.DedupRing) : Result Bool := do
+  ok (self.len = 0#usize)
+
+/-- [unanime_kernel::types::{unanime_kernel::types::DedupRing}::len]:
+    Source: 'src/types.rs', lines 557:4-559:5
+    Visibility: public -/
+def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
+  ok self.len
+
 /-- [unanime_kernel::types::{unanime_kernel::types::NodeSet}::intersect]:
     Source: 'src/types.rs', lines 224:4-228:5
     Visibility: public -/
@@ -9330,15 +9052,15 @@ def types.Membership.is_quorum
     else ok false
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop body 0:
-    Source: 'src/machine.rs', lines 3941:4-3996:5 -/
+    Source: 'src/machine.rs', lines 3922:4-3972:5 -/
 @[rust_loop_body]
 def machine.drain_committed_applies_loop.body
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (target : Std.U64)
-  (dr : types.DedupRing) (i : Std.U64) (i1 : Std.U64) (dr1 : types.DedupRing)
+  (i : Std.U64) (i1 : Std.U64) (dr : types.DedupRing)
   (out : messages.StepEffects) :
-  Result (ControlFlow (types.DedupRing × Std.U64 × Std.U64 × types.DedupRing
-    × messages.StepEffects) (types.DedupRing × Std.U64 × Std.U64 ×
-    types.DedupRing × messages.StepEffects))
+  Result (ControlFlow (Std.U64 × Std.U64 × types.DedupRing ×
+    messages.StepEffects) (Std.U64 × Std.U64 × types.DedupRing ×
+    messages.StepEffects))
   := do
   if i < target
   then
@@ -9348,28 +9070,22 @@ def machine.drain_committed_applies_loop.body
       let next ← lift (core.num.U64.saturating_add i 1#u64)
       let b1 ← log_window.LogWindow.is_faulty lw next
       if b1
-      then ok (done (dr, i, i1, dr1, out))
+      then ok (done (i, i1, dr, out))
       else
         let o ← log_window.LogWindow.get lw next
         match o with
-        | none => ok (done (dr, i, i1, dr1, out))
+        | none => ok (done (i, i1, dr, out))
         | some entry =>
           let o1 ← log_window.LogWindow.term_of lw1 next
           let b2 ← machine.opt_u64_eq_val o1 entry.term
           if b2
           then
-            let o2 ← types.DedupRing.lookup dr1 entry.client_id entry.seq_no
+            let o2 ← types.DedupRing.lookup dr entry.client_id entry.seq_no
             let is_duplicate ← machine.opt_u64_lt o2 next
-            let (dr2, dr3) ←
+            let dr1 ←
               if is_duplicate
-              then ok (dr, dr1)
-              else
-                do
-                let dr4 ←
-                  types.DedupRing.record dr1 entry.client_id entry.seq_no next
-                let dr5 ←
-                  types.DedupRing.record dr entry.client_id entry.seq_no next
-                ok (dr5, dr4)
+              then ok dr
+              else types.DedupRing.record dr entry.client_id entry.seq_no next
             let (i2, ek) ←
               match entry.kind with
               | types.EntryKind.Data => ok (i1, types.EntryKind.Data)
@@ -9381,28 +9097,27 @@ def machine.drain_committed_applies_loop.body
             let (_, out1) ←
               messages.StepEffects.push out (messages.Effect.ApplyCommitted
                 { entry with kind := ek } is_duplicate)
-            ok (cont (dr2, next, i2, dr3, out1))
-          else ok (done (dr, i, i1, dr1, out))
-    else ok (done (dr, i, i1, dr1, out))
-  else ok (done (dr, i, i1, dr1, out))
+            ok (cont (next, i2, dr1, out1))
+          else ok (done (i, i1, dr, out))
+    else ok (done (i, i1, dr, out))
+  else ok (done (i, i1, dr, out))
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop 0:
-    Source: 'src/machine.rs', lines 3941:4-3996:5 -/
+    Source: 'src/machine.rs', lines 3922:4-3972:5 -/
 @[rust_loop]
 def machine.drain_committed_applies_loop
-  (lw : log_window.LogWindow) (dr : types.DedupRing)
-  (lw1 : log_window.LogWindow) (i : Std.U64) (i1 : Std.U64)
-  (dr1 : types.DedupRing) (out : messages.StepEffects) (target : Std.U64) :
-  Result (types.DedupRing × Std.U64 × Std.U64 × types.DedupRing ×
-    messages.StepEffects)
+  (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (i : Std.U64)
+  (i1 : Std.U64) (dr : types.DedupRing) (out : messages.StepEffects)
+  (target : Std.U64) :
+  Result (Std.U64 × Std.U64 × types.DedupRing × messages.StepEffects)
   := do
   loop
-    (fun (dr2, i2, i3, dr3, out1) => machine.drain_committed_applies_loop.body
-      lw lw1 target dr2 i2 i3 dr3 out1)
-    (dr, i, i1, dr1, out)
+    (fun (i2, i3, dr1, out1) => machine.drain_committed_applies_loop.body lw
+      lw1 target i2 i3 dr1 out1)
+    (i, i1, dr, out)
 
 /-- [unanime_kernel::machine::drain_committed_applies]:
-    Source: 'src/machine.rs', lines 3928:0-4024:1 -/
+    Source: 'src/machine.rs', lines 3909:0-4000:1 -/
 def machine.drain_committed_applies
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -9412,9 +9127,9 @@ def machine.drain_committed_applies
     if state.volatile.commit_index < durable_cap
     then ok state.volatile.commit_index
     else ok durable_cap
-  let (dr, i, i1, dr1, out1) ←
+  let (i, i1, dr, out1) ←
     machine.drain_committed_applies_loop state.persisted.log
-      state.persisted.dedup state.volatile.vol_log state.volatile.applied_index
+      state.volatile.vol_log state.volatile.applied_index
       state.volatile.end_lease_committed_term state.volatile.dedup out target
   if state.volatile.commit_index > 0#u64
   then
@@ -9429,14 +9144,13 @@ def machine.drain_committed_applies
             ({
                state
                  with
-                 persisted := { state.persisted with dedup := dr },
                  volatile :=
                    {
                      state.volatile
                        with
                        applied_index := i,
                        end_lease_committed_term := i1,
-                       dedup := dr1
+                       dedup := dr
                    }
              }, out1)
         else
@@ -9452,14 +9166,13 @@ def machine.drain_committed_applies
               ({
                  state
                    with
-                   persisted := { state.persisted with dedup := dr },
                    volatile :=
                      {
                        state.volatile
                          with
                          applied_index := i,
                          end_lease_committed_term := i1,
-                         dedup := dr1
+                         dedup := dr
                      }
                }, out1)
           else
@@ -9471,14 +9184,13 @@ def machine.drain_committed_applies
                 ({
                    state
                      with
-                     persisted := { state.persisted with dedup := dr },
                      volatile :=
                        {
                          state.volatile
                            with
                            applied_index := i,
                            end_lease_committed_term := i1,
-                           dedup := dr1
+                           dedup := dr
                        }
                  }, out1)
             else
@@ -9490,14 +9202,13 @@ def machine.drain_committed_applies
                   ({
                      state
                        with
-                       persisted := { state.persisted with dedup := dr },
                        volatile :=
                          {
                            state.volatile
                              with
                              applied_index := i,
                              end_lease_committed_term := i1,
-                             dedup := dr1
+                             dedup := dr
                          }
                    }, out1)
               else
@@ -9511,7 +9222,6 @@ def machine.drain_committed_applies
                     ({
                        state
                          with
-                         persisted := { state.persisted with dedup := dr },
                          volatile :=
                            {
                              state.volatile
@@ -9519,7 +9229,7 @@ def machine.drain_committed_applies
                                applied_index := i,
                                removal_latch := true,
                                end_lease_committed_term := i1,
-                               dedup := dr1
+                               dedup := dr
                            }
                      }, out1)
                 else
@@ -9527,14 +9237,13 @@ def machine.drain_committed_applies
                     ({
                        state
                          with
-                         persisted := { state.persisted with dedup := dr },
                          volatile :=
                            {
                              state.volatile
                                with
                                applied_index := i,
                                end_lease_committed_term := i1,
-                               dedup := dr1
+                               dedup := dr
                            }
                      }, out1)
       else
@@ -9542,14 +9251,13 @@ def machine.drain_committed_applies
           ({
              state
                with
-               persisted := { state.persisted with dedup := dr },
                volatile :=
                  {
                    state.volatile
                      with
                      applied_index := i,
                      end_lease_committed_term := i1,
-                     dedup := dr1
+                     dedup := dr
                  }
            }, out1)
     else
@@ -9557,14 +9265,13 @@ def machine.drain_committed_applies
         ({
            state
              with
-             persisted := { state.persisted with dedup := dr },
              volatile :=
                {
                  state.volatile
                    with
                    applied_index := i,
                    end_lease_committed_term := i1,
-                   dedup := dr1
+                   dedup := dr
                }
          }, out1)
   else
@@ -9572,14 +9279,13 @@ def machine.drain_committed_applies
       ({
          state
            with
-           persisted := { state.persisted with dedup := dr },
            volatile :=
              {
                state.volatile
                  with
                  applied_index := i,
                  end_lease_committed_term := i1,
-                 dedup := dr1
+                 dedup := dr
              }
        }, out1)
 
@@ -9617,7 +9323,7 @@ def types.NodeSet.remove
   else ok self
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 3913:4-3923:5 -/
+    Source: 'src/machine.rs', lines 3894:4-3904:5 -/
 @[rust_loop_body]
 def machine.update_departure_notices_loop.body
   (members : types.NodeSet) (departed : types.NodeSet) (index : Std.U64)
@@ -9673,7 +9379,7 @@ def machine.update_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 3913:4-3923:5 -/
+    Source: 'src/machine.rs', lines 3894:4-3904:5 -/
 @[rust_loop]
 def machine.update_departure_notices_loop
   (state : machine.NodeState) (members : types.NodeSet)
@@ -9686,7 +9392,7 @@ def machine.update_departure_notices_loop
     (state, id)
 
 /-- [unanime_kernel::machine::update_departure_notices]:
-    Source: 'src/machine.rs', lines 3906:0-3924:1 -/
+    Source: 'src/machine.rs', lines 3887:0-3905:1 -/
 @[reducible]
 def machine.update_departure_notices
   (state : machine.NodeState) (members : types.NodeSet)
@@ -9696,7 +9402,7 @@ def machine.update_departure_notices
   machine.update_departure_notices_loop state members departed index 1#u16
 
 /-- [unanime_kernel::machine::can_commit_under_lease_guard]:
-    Source: 'src/machine.rs', lines 3729:0-3760:1 -/
+    Source: 'src/machine.rs', lines 3710:0-3741:1 -/
 def machine.can_commit_under_lease_guard
   (state : machine.NodeState) (now : types.ClockInterval) : Result Bool := do
   let i ←
@@ -9868,7 +9574,7 @@ def types.EntryMeta.compute_full_hash
 def types.LOG_WINDOW_CONTROL_HEADROOM : Std.Usize := 8#usize
 
 /-- [unanime_kernel::machine::inflight_bytes_ok]:
-    Source: 'src/machine.rs', lines 1555:0-1563:1 -/
+    Source: 'src/machine.rs', lines 1537:0-1545:1 -/
 def machine.inflight_bytes_ok
   (inflight : Std.U64) (max_bytes : Std.U64) : Result Bool := do
   if inflight = 0#u64
@@ -9878,7 +9584,7 @@ def machine.inflight_bytes_ok
        else ok false
 
 /-- [unanime_kernel::machine::replication_members]:
-    Source: 'src/machine.rs', lines 1272:0-1277:1 -/
+    Source: 'src/machine.rs', lines 1254:0-1259:1 -/
 def machine.replication_members
   (state : machine.NodeState) : Result types.NodeSet := do
   let m ←
@@ -9890,7 +9596,7 @@ def machine.replication_members
   types.NodeSet.union ns ns1
 
 /-- [unanime_kernel::machine::leader_commit_for_peer]:
-    Source: 'src/machine.rs', lines 1259:0-1270:1 -/
+    Source: 'src/machine.rs', lines 1241:0-1252:1 -/
 def machine.leader_commit_for_peer
   (state : machine.NodeState) (peer : Std.U16) : Result Std.U64 := do
   if state.volatile.commit_index = 0#u64
@@ -9911,7 +9617,7 @@ def machine.leader_commit_for_peer
 @[global_simps, irreducible] def types.MAX_PENDING_WAL : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::emit_or_defer_wal_write]:
-    Source: 'src/machine.rs', lines 1150:0-1172:1 -/
+    Source: 'src/machine.rs', lines 1132:0-1154:1 -/
 def machine.emit_or_defer_wal_write
   (state : machine.NodeState) (persist_id : Std.U64) (entry : types.EntryMeta)
   (truncate_suffix : Bool) (out : messages.StepEffects) :
@@ -9968,7 +9674,7 @@ def machine.emit_or_defer_wal_write
     else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 0:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop0.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10049,7 +9755,7 @@ def machine.handle_propose_loop0.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 0:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop0
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10069,7 +9775,7 @@ def machine.handle_propose_loop0
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 1:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop1.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10150,7 +9856,7 @@ def machine.handle_propose_loop1.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 1:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop1
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10170,7 +9876,7 @@ def machine.handle_propose_loop1
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 2:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop2.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10251,7 +9957,7 @@ def machine.handle_propose_loop2.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 2:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop2
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10271,7 +9977,7 @@ def machine.handle_propose_loop2
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 3:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop3.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10352,7 +10058,7 @@ def machine.handle_propose_loop3.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 3:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop3
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10372,7 +10078,7 @@ def machine.handle_propose_loop3
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 4:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop4.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10453,7 +10159,7 @@ def machine.handle_propose_loop4.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 4:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop4
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10473,7 +10179,7 @@ def machine.handle_propose_loop4
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 5:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop5.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10554,7 +10260,7 @@ def machine.handle_propose_loop5.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 5:
-    Source: 'src/machine.rs', lines 2003:4-2026:5 -/
+    Source: 'src/machine.rs', lines 1985:4-2008:5 -/
 @[rust_loop]
 def machine.handle_propose_loop5
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10574,7 +10280,7 @@ def machine.handle_propose_loop5
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]:
-    Source: 'src/machine.rs', lines 1837:0-2032:1 -/
+    Source: 'src/machine.rs', lines 1819:0-2014:1 -/
 def machine.handle_propose
   (state : machine.NodeState) (client_id : Std.U64) (seq_no : Std.U64)
   (key_hint : Std.U64) (payload_digest : Std.U128) (payload_bytes : Std.U32)
@@ -11419,7 +11125,7 @@ def machine.handle_propose
                        }, out1)
 
 /-- [unanime_kernel::machine::reset_election_deadline]:
-    Source: 'src/machine.rs', lines 1293:0-1309:1 -/
+    Source: 'src/machine.rs', lines 1275:0-1291:1 -/
 def machine.reset_election_deadline
   (state : machine.NodeState) (now : Std.U64) (retry_jitter : Std.U64) :
   Result machine.NodeState
@@ -11445,7 +11151,7 @@ def machine.reset_election_deadline
     }
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 1140:4-1143:5 -/
+    Source: 'src/machine.rs', lines 1122:4-1125:5 -/
 @[rust_loop_body]
 def machine.clear_pending_wal_writes_loop.body
   (state : machine.NodeState) (i : Std.Usize) :
@@ -11492,7 +11198,7 @@ def machine.clear_pending_wal_writes_loop.body
       state.volatile.dedup, state.volatile.ctrl_query, state.volatile.halted))
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 1140:4-1143:5 -/
+    Source: 'src/machine.rs', lines 1122:4-1125:5 -/
 @[rust_loop]
 def machine.clear_pending_wal_writes_loop
   (state : machine.NodeState) (i : Std.Usize) :
@@ -11512,7 +11218,7 @@ def machine.clear_pending_wal_writes_loop
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 1138:0-1145:1 -/
+    Source: 'src/machine.rs', lines 1120:0-1127:1 -/
 def machine.clear_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   let (kc, ps, r, i, i1, lw, a, i2, a1, i3, i4, i5, i6, i7, a2, a3, ns, ns1,
@@ -11568,7 +11274,7 @@ def machine.clear_pending_wal_writes
     }
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop body 0:
-    Source: 'src/machine.rs', lines 1131:4-1134:5 -/
+    Source: 'src/machine.rs', lines 1113:4-1116:5 -/
 @[rust_loop_body]
 def machine.clear_pending_sends_loop.body
   (state : machine.NodeState) (i : Std.Usize) :
@@ -11615,7 +11321,7 @@ def machine.clear_pending_sends_loop.body
       state.volatile.dedup, state.volatile.ctrl_query, state.volatile.halted))
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop 0:
-    Source: 'src/machine.rs', lines 1131:4-1134:5 -/
+    Source: 'src/machine.rs', lines 1113:4-1116:5 -/
 @[rust_loop]
 def machine.clear_pending_sends_loop
   (state : machine.NodeState) (i : Std.Usize) :
@@ -11635,7 +11341,7 @@ def machine.clear_pending_sends_loop
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_sends]:
-    Source: 'src/machine.rs', lines 1129:0-1136:1 -/
+    Source: 'src/machine.rs', lines 1111:0-1118:1 -/
 def machine.clear_pending_sends
   (state : machine.NodeState) : Result machine.NodeState := do
   let (kc, ps, r, i, i1, lw, a, a1, i2, i3, i4, i5, i6, i7, a2, a3, ns, ns1,
@@ -11691,7 +11397,7 @@ def machine.clear_pending_sends
     }
 
 /-- [unanime_kernel::machine::become_follower]:
-    Source: 'src/machine.rs', lines 1311:0-1344:1 -/
+    Source: 'src/machine.rs', lines 1293:0-1326:1 -/
 def machine.become_follower
   (state : machine.NodeState) (new_term : Std.U64) (leader : Std.U16)
   (now : Std.U64) :
@@ -11769,7 +11475,7 @@ def machine.become_follower
     } now 0#u64
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 1:
-    Source: 'src/machine.rs', lines 3791:12-3798:13 -/
+    Source: 'src/machine.rs', lines 3772:12-3779:13 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -11797,7 +11503,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   else ok (done replicated)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 1:
-    Source: 'src/machine.rs', lines 3791:12-3798:13 -/
+    Source: 'src/machine.rs', lines 3772:12-3779:13 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -11811,7 +11517,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0
     (replicated, id)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 0:
-    Source: 'src/machine.rs', lines 3784:4-3804:5 -/
+    Source: 'src/machine.rs', lines 3765:4-3785:5 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0.body
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -11839,7 +11545,7 @@ def machine.try_advance_commit_and_apply_inner_loop0.body
   else ok (done candidate_commit)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 0:
-    Source: 'src/machine.rs', lines 3784:4-3804:5 -/
+    Source: 'src/machine.rs', lines 3765:4-3785:5 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -11854,7 +11560,7 @@ def machine.try_advance_commit_and_apply_inner_loop0
     (candidate_commit, idx)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 2:
-    Source: 'src/machine.rs', lines 3826:8-3850:9 -/
+    Source: 'src/machine.rs', lines 3807:8-3831:9 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop1.body
   (candidate_commit : Std.U64) (state : machine.NodeState)
@@ -11900,7 +11606,7 @@ def machine.try_advance_commit_and_apply_inner_loop1.body
   else ok (done (state, pending_leave))
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 2:
-    Source: 'src/machine.rs', lines 3826:8-3850:9 -/
+    Source: 'src/machine.rs', lines 3807:8-3831:9 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop1
   (state : machine.NodeState) (candidate_commit : Std.U64)
@@ -11914,7 +11620,7 @@ def machine.try_advance_commit_and_apply_inner_loop1
     (state, pending_leave, scan)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]:
-    Source: 'src/machine.rs', lines 3766:0-3904:1 -/
+    Source: 'src/machine.rs', lines 3747:0-3885:1 -/
 def machine.try_advance_commit_and_apply_inner
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) (drain_applies : Bool) :
@@ -12019,7 +11725,7 @@ def machine.try_advance_commit_and_apply_inner
     else ok (state, out)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply]:
-    Source: 'src/machine.rs', lines 3762:0-3764:1 -/
+    Source: 'src/machine.rs', lines 3743:0-3745:1 -/
 def machine.try_advance_commit_and_apply
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -12028,7 +11734,7 @@ def machine.try_advance_commit_and_apply
   machine.try_advance_commit_and_apply_inner state now out true
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop body 0:
-    Source: 'src/machine.rs', lines 1539:4-1548:5 -/
+    Source: 'src/machine.rs', lines 1521:4-1530:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_all_members_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -12063,7 +11769,7 @@ def machine.broadcast_to_all_members_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop 0:
-    Source: 'src/machine.rs', lines 1539:4-1548:5 -/
+    Source: 'src/machine.rs', lines 1521:4-1530:5 -/
 @[rust_loop]
 def machine.broadcast_to_all_members_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -12076,7 +11782,7 @@ def machine.broadcast_to_all_members_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]:
-    Source: 'src/machine.rs', lines 1530:0-1549:1 -/
+    Source: 'src/machine.rs', lines 1512:0-1531:1 -/
 def machine.broadcast_to_all_members
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -12086,7 +11792,7 @@ def machine.broadcast_to_all_members
   machine.broadcast_to_all_members_loop state is_control msg out members 1#u16
 
 /-- [unanime_kernel::machine::become_leader]: loop body 0:
-    Source: 'src/machine.rs', lines 1484:4-1495:5 -/
+    Source: 'src/machine.rs', lines 1466:4-1477:5 -/
 @[rust_loop_body]
 def machine.become_leader_loop.body
   (i : Std.U16) (now : Std.U64) (last_idx : Std.U64)
@@ -12118,7 +11824,7 @@ def machine.become_leader_loop.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::become_leader]: loop 0:
-    Source: 'src/machine.rs', lines 1484:4-1495:5 -/
+    Source: 'src/machine.rs', lines 1466:4-1477:5 -/
 @[rust_loop]
 def machine.become_leader_loop
   (i : Std.U16) (a : Array machine.PeerProgress 7#usize) (now : Std.U64)
@@ -12130,7 +11836,7 @@ def machine.become_leader_loop
     (a, id)
 
 /-- [unanime_kernel::machine::become_leader]:
-    Source: 'src/machine.rs', lines 1468:0-1507:1 -/
+    Source: 'src/machine.rs', lines 1450:0-1489:1 -/
 def machine.become_leader
   (state : machine.NodeState) (now : Std.U64) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -12191,7 +11897,7 @@ def machine.become_leader
      }, out1)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 1228:4-1245:5 -/
+    Source: 'src/machine.rs', lines 1210:4-1227:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop0.body
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -12303,7 +12009,7 @@ def machine.flush_pending_wal_writes_loop0.body
   else ok (done (ps, a3, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 1228:4-1245:5 -/
+    Source: 'src/machine.rs', lines 1210:4-1227:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop0
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -12331,7 +12037,7 @@ def machine.flush_pending_wal_writes_loop0
     (a1, out, kept_len, i23)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 1247:4-1250:5 -/
+    Source: 'src/machine.rs', lines 1229:4-1232:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingWalWrite 16#usize)
@@ -12348,7 +12054,7 @@ def machine.flush_pending_wal_writes_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 1247:4-1250:5 -/
+    Source: 'src/machine.rs', lines 1229:4-1232:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop1
   (a : Array machine.PendingWalWrite 16#usize) (old_len : Std.Usize)
@@ -12360,7 +12066,7 @@ def machine.flush_pending_wal_writes_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 1221:0-1252:1 -/
+    Source: 'src/machine.rs', lines 1203:0-1234:1 -/
 def machine.flush_pending_wal_writes
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -12409,7 +12115,7 @@ def machine.flush_pending_wal_writes
        }, out1)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 0:
-    Source: 'src/machine.rs', lines 1090:4-1099:5 -/
+    Source: 'src/machine.rs', lines 1072:4-1081:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop0.body
   (stale_id : Std.U64) (old_len : Std.Usize)
@@ -12438,7 +12144,7 @@ def machine.drop_pending_sends_exact_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 0:
-    Source: 'src/machine.rs', lines 1090:4-1099:5 -/
+    Source: 'src/machine.rs', lines 1072:4-1081:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop0
   (a : Array machine.PendingSend 16#usize) (stale_id : Std.U64)
@@ -12451,7 +12157,7 @@ def machine.drop_pending_sends_exact_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 1:
-    Source: 'src/machine.rs', lines 1101:4-1104:5 -/
+    Source: 'src/machine.rs', lines 1083:4-1086:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -12467,7 +12173,7 @@ def machine.drop_pending_sends_exact_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 1:
-    Source: 'src/machine.rs', lines 1101:4-1104:5 -/
+    Source: 'src/machine.rs', lines 1083:4-1086:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -12479,7 +12185,7 @@ def machine.drop_pending_sends_exact_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]:
-    Source: 'src/machine.rs', lines 1086:0-1106:1 -/
+    Source: 'src/machine.rs', lines 1068:0-1088:1 -/
 def machine.drop_pending_sends_exact
   (state : machine.NodeState) (stale_id : Std.U64) :
   Result machine.NodeState
@@ -12503,7 +12209,7 @@ def machine.drop_pending_sends_exact
     }
 
 /-- [unanime_kernel::machine::emit_pending_send]:
-    Source: 'src/machine.rs', lines 992:0-1004:1 -/
+    Source: 'src/machine.rs', lines 974:0-986:1 -/
 def machine.emit_pending_send
   (ps : machine.PendingSend) (out : messages.StepEffects) :
   Result messages.StepEffects
@@ -12520,7 +12226,7 @@ def machine.emit_pending_send
     ok out1
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 1059:4-1076:5 -/
+    Source: 'src/machine.rs', lines 1041:4-1058:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop0.body
   (ps : machine.PersistedState) (acked_id : Std.U64) (old_len : Std.Usize)
@@ -12559,7 +12265,7 @@ def machine.flush_pending_sends_after_wal_loop0.body
   else ok (done (ps, a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 0:
-    Source: 'src/machine.rs', lines 1059:4-1076:5 -/
+    Source: 'src/machine.rs', lines 1041:4-1058:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop0
   (ps : machine.PersistedState) (a : Array machine.PendingSend 16#usize)
@@ -12575,7 +12281,7 @@ def machine.flush_pending_sends_after_wal_loop0
     (a, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 1:
-    Source: 'src/machine.rs', lines 1078:4-1081:5 -/
+    Source: 'src/machine.rs', lines 1060:4-1063:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -12591,7 +12297,7 @@ def machine.flush_pending_sends_after_wal_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 1:
-    Source: 'src/machine.rs', lines 1078:4-1081:5 -/
+    Source: 'src/machine.rs', lines 1060:4-1063:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -12604,7 +12310,7 @@ def machine.flush_pending_sends_after_wal_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]:
-    Source: 'src/machine.rs', lines 1051:0-1083:1 -/
+    Source: 'src/machine.rs', lines 1033:0-1065:1 -/
 def machine.flush_pending_sends_after_wal
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -12631,7 +12337,7 @@ def machine.flush_pending_sends_after_wal
      }, out1)
 
 /-- [unanime_kernel::machine::hardstate_barrier_met]:
-    Source: 'src/machine.rs', lines 1008:0-1016:1 -/
+    Source: 'src/machine.rs', lines 990:0-998:1 -/
 def machine.hardstate_barrier_met
   (pid : Std.U64) (acked_id : Std.U64) : Result Bool := do
   if pid = acked_id
@@ -12641,7 +12347,7 @@ def machine.hardstate_barrier_met
        else ok false
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 0:
-    Source: 'src/machine.rs', lines 1028:4-1040:5 -/
+    Source: 'src/machine.rs', lines 1010:4-1022:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop0.body
   (ps : machine.PersistedState) (acked_id : Std.U64) (old_len : Std.Usize)
@@ -12687,7 +12393,7 @@ def machine.flush_pending_sends_after_hardstate_loop0.body
   else ok (done (ps, a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 0:
-    Source: 'src/machine.rs', lines 1028:4-1040:5 -/
+    Source: 'src/machine.rs', lines 1010:4-1022:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop0
   (ps : machine.PersistedState) (a : Array machine.PendingSend 16#usize)
@@ -12703,7 +12409,7 @@ def machine.flush_pending_sends_after_hardstate_loop0
     (a, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 1:
-    Source: 'src/machine.rs', lines 1042:4-1045:5 -/
+    Source: 'src/machine.rs', lines 1024:4-1027:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -12719,7 +12425,7 @@ def machine.flush_pending_sends_after_hardstate_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 1:
-    Source: 'src/machine.rs', lines 1042:4-1045:5 -/
+    Source: 'src/machine.rs', lines 1024:4-1027:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -12732,7 +12438,7 @@ def machine.flush_pending_sends_after_hardstate_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]:
-    Source: 'src/machine.rs', lines 1020:0-1047:1 -/
+    Source: 'src/machine.rs', lines 1002:0-1029:1 -/
 def machine.flush_pending_sends_after_hardstate
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -12765,7 +12471,7 @@ def machine.flush_pending_sends_after_hardstate
 def types.MAX_PENDING_SENDS : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::gated_msg_term]:
-    Source: 'src/machine.rs', lines 964:0-971:1 -/
+    Source: 'src/machine.rs', lines 946:0-953:1 -/
 def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   match msg with
   | messages.NetMsg.PreVoteReq _ _ _ _ => ok 0#u64
@@ -12780,7 +12486,7 @@ def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   | messages.NetMsg.CtrlRepairResp _ _ _ => ok 0#u64
 
 /-- [unanime_kernel::machine::queue_pending_send]:
-    Source: 'src/machine.rs', lines 973:0-990:1 -/
+    Source: 'src/machine.rs', lines 955:0-972:1 -/
 def machine.queue_pending_send
   (state : machine.NodeState) (persist_id : Std.U64) («to» : Std.U16)
   (is_control : Bool) (msg : messages.NetMsg) :
@@ -12805,7 +12511,7 @@ def machine.queue_pending_send
   else ok state
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 0:
-    Source: 'src/machine.rs', lines 3409:12-3429:13 -/
+    Source: 'src/machine.rs', lines 3391:12-3411:13 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop0.body
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12905,7 +12611,7 @@ def machine.handle_persist_ack_loop0.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 0:
-    Source: 'src/machine.rs', lines 3409:12-3429:13 -/
+    Source: 'src/machine.rs', lines 3391:12-3411:13 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop0
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12921,7 +12627,7 @@ def machine.handle_persist_ack_loop0
     scan
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 1:
-    Source: 'src/machine.rs', lines 3434:12-3444:13 -/
+    Source: 'src/machine.rs', lines 3416:12-3426:13 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop1.body
   (lw : log_window.LogWindow) (target : Std.U64) (lw1 : log_window.LogWindow)
@@ -12946,7 +12652,7 @@ def machine.handle_persist_ack_loop1.body
   else ok (done (lw1, now))
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 1:
-    Source: 'src/machine.rs', lines 3434:12-3444:13 -/
+    Source: 'src/machine.rs', lines 3416:12-3426:13 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop1
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow)
@@ -12959,7 +12665,7 @@ def machine.handle_persist_ack_loop1
     (lw, now, idx)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 2:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop2.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -12982,7 +12688,7 @@ def machine.handle_persist_ack_loop2.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 2:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop2
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -12995,7 +12701,7 @@ def machine.handle_persist_ack_loop2
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 3:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop3.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13018,7 +12724,7 @@ def machine.handle_persist_ack_loop3.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 3:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop3
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13031,7 +12737,7 @@ def machine.handle_persist_ack_loop3
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 4:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop4.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13054,7 +12760,7 @@ def machine.handle_persist_ack_loop4.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 4:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop4
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13067,7 +12773,7 @@ def machine.handle_persist_ack_loop4
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 5:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop5.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13090,7 +12796,7 @@ def machine.handle_persist_ack_loop5.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 5:
-    Source: 'src/machine.rs', lines 3576:20-3582:21 -/
+    Source: 'src/machine.rs', lines 3558:20-3564:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop5
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13103,7 +12809,7 @@ def machine.handle_persist_ack_loop5
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]:
-    Source: 'src/machine.rs', lines 3313:0-3663:1 -/
+    Source: 'src/machine.rs', lines 3295:0-3644:1 -/
 def machine.handle_persist_ack
   (state : machine.NodeState) (persist_id : Std.U64)
   (kind : messages.PersistAckKind) (now : types.ClockInterval)
@@ -13367,11 +13073,12 @@ def machine.handle_persist_ack
               state.volatile.applied_index
             then
               let lw ←
-                log_window.LogWindow.install_snapshot ps.log
+                log_window.LogWindow.install_snapshot_inner ps.log
                   state.volatile.staged_snapshot_anchor false now.earliest
               let lw1 ←
-                log_window.LogWindow.install_snapshot state.volatile.vol_log
-                  state.volatile.staged_snapshot_anchor false now.earliest
+                log_window.LogWindow.install_snapshot_inner
+                  state.volatile.vol_log state.volatile.staged_snapshot_anchor
+                  false now.earliest
               let state1 ←
                 machine.prune_pending_wal_writes
                   {
@@ -13515,16 +13222,24 @@ def machine.handle_persist_ack
               if b
               then
                 let lw ←
-                  log_window.LogWindow.install_snapshot ps.log
+                  log_window.LogWindow.install_snapshot_inner ps.log
                     state.volatile.staged_snapshot_anchor false now.earliest
                 let lw1 ←
-                  log_window.LogWindow.install_snapshot state.volatile.vol_log
+                  log_window.LogWindow.install_snapshot_inner
+                    state.volatile.vol_log
                     state.volatile.staged_snapshot_anchor false now.earliest
                 let state1 ←
                   machine.prune_pending_wal_writes
                     {
                       cfg := kc,
-                      persisted := { ps with log := lw },
+                      persisted :=
+                        {
+                          ps
+                            with
+                            log := lw,
+                            dedup :=
+                              state.volatile.staged_snapshot_anchor.dedup_ring
+                        },
                       volatile :=
                         {
                           state.volatile
@@ -13659,16 +13374,24 @@ def machine.handle_persist_ack
                     state.volatile.staged_snapshot_anchor.dedup_ring
                     state.volatile.dedup start 0#usize
                 let lw ←
-                  log_window.LogWindow.install_snapshot ps.log
+                  log_window.LogWindow.install_snapshot_inner ps.log
                     state.volatile.staged_snapshot_anchor false now.earliest
                 let lw1 ←
-                  log_window.LogWindow.install_snapshot state.volatile.vol_log
+                  log_window.LogWindow.install_snapshot_inner
+                    state.volatile.vol_log
                     state.volatile.staged_snapshot_anchor false now.earliest
                 let state1 ←
                   machine.prune_pending_wal_writes
                     {
                       cfg := kc,
-                      persisted := { ps with log := lw, dedup := merged },
+                      persisted :=
+                        {
+                          ps
+                            with
+                            log := lw,
+                            dedup :=
+                              state.volatile.staged_snapshot_anchor.dedup_ring
+                        },
                       volatile :=
                         {
                           state.volatile
@@ -13795,11 +13518,12 @@ def machine.handle_persist_ack
                   ok ({ state2 with persisted := ps1, volatile := vs }, out2)
           else
             let lw ←
-              log_window.LogWindow.install_snapshot ps.log
+              log_window.LogWindow.install_snapshot_inner ps.log
                 state.volatile.staged_snapshot_anchor false now.earliest
             let lw1 ←
-              log_window.LogWindow.install_snapshot state.volatile.vol_log
-                state.volatile.staged_snapshot_anchor false now.earliest
+              log_window.LogWindow.install_snapshot_inner
+                state.volatile.vol_log state.volatile.staged_snapshot_anchor
+                false now.earliest
             let state1 ←
               machine.prune_pending_wal_writes
                 {
@@ -13959,11 +13683,11 @@ def machine.handle_persist_ack
               if new_anchor.index >= state.volatile.applied_index
               then
                 let lw ←
-                  log_window.LogWindow.install_snapshot ps.log new_anchor false
-                    now.earliest
+                  log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                    false now.earliest
                 let lw1 ←
-                  log_window.LogWindow.install_snapshot state.volatile.vol_log
-                    new_anchor false now.earliest
+                  log_window.LogWindow.install_snapshot_inner
+                    state.volatile.vol_log new_anchor false now.earliest
                 let state1 ←
                   machine.prune_pending_wal_writes
                     {
@@ -14092,16 +13816,17 @@ def machine.handle_persist_ack
                 if b
                 then
                   let lw ←
-                    log_window.LogWindow.install_snapshot ps.log new_anchor
-                      false now.earliest
+                    log_window.LogWindow.install_snapshot_inner ps.log
+                      new_anchor false now.earliest
                   let lw1 ←
-                    log_window.LogWindow.install_snapshot
+                    log_window.LogWindow.install_snapshot_inner
                       state.volatile.vol_log new_anchor false now.earliest
                   let state1 ←
                     machine.prune_pending_wal_writes
                       {
                         cfg := kc,
-                        persisted := { ps with log := lw },
+                        persisted :=
+                          { ps with log := lw, dedup := new_anchor.dedup_ring },
                         volatile := { state.volatile with vol_log := lw1 }
                       }
                   let i ←
@@ -14226,16 +13951,17 @@ def machine.handle_persist_ack
                     machine.handle_persist_ack_loop3 new_anchor.dedup_ring
                       state.volatile.dedup start 0#usize
                   let lw ←
-                    log_window.LogWindow.install_snapshot ps.log new_anchor
-                      false now.earliest
+                    log_window.LogWindow.install_snapshot_inner ps.log
+                      new_anchor false now.earliest
                   let lw1 ←
-                    log_window.LogWindow.install_snapshot
+                    log_window.LogWindow.install_snapshot_inner
                       state.volatile.vol_log new_anchor false now.earliest
                   let state1 ←
                     machine.prune_pending_wal_writes
                       {
                         cfg := kc,
-                        persisted := { ps with log := lw, dedup := merged },
+                        persisted :=
+                          { ps with log := lw, dedup := new_anchor.dedup_ring },
                         volatile :=
                           { state.volatile with vol_log := lw1, dedup := merged
                           }
@@ -14354,11 +14080,11 @@ def machine.handle_persist_ack
                     ok ({ state2 with persisted := ps1, volatile := vs }, out2)
             else
               let lw ←
-                log_window.LogWindow.install_snapshot ps.log new_anchor false
-                  now.earliest
+                log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                  false now.earliest
               let lw1 ←
-                log_window.LogWindow.install_snapshot state.volatile.vol_log
-                  new_anchor false now.earliest
+                log_window.LogWindow.install_snapshot_inner
+                  state.volatile.vol_log new_anchor false now.earliest
               let state1 ←
                 machine.prune_pending_wal_writes
                   {
@@ -14505,11 +14231,11 @@ def machine.handle_persist_ack
             if new_anchor.index >= state.volatile.applied_index
             then
               let lw ←
-                log_window.LogWindow.install_snapshot ps.log new_anchor false
-                  now.earliest
+                log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                  false now.earliest
               let lw1 ←
-                log_window.LogWindow.install_snapshot state.volatile.vol_log
-                  new_anchor false now.earliest
+                log_window.LogWindow.install_snapshot_inner
+                  state.volatile.vol_log new_anchor false now.earliest
               let state1 ←
                 machine.prune_pending_wal_writes
                   {
@@ -14635,16 +14361,17 @@ def machine.handle_persist_ack
               if b
               then
                 let lw ←
-                  log_window.LogWindow.install_snapshot ps.log new_anchor false
-                    now.earliest
+                  log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                    false now.earliest
                 let lw1 ←
-                  log_window.LogWindow.install_snapshot state.volatile.vol_log
-                    new_anchor false now.earliest
+                  log_window.LogWindow.install_snapshot_inner
+                    state.volatile.vol_log new_anchor false now.earliest
                 let state1 ←
                   machine.prune_pending_wal_writes
                     {
                       cfg := kc,
-                      persisted := { ps with log := lw },
+                      persisted :=
+                        { ps with log := lw, dedup := new_anchor.dedup_ring },
                       volatile := { state.volatile with vol_log := lw1 }
                     }
                 let i ←
@@ -14767,16 +14494,17 @@ def machine.handle_persist_ack
                   machine.handle_persist_ack_loop4 new_anchor.dedup_ring
                     state.volatile.dedup start 0#usize
                 let lw ←
-                  log_window.LogWindow.install_snapshot ps.log new_anchor false
-                    now.earliest
+                  log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                    false now.earliest
                 let lw1 ←
-                  log_window.LogWindow.install_snapshot state.volatile.vol_log
-                    new_anchor false now.earliest
+                  log_window.LogWindow.install_snapshot_inner
+                    state.volatile.vol_log new_anchor false now.earliest
                 let state1 ←
                   machine.prune_pending_wal_writes
                     {
                       cfg := kc,
-                      persisted := { ps with log := lw, dedup := merged },
+                      persisted :=
+                        { ps with log := lw, dedup := new_anchor.dedup_ring },
                       volatile :=
                         { state.volatile with vol_log := lw1, dedup := merged }
                     }
@@ -14892,11 +14620,11 @@ def machine.handle_persist_ack
                   ok ({ state2 with persisted := ps1, volatile := vs }, out2)
           else
             let lw ←
-              log_window.LogWindow.install_snapshot ps.log new_anchor false
-                now.earliest
+              log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                false now.earliest
             let lw1 ←
-              log_window.LogWindow.install_snapshot state.volatile.vol_log
-                new_anchor false now.earliest
+              log_window.LogWindow.install_snapshot_inner
+                state.volatile.vol_log new_anchor false now.earliest
             let state1 ←
               machine.prune_pending_wal_writes
                 {
@@ -15042,11 +14770,11 @@ def machine.handle_persist_ack
           if new_anchor.index >= state.volatile.applied_index
           then
             let lw ←
-              log_window.LogWindow.install_snapshot ps.log new_anchor false
-                now.earliest
+              log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                false now.earliest
             let lw1 ←
-              log_window.LogWindow.install_snapshot state.volatile.vol_log
-                new_anchor false now.earliest
+              log_window.LogWindow.install_snapshot_inner
+                state.volatile.vol_log new_anchor false now.earliest
             let state1 ←
               machine.prune_pending_wal_writes
                 {
@@ -15171,16 +14899,17 @@ def machine.handle_persist_ack
             if b
             then
               let lw ←
-                log_window.LogWindow.install_snapshot ps.log new_anchor false
-                  now.earliest
+                log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                  false now.earliest
               let lw1 ←
-                log_window.LogWindow.install_snapshot state.volatile.vol_log
-                  new_anchor false now.earliest
+                log_window.LogWindow.install_snapshot_inner
+                  state.volatile.vol_log new_anchor false now.earliest
               let state1 ←
                 machine.prune_pending_wal_writes
                   {
                     cfg := kc,
-                    persisted := { ps with log := lw },
+                    persisted :=
+                      { ps with log := lw, dedup := new_anchor.dedup_ring },
                     volatile := { state.volatile with vol_log := lw1 }
                   }
               let i ←
@@ -15300,16 +15029,17 @@ def machine.handle_persist_ack
                 machine.handle_persist_ack_loop5 new_anchor.dedup_ring
                   state.volatile.dedup start 0#usize
               let lw ←
-                log_window.LogWindow.install_snapshot ps.log new_anchor false
-                  now.earliest
+                log_window.LogWindow.install_snapshot_inner ps.log new_anchor
+                  false now.earliest
               let lw1 ←
-                log_window.LogWindow.install_snapshot state.volatile.vol_log
-                  new_anchor false now.earliest
+                log_window.LogWindow.install_snapshot_inner
+                  state.volatile.vol_log new_anchor false now.earliest
               let state1 ←
                 machine.prune_pending_wal_writes
                   {
                     cfg := kc,
-                    persisted := { ps with log := lw, dedup := merged },
+                    persisted :=
+                      { ps with log := lw, dedup := new_anchor.dedup_ring },
                     volatile :=
                       { state.volatile with vol_log := lw1, dedup := merged }
                   }
@@ -15422,10 +15152,10 @@ def machine.handle_persist_ack
               else ok ({ state2 with persisted := ps1, volatile := vs }, out2)
         else
           let lw ←
-            log_window.LogWindow.install_snapshot ps.log new_anchor false
+            log_window.LogWindow.install_snapshot_inner ps.log new_anchor false
               now.earliest
           let lw1 ←
-            log_window.LogWindow.install_snapshot state.volatile.vol_log
+            log_window.LogWindow.install_snapshot_inner state.volatile.vol_log
               new_anchor false now.earliest
           let state1 ←
             machine.prune_pending_wal_writes
@@ -15578,7 +15308,7 @@ def types.NodeSet.Insts.CoreCmpPartialEqNodeSet.eq
   ok (self.bits = other.bits)
 
 /-- [unanime_kernel::machine::follower_headroom_blocks_append]:
-    Source: 'src/machine.rs', lines 2206:0-2269:1 -/
+    Source: 'src/machine.rs', lines 2188:0-2251:1 -/
 def machine.follower_headroom_blocks_append
   (log : log_window.LogWindow) (rpc_term : Std.U64) (leader_commit : Std.U64)
   (commit_index : Std.U64) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -15912,7 +15642,7 @@ def machine.follower_headroom_blocks_append
             else ok false
 
 /-- [unanime_kernel::machine::can_grant_vote]:
-    Source: 'src/machine.rs', lines 1567:0-1575:1 -/
+    Source: 'src/machine.rs', lines 1549:0-1557:1 -/
 def machine.can_grant_vote
   (voted_for : Std.U16) (cand : Std.U16) : Result Bool := do
   if voted_for = 0#u16
@@ -15922,7 +15652,7 @@ def machine.can_grant_vote
        else ok false
 
 /-- [unanime_kernel::machine::start_real_election]: loop body 0:
-    Source: 'src/machine.rs', lines 1444:4-1455:5 -/
+    Source: 'src/machine.rs', lines 1426:4-1437:5 -/
 @[rust_loop_body]
 def machine.start_real_election_loop.body
   (persist_id : Std.U64) (target_term : Std.U64) (i : Std.U64) (i1 : Std.U64)
@@ -15949,7 +15679,7 @@ def machine.start_real_election_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::start_real_election]: loop 0:
-    Source: 'src/machine.rs', lines 1444:4-1455:5 -/
+    Source: 'src/machine.rs', lines 1426:4-1437:5 -/
 @[rust_loop]
 def machine.start_real_election_loop
   (state : machine.NodeState) (persist_id : Std.U64) (target_term : Std.U64)
@@ -15963,7 +15693,7 @@ def machine.start_real_election_loop
     (state, id)
 
 /-- [unanime_kernel::machine::start_real_election]:
-    Source: 'src/machine.rs', lines 1393:0-1466:1 -/
+    Source: 'src/machine.rs', lines 1375:0-1448:1 -/
 def machine.start_real_election
   (state : machine.NodeState) (target_term : Std.U64) (force_transfer : Bool)
   (out : messages.StepEffects) :
@@ -16037,7 +15767,7 @@ def machine.start_real_election
        }, out)
 
 /-- [unanime_kernel::machine::start_pre_vote]:
-    Source: 'src/machine.rs', lines 1346:0-1391:1 -/
+    Source: 'src/machine.rs', lines 1328:0-1373:1 -/
 def machine.start_pre_vote
   (state : machine.NodeState) (_now : Std.U64) (bypass_stickiness : Bool)
   (out : messages.StepEffects) :
@@ -16128,7 +15858,7 @@ def machine.start_pre_vote
         else ok (state, out)
 
 /-- [unanime_kernel::machine::advance_observed_clock]:
-    Source: 'src/machine.rs', lines 952:0-956:1 -/
+    Source: 'src/machine.rs', lines 934:0-938:1 -/
 def machine.advance_observed_clock
   (state : machine.NodeState) (ts : Std.U64) : Result machine.NodeState := do
   if ts > state.volatile.observed_max_clock
@@ -16139,7 +15869,7 @@ def machine.advance_observed_clock
   else ok state
 
 /-- [unanime_kernel::machine::handle_net_recv]:
-    Source: 'src/machine.rs', lines 2271:0-3311:1 -/
+    Source: 'src/machine.rs', lines 2253:0-3293:1 -/
 def machine.handle_net_recv
   (state : machine.NodeState) («from» : Std.U16) (msg : messages.NetMsg)
   (now : types.ClockInterval) (out : messages.StepEffects) :
@@ -17136,8 +16866,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -17769,8 +17499,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -18509,8 +18239,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -19145,8 +18875,8 @@ def machine.handle_net_recv
                     else
                       do
                       let (outcome1, lw2) ←
-                        log_window.LogWindow.apply_append_entry lw prev_idx
-                          prev_term e i false
+                        log_window.LogWindow.apply_append_entry_inner lw
+                          prev_idx prev_term e i false
                       ok (lw2, outcome1)
                   match outcome with
                   | log_window.AppendOutcome.Accepted _ was_matching_duplicate
@@ -20004,8 +19734,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -20633,8 +20363,8 @@ def machine.handle_net_recv
                     else
                       do
                       let (outcome1, lw2) ←
-                        log_window.LogWindow.apply_append_entry lw prev_idx
-                          prev_term e i false
+                        log_window.LogWindow.apply_append_entry_inner lw
+                          prev_idx prev_term e i false
                       ok (lw2, outcome1)
                   match outcome with
                   | log_window.AppendOutcome.Accepted _ was_matching_duplicate
@@ -21367,8 +21097,8 @@ def machine.handle_net_recv
                     else
                       do
                       let (outcome1, lw2) ←
-                        log_window.LogWindow.apply_append_entry lw prev_idx
-                          prev_term e i false
+                        log_window.LogWindow.apply_append_entry_inner lw
+                          prev_idx prev_term e i false
                       ok (lw2, outcome1)
                   match outcome with
                   | log_window.AppendOutcome.Accepted _ was_matching_duplicate
@@ -21997,7 +21727,7 @@ def machine.handle_net_recv
                   else
                     do
                     let (outcome1, lw2) ←
-                      log_window.LogWindow.apply_append_entry lw prev_idx
+                      log_window.LogWindow.apply_append_entry_inner lw prev_idx
                         prev_term e i false
                     ok (lw2, outcome1)
                 match outcome with
@@ -23312,8 +23042,8 @@ def machine.handle_net_recv
                             else
                               do
                               let (outcome1, lw2) ←
-                                log_window.LogWindow.apply_append_entry lw
-                                  prev_idx prev_term e i false
+                                log_window.LogWindow.apply_append_entry_inner
+                                  lw prev_idx prev_term e i false
                               ok (lw2, outcome1)
                           match outcome with
                           | log_window.AppendOutcome.Accepted _
@@ -23949,7 +23679,7 @@ def machine.handle_net_recv
                           else
                             do
                             let (outcome1, lw2) ←
-                              log_window.LogWindow.apply_append_entry lw
+                              log_window.LogWindow.apply_append_entry_inner lw
                                 prev_idx prev_term e i false
                             ok (lw2, outcome1)
                         match outcome with
@@ -24695,7 +24425,7 @@ def machine.handle_net_recv
                           else
                             do
                             let (outcome1, lw2) ←
-                              log_window.LogWindow.apply_append_entry lw
+                              log_window.LogWindow.apply_append_entry_inner lw
                                 prev_idx prev_term e i false
                             ok (lw2, outcome1)
                         match outcome with
@@ -25335,8 +25065,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -26208,7 +25938,7 @@ def machine.handle_net_recv
                           else
                             do
                             let (outcome1, lw2) ←
-                              log_window.LogWindow.apply_append_entry lw
+                              log_window.LogWindow.apply_append_entry_inner lw
                                 prev_idx prev_term e i false
                             ok (lw2, outcome1)
                         match outcome with
@@ -26841,8 +26571,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -27586,8 +27316,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -28226,8 +27956,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -29535,7 +29265,7 @@ def machine.handle_net_recv
                           else
                             do
                             let (outcome1, lw2) ←
-                              log_window.LogWindow.apply_append_entry lw
+                              log_window.LogWindow.apply_append_entry_inner lw
                                 prev_idx prev_term e i false
                             ok (lw2, outcome1)
                         match outcome with
@@ -30168,8 +29898,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -30913,8 +30643,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -31553,8 +31283,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -32419,8 +32149,8 @@ def machine.handle_net_recv
                         else
                           do
                           let (outcome1, lw2) ←
-                            log_window.LogWindow.apply_append_entry lw prev_idx
-                              prev_term e i false
+                            log_window.LogWindow.apply_append_entry_inner lw
+                              prev_idx prev_term e i false
                           ok (lw2, outcome1)
                       match outcome with
                       | log_window.AppendOutcome.Accepted _
@@ -33052,8 +32782,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -33792,8 +33522,8 @@ def machine.handle_net_recv
                       else
                         do
                         let (outcome1, lw2) ←
-                          log_window.LogWindow.apply_append_entry lw prev_idx
-                            prev_term e i false
+                          log_window.LogWindow.apply_append_entry_inner lw
+                            prev_idx prev_term e i false
                         ok (lw2, outcome1)
                     match outcome with
                     | log_window.AppendOutcome.Accepted _
@@ -34428,8 +34158,8 @@ def machine.handle_net_recv
                     else
                       do
                       let (outcome1, lw2) ←
-                        log_window.LogWindow.apply_append_entry lw prev_idx
-                          prev_term e i false
+                        log_window.LogWindow.apply_append_entry_inner lw
+                          prev_idx prev_term e i false
                       ok (lw2, outcome1)
                   match outcome with
                   | log_window.AppendOutcome.Accepted _ was_matching_duplicate
@@ -43580,7 +43310,7 @@ def machine.handle_net_recv
         else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_takeover_handoff_request]:
-    Source: 'src/machine.rs', lines 2166:0-2186:1 -/
+    Source: 'src/machine.rs', lines 2148:0-2168:1 -/
 def machine.handle_takeover_handoff_request
   (state : machine.NodeState) (target : Std.U16) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -43615,7 +43345,7 @@ def machine.handle_takeover_handoff_request
       else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose_reconfig]:
-    Source: 'src/machine.rs', lines 2034:0-2164:1 -/
+    Source: 'src/machine.rs', lines 2016:0-2146:1 -/
 def machine.handle_propose_reconfig
   (state : machine.NodeState) (target_voters : types.NodeSet)
   (target_learners : types.NodeSet) (now : types.ClockInterval)
@@ -43814,7 +43544,7 @@ def machine.handle_propose_reconfig
           ok (state, out1)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 0:
-    Source: 'src/machine.rs', lines 1599:16-1607:17 -/
+    Source: 'src/machine.rs', lines 1581:16-1589:17 -/
 @[rust_loop_body]
 def machine.handle_tick_loop0.body
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -43851,7 +43581,7 @@ def machine.handle_tick_loop0.body
   else ok (done (now, alive))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 0:
-    Source: 'src/machine.rs', lines 1599:16-1607:17 -/
+    Source: 'src/machine.rs', lines 1581:16-1589:17 -/
 @[rust_loop]
 def machine.handle_tick_loop0
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -43865,7 +43595,7 @@ def machine.handle_tick_loop0
     (now, alive, id)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 1:
-    Source: 'src/machine.rs', lines 1668:12-1801:13 -/
+    Source: 'src/machine.rs', lines 1650:12-1783:13 -/
 @[rust_loop_body]
 def machine.handle_tick_loop1.body
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -44666,7 +44396,7 @@ def machine.handle_tick_loop1.body
   else ok (done (kc, lw, a3, ns4, out))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 1:
-    Source: 'src/machine.rs', lines 1668:12-1801:13 -/
+    Source: 'src/machine.rs', lines 1650:12-1783:13 -/
 @[rust_loop]
 def machine.handle_tick_loop1
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -44694,7 +44424,7 @@ def machine.handle_tick_loop1
     (a2, ns, out, id)
 
 /-- [unanime_kernel::machine::handle_tick]:
-    Source: 'src/machine.rs', lines 1577:0-1834:1 -/
+    Source: 'src/machine.rs', lines 1559:0-1816:1 -/
 def machine.handle_tick
   (state : machine.NodeState) (now : types.ClockInterval)
   (retry_jitter : Std.U64) (out : messages.StepEffects) :
@@ -44911,7 +44641,7 @@ def machine.handle_tick
     machine.drain_committed_applies state1 out2
 
 /-- [unanime_kernel::machine::handle_canary_rotation]:
-    Source: 'src/machine.rs', lines 1281:0-1291:1 -/
+    Source: 'src/machine.rs', lines 1263:0-1273:1 -/
 def machine.handle_canary_rotation
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -44943,7 +44673,7 @@ def machine.handle_canary_rotation
         machine.start_pre_vote state1 now.earliest true out
 
 /-- [unanime_kernel::machine::step]:
-    Source: 'src/machine.rs', lines 856:0-949:1
+    Source: 'src/machine.rs', lines 838:0-931:1
     Visibility: public -/
 def machine.step
   (state : machine.NodeState) (input : messages.Input) :

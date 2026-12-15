@@ -1136,7 +1136,7 @@ dependencies = [
 
 [[package]]
 name = "unanime"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "unanime-core",
  "unanime-kernel",
@@ -1146,7 +1146,7 @@ dependencies = [
 
 [[package]]
 name = "unanime-core"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "loom",
  "shuttle",
@@ -1157,11 +1157,11 @@ dependencies = [
 
 [[package]]
 name = "unanime-kernel"
-version = "0.1.0"
+version = "0.1.1"
 
 [[package]]
 name = "unanime-net"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bolero",
  "ephyra",
@@ -1172,7 +1172,7 @@ dependencies = [
 
 [[package]]
 name = "unanime-sim"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "proptest",
  "proptest-state-machine",
@@ -1182,7 +1182,7 @@ dependencies = [
 
 [[package]]
 name = "unanime-storage"
-version = "0.1.0"
+version = "0.1.1"
 dependencies = [
  "bolero",
  "proptest",

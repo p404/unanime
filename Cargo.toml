@@ -1,21 +1,22 @@
 [package]
 name = "unanime"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
 description = "A Raft-based consensus library for Rust."
+repository = "https://github.com/p404/unanime"
 documentation = "https://docs.rs/unanime"
 keywords = ["raft", "consensus", "replication", "distributed-systems", "sans-io"]
 categories = ["network-programming", "algorithms"]
 readme = "README.md"
-include = ["src/**/*.rs", "Cargo.toml", "README.md", "DESIGN.md", "LICENSE"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/DESIGN.md", "/LICENSE"]
 
 [dependencies]
-unanime-core = { version = "0.1.0", path = "crates/unanime-core" }
-unanime-kernel = { version = "0.1.0", path = "crates/unanime-kernel" }
-unanime-net = { version = "0.1.0", path = "crates/unanime-net" }
-unanime-storage = { version = "0.1.0", path = "crates/unanime-storage" }
+unanime-core = { version = "0.1.1", path = "crates/unanime-core" }
+unanime-kernel = { version = "0.1.1", path = "crates/unanime-kernel" }
+unanime-net = { version = "0.1.1", path = "crates/unanime-net" }
+unanime-storage = { version = "0.1.1", path = "crates/unanime-storage" }
 
 [lints]
 workspace = true

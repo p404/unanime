@@ -7,4 +7,5 @@ returns the work your application must perform.
 Follow the persistence order in `ReadyWork`. Acknowledge each write with
 `step_persist_ack` only after it is durable, then drain any newly available work.
 
-The workspace README shows how to open the first replica in a three-node group.
+See the [`unanime` documentation](https://docs.rs/unanime) for a complete example
+opening the first replica in a three-node group.
