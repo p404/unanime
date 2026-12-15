@@ -14,6 +14,6 @@ pub use clock::{ClockSource, ManualClock, MonotonicClock};
 pub use driver::{ConfigError, ReadyWork, RemovalLatch, UnanimeReplica};
 pub use fail_slow::{
     CANARY_BUCKET_MS, CANARY_BUCKETS, CanaryDecision, FailSlowCanary, FailSlowConfig,
-    FailSlowReason,
+    FailSlowReason, MAX_CANARY_BUCKET_SAMPLES,
 };
 pub use liveness::{LivenessProvider, NoopLiveness, StoreLivenessFabric};

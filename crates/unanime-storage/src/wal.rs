@@ -3,9 +3,9 @@
 //! CTRL `.faulty` classification.
 //!
 //! Write order (strict):
-//! 1. Write hash-chained frame (`EntryMeta` + payload + CRC32C) to `wal_prepares`.
-//! 2. Write 128-byte redundant header to `wal_headers`.
-//! 3. Sync `wal_prepares` then `wal_headers` via `sync_both_rings` (`sync_data()` per ring).
+//! 1. Write hash-chained frame (`EntryMeta` + payload + CRC32C) to `wal_prepares` and sync Ring 1.
+//! 2. Write 128-byte redundant header to `wal_headers` and sync Ring 2.
+//!    (Two-step `stage_append*` callers flush via `sync_both_rings` (`sync_data()` per ring).)
 
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -20,8 +20,8 @@ use crate::checksum::{crc32c, payload_digest_128};
 /// Fixed size of each redundant header slot in `wal_headers` (128 bytes).
 pub const HEADER_SLOT_SIZE: usize = 128;
 
-/// Fixed size of the prepare record envelope prefix in `wal_prepares` (140 bytes + payload + 4-byte CRC).
-pub const PREPARE_PREFIX_SIZE: usize = 140;
+/// Fixed size of the prepare record envelope prefix in `wal_prepares` (152 bytes + payload + 4-byte CRC).
+pub const PREPARE_PREFIX_SIZE: usize = 152;
 
 const MAGIC_HDR: [u8; 8] = *b"UNANHDR1";
 const MAGIC_PREP: [u8; 8] = *b"UNANPRP1";
@@ -179,6 +179,15 @@ impl HeaderRecord {
     }
 }
 
+#[derive(Clone)]
+struct StagedWalBatch {
+    segment_gen: u64,
+    write_sequence: u32,
+    next_prepare_offset: u64,
+    highest_written_index: LogIndex,
+    ops: Vec<(HeaderRecord, Option<LogIndex>)>,
+}
+
 /// 2-ring physically separated WAL supporting variable-size payloads,
 /// in-place segment recycling, and CTRL storage-fault recovery.
 pub struct TwoRingWal<P: BlockDevice, H: BlockDevice> {
@@ -194,7 +203,10 @@ pub struct TwoRingWal<P: BlockDevice, H: BlockDevice> {
     faulty_headers: BTreeSet<LogIndex>,
     /// Highest log index written in the current generation (used to tombstone overwritten suffixes).
     highest_written_index: LogIndex,
-    /// Sticky poison set on `sync_data()` error: blocks further writes until `recover()`.
+    /// Pending Ring 1 frames written by `stage_append*`/`stage_repair` awaiting `sync_both_rings()`.
+    /// Ring 2 headers and in-memory slot state are NOT mutated until Ring 1 `sync_data()` completes.
+    staged: Option<StagedWalBatch>,
+    /// Sticky poison set on `sync_data()` error: blocks further writes until reopened/recovered.
     sync_poisoned: bool,
 }
 
@@ -215,6 +227,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             slot_locations: BTreeMap::new(),
             faulty_headers: BTreeSet::new(),
             highest_written_index: 0,
+            staged: None,
             sync_poisoned: false,
         }
     }
@@ -230,20 +243,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     }
 
     fn allocate_write_stamp(&mut self) -> Result<WriteStamp, StorageError> {
-        if self.write_sequence == u32::MAX {
-            self.segment_gen =
-                self.segment_gen
-                    .checked_add(1)
-                    .ok_or(StorageError::MalformedRecord {
-                        reason: "WAL write generation exhausted",
-                    })?;
-            self.write_sequence = 0;
-        }
-        self.write_sequence += 1;
-        Ok(WriteStamp {
-            generation: self.segment_gen,
-            sequence: self.write_sequence,
-        })
+        next_write_stamp(&mut self.segment_gen, &mut self.write_sequence)
     }
 
     fn observe_write_stamp(&mut self, stamp: WriteStamp) {
@@ -273,23 +273,20 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.append_and_sync_with_truncate(entry, payload, true)
     }
 
-    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` first,
-    /// `wal_headers` second) with explicit suffix-truncation control, followed by
-    /// `sync_both_rings` (`sync_data()` per ring).
+    /// Appends a single entry + payload in strict 2-ring order (`wal_prepares` written & synced
+    /// BEFORE `wal_headers` is written & synced) with explicit suffix-truncation control.
     pub fn append_and_sync_with_truncate(
         &mut self,
         entry: EntryMeta,
         payload: &[u8],
         truncate_suffix: bool,
     ) -> Result<u64, StorageError> {
-        let off = self.stage_append_with_truncate(entry, payload, truncate_suffix)?;
-        self.sync_both_rings()?;
+        let off = self.append_batch_inner(&[(entry, payload)], truncate_suffix)?;
         Ok(off)
     }
 
-    /// Stages a batch of entries into `wal_prepares` first and `wal_headers` second,
-    /// tombstoning any genuinely conflicting overwritten suffix above the batch tail,
-    /// then flushes the batch with one `sync_data()` per ring via `sync_both_rings`.
+    /// Stages a batch of entries into `wal_prepares` first (synced) and `wal_headers` second
+    /// (synced), tombstoning any genuinely conflicting overwritten suffix above the batch tail.
     pub fn append_batch_and_sync(
         &mut self,
         batch: &[(EntryMeta, &[u8])],
@@ -297,57 +294,160 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.append_batch_and_sync_with_truncate(batch, true)
     }
 
-    /// Stages a batch of entries into `wal_prepares` first and `wal_headers` second with
-    /// explicit `truncate_suffix` control (never writing suffix tombstones when
-    /// `truncate_suffix == false`), then flushes with one `sync_data()` per ring.
+    /// Atomically validates, writes, and syncs a batch of entries in strict 2-ring order
+    /// (`wal_prepares` written + synced BEFORE `wal_headers` is written + synced) with explicit
+    /// `truncate_suffix` control.
+    ///
+    /// Pre-validates all payloads and ring offsets against BOTH existing live `slot_locations`
+    /// and intra-batch allocations before mutating disk or in-memory state, so a partial batch
+    /// failure or ring wrap can never corrupt or overwrite a still-referenced committed frame.
+    /**
+     * @cc [owner:p404,label:durability] wal-atomic-batch-ring1-before-ring2
+     * `append_batch_and_sync_with_truncate` pre-validates all payload lengths, digests, stamps,
+     * and non-overlapping Ring 1 offsets against both existing live `slot_locations` and
+     * intra-batch allocations before mutating disk or state, writes and syncs Ring 1
+     * (`wal_prepares`) strictly before writing and syncing Ring 2 (`wal_headers`), and persists
+     * conflict-truncation stamps in Ring 1 so crash recovery heals `FLAG_CONFLICT_TRUNCATE_ABOVE`.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn append_batch_and_sync_with_truncate(
         &mut self,
         batch: &[(EntryMeta, &[u8])],
         truncate_suffix: bool,
     ) -> Result<(), StorageError> {
+        let _ = self.append_batch_inner(batch, truncate_suffix)?;
+        Ok(())
+    }
+
+    fn append_batch_inner(
+        &mut self,
+        batch: &[(EntryMeta, &[u8])],
+        truncate_suffix: bool,
+    ) -> Result<u64, StorageError> {
         self.check_not_poisoned()?;
+        self.check_no_unflushed_staged()?;
         let Some(batch_max_entry) = batch.iter().map(|&(e, _)| e).max_by_key(|e| e.index) else {
-            return Ok(());
+            return Ok(0);
         };
-        // Inspect existing Ring 2 headers BEFORE Pass 2 overwrites them: only tombstone
-        // suffix slots when the caller authorizes truncation AND the write genuinely
-        // conflicts with the existing suffix (never on duplicate AppendReq or CTRL repair!).
         let should_tombstone = truncate_suffix && self.needs_suffix_tombstone(batch_max_entry);
-        // Pass 1: Write ALL prepare frames to Ring 1 FIRST!
-        let mut staged_headers = Vec::with_capacity(batch.len());
+
+        // Pre-validate payloads, stamps, and non-overlapping prepare offsets BEFORE touching disk
+        // or mutating `slot_locations` (existing live slots remain pinned until Ring 2 syncs!).
+        let mut sim_gen = self.segment_gen;
+        let mut sim_seq = self.write_sequence;
+        let mut sim_off = self.next_prepare_offset;
+        let cap = self.prepares.len();
+        let mut batch_pinned: Vec<(u64, u32)> = Vec::with_capacity(batch.len());
+        let mut planned: Vec<(HeaderRecord, Vec<u8>)> = Vec::with_capacity(batch.len());
+
         for &(entry, payload) in batch {
-            staged_headers.push(self.stage_prepare(
-                entry,
-                payload,
-                should_tombstone && entry.index == batch_max_entry.index,
-            )?);
+            validate_prepare_payload(entry, payload)?;
+            let stamp = next_write_stamp(&mut sim_gen, &mut sim_seq)?;
+            let item_trunc = should_tombstone && entry.index == batch_max_entry.index;
+            let previous_conflict = self.read_header_record_at(entry.index).filter(|h| {
+                (h.slot.flags & FLAG_CONFLICT_TRUNCATE_ABOVE) != 0
+                    && h.slot.term == entry.term
+                    && h.slot.entry_hash == entry.entry_hash
+            });
+            let mut flags = FLAG_VALID;
+            let mut conflict = WriteStamp::default();
+            if item_trunc {
+                flags |= FLAG_CONFLICT_TRUNCATE_ABOVE;
+                conflict = stamp;
+            } else if let Some(previous) = previous_conflict {
+                flags |= FLAG_CONFLICT_TRUNCATE_ABOVE;
+                conflict = previous.conflict;
+            }
+            let frame = encode_prepare_frame_with_stamp(entry, payload, stamp, conflict);
+            let frame_len = frame.len() as u64;
+            let off = self
+                .allocate_prepare_offset_at(sim_off, frame_len, cap, &batch_pinned)
+                .ok_or(StorageError::WalCapacityExceeded)?;
+            sim_off = off.saturating_add(frame_len);
+            let frame_len_u32 = frame.len() as u32;
+            batch_pinned.push((off, frame_len_u32));
+            let record = HeaderRecord {
+                slot: WalHeaderSlot {
+                    index: entry.index,
+                    term: entry.term,
+                    entry_hash: entry.entry_hash,
+                    parent_hash: entry.parent_hash,
+                    prepare_offset: off,
+                    prepare_len: frame_len_u32,
+                    payload_crc32c: crc32c(payload),
+                    segment_gen: stamp.generation,
+                    flags,
+                },
+                stamp,
+                conflict,
+            };
+            planned.push((record, frame));
         }
-        // Pass 2: Write ALL redundant headers to Ring 2 SECOND!
-        for hdr in staged_headers {
-            self.stage_header(hdr)?;
+
+        // Reserve suffix tombstone stamp upfront so no error can arise mid-flush.
+        let tombstone_stamp = if should_tombstone {
+            Some(next_write_stamp(&mut sim_gen, &mut sim_seq)?)
+        } else {
+            None
+        };
+
+        // Pass 1: Write ALL prepare frames to Ring 1 and sync Ring 1 BEFORE writing Ring 2!
+        for (rec, frame) in &planned {
+            self.write_prepares_checked(rec.slot.prepare_offset, frame)?;
         }
-        // P0-2 / Bug 4: Only tombstone tail slots on an authorized conflicting overwrite!
+        if let Err(e) = self.prepares.sync_data() {
+            self.sync_poisoned = true;
+            return Err(e);
+        }
+
+        // Pass 2: Write ALL redundant headers (and optional suffix tombstones) to Ring 2 and sync!
+        for (rec, _) in &planned {
+            self.stage_header(*rec)?;
+        }
+        if let Some(tomb_stamp) = tombstone_stamp {
+            self.write_suffix_tombstones_with_stamp(batch_max_entry.index, tomb_stamp)?;
+        }
+        if let Err(e) = self.headers.sync_data() {
+            self.sync_poisoned = true;
+            return Err(e);
+        }
+
+        // Commit in-memory cursor and live-slot map ONLY after both rings are durable.
+        self.segment_gen = sim_gen;
+        self.write_sequence = sim_seq;
+        self.next_prepare_offset = sim_off;
+        for (rec, _) in &planned {
+            self.slot_locations.insert(
+                rec.slot.index,
+                (rec.slot.prepare_offset, rec.slot.prepare_len),
+            );
+        }
         if should_tombstone {
-            self.stage_suffix_tombstones(batch_max_entry.index)?;
+            self.slot_locations
+                .retain(|&i, _| i <= batch_max_entry.index);
+            self.faulty_headers.retain(|&i| i <= batch_max_entry.index);
             self.highest_written_index = batch_max_entry.index;
         } else {
             self.highest_written_index = self.highest_written_index.max(batch_max_entry.index);
         }
-        self.sync_both_rings()
+
+        Ok(planned.last().map_or(0, |(rec, _)| rec.slot.prepare_offset))
     }
 
-    /// Writes Ring 1 (`wal_prepares`) then Ring 2 (`wal_headers`) without syncing yet.
+    /// Writes Ring 1 (`wal_prepares`) only and buffers the Ring 2 (`wal_headers`) update until
+    /// `sync_both_rings()` syncs Ring 1 first.
     /// Delegates to `stage_append_with_truncate(entry, payload, true)` for backwards compatibility.
     pub fn stage_append(&mut self, entry: EntryMeta, payload: &[u8]) -> Result<u64, StorageError> {
         self.stage_append_with_truncate(entry, payload, true)
     }
 
-    /// Writes Ring 1 (`wal_prepares`) then Ring 2 (`wal_headers`) without syncing yet.
+    /// Writes Ring 1 (`wal_prepares`) only without mutating Ring 2 (`wal_headers`) or live
+    /// `slot_locations` until `sync_both_rings()` syncs Ring 1 first, then writes and syncs Ring 2.
     ///
     /// When `truncate_suffix == false` (CTRL repair, idempotent duplicate `AppendReq`, or
     /// non-conflicting append), this never writes `FLAG_TRUNCATED` suffix tombstones even if
     /// headers above `entry.index` are unreadable. When `truncate_suffix == true`,
-    /// stages `FLAG_TRUNCATED` tombstones if overwriting a conflicting prior suffix.
+    /// schedules `FLAG_TRUNCATED` tombstones if overwriting a conflicting prior suffix.
     pub fn stage_append_with_truncate(
         &mut self,
         entry: EntryMeta,
@@ -355,55 +455,108 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         truncate_suffix: bool,
     ) -> Result<u64, StorageError> {
         self.check_not_poisoned()?;
-        let should_tombstone = truncate_suffix && self.needs_suffix_tombstone(entry);
-        let hdr = self.stage_prepare(entry, payload, should_tombstone)?;
-        self.stage_header(hdr)?;
-        if should_tombstone {
-            self.stage_suffix_tombstones(entry.index)?;
-            self.highest_written_index = entry.index;
-        } else {
-            self.highest_written_index = self.highest_written_index.max(entry.index);
-        }
-        Ok(hdr.slot.prepare_offset)
-    }
+        validate_prepare_payload(entry, payload)?;
 
-    fn stage_prepare(
-        &mut self,
-        entry: EntryMeta,
-        payload: &[u8],
-        truncate_suffix: bool,
-    ) -> Result<HeaderRecord, StorageError> {
-        let previous_conflict = self.read_header_record_at(entry.index).filter(|h| {
-            (h.slot.flags & FLAG_CONFLICT_TRUNCATE_ABOVE) != 0
-                && h.slot.term == entry.term
-                && h.slot.entry_hash == entry.entry_hash
-        });
-        let stamp = self.allocate_write_stamp()?;
-        let (offset, len, payload_crc) = self.write_prepare_frame(entry, payload, stamp)?;
+        let (mut sim_gen, mut sim_seq, sim_off, cur_highest, staged_pinned) =
+            if let Some(ref s) = self.staged {
+                let pinned: Vec<(u64, u32)> = s
+                    .ops
+                    .iter()
+                    .map(|(rec, _)| (rec.slot.prepare_offset, rec.slot.prepare_len))
+                    .collect();
+                (
+                    s.segment_gen,
+                    s.write_sequence,
+                    s.next_prepare_offset,
+                    s.highest_written_index,
+                    pinned,
+                )
+            } else {
+                (
+                    self.segment_gen,
+                    self.write_sequence,
+                    self.next_prepare_offset,
+                    self.highest_written_index,
+                    Vec::new(),
+                )
+            };
+
+        let should_tombstone =
+            truncate_suffix && entry.index < cur_highest && !self.preserves_existing_suffix(entry);
+        let previous_conflict = self
+            .staged
+            .as_ref()
+            .and_then(|s| {
+                s.ops
+                    .iter()
+                    .rev()
+                    .find(|(r, _)| r.slot.index == entry.index)
+                    .map(|(r, _)| *r)
+            })
+            .or_else(|| self.read_header_record_at(entry.index))
+            .filter(|h| {
+                (h.slot.flags & FLAG_CONFLICT_TRUNCATE_ABOVE) != 0
+                    && h.slot.term == entry.term
+                    && h.slot.entry_hash == entry.entry_hash
+            });
+
+        let stamp = next_write_stamp(&mut sim_gen, &mut sim_seq)?;
         let mut flags = FLAG_VALID;
         let mut conflict = WriteStamp::default();
-        if truncate_suffix {
+        if should_tombstone {
             flags |= FLAG_CONFLICT_TRUNCATE_ABOVE;
             conflict = stamp;
         } else if let Some(previous) = previous_conflict {
             flags |= FLAG_CONFLICT_TRUNCATE_ABOVE;
             conflict = previous.conflict;
         }
-        Ok(HeaderRecord {
+
+        let frame = encode_prepare_frame_with_stamp(entry, payload, stamp, conflict);
+        let frame_len = frame.len() as u64;
+        let off = self
+            .allocate_prepare_offset_at(sim_off, frame_len, self.prepares.len(), &staged_pinned)
+            .ok_or(StorageError::WalCapacityExceeded)?;
+        // Write ONLY Ring 1 here; Ring 2 headers and `slot_locations` wait until
+        // `sync_both_rings()` has durably synced Ring 1!
+        self.write_prepares_checked(off, &frame)?;
+
+        let frame_len_u32 = frame.len() as u32;
+        let record = HeaderRecord {
             slot: WalHeaderSlot {
                 index: entry.index,
                 term: entry.term,
                 entry_hash: entry.entry_hash,
                 parent_hash: entry.parent_hash,
-                prepare_offset: offset,
-                prepare_len: len,
-                payload_crc32c: payload_crc,
+                prepare_offset: off,
+                prepare_len: frame_len_u32,
+                payload_crc32c: crc32c(payload),
                 segment_gen: stamp.generation,
                 flags,
             },
             stamp,
             conflict,
-        })
+        };
+        let tomb_limit = should_tombstone.then_some(cur_highest);
+        let next_highest = if should_tombstone {
+            entry.index
+        } else {
+            cur_highest.max(entry.index)
+        };
+        let next_off = off.saturating_add(frame_len);
+
+        let batch = self.staged.get_or_insert_with(|| StagedWalBatch {
+            segment_gen: sim_gen,
+            write_sequence: sim_seq,
+            next_prepare_offset: next_off,
+            highest_written_index: next_highest,
+            ops: Vec::new(),
+        });
+        batch.segment_gen = sim_gen;
+        batch.write_sequence = sim_seq;
+        batch.next_prepare_offset = next_off;
+        batch.highest_written_index = next_highest;
+        batch.ops.push((record, tomb_limit));
+        Ok(off)
     }
 
     fn stage_header(&mut self, record: HeaderRecord) -> Result<(), StorageError> {
@@ -416,8 +569,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok(())
     }
 
-    /// Stages a CTRL `.faulty` slot repair into Ring 1 then Ring 2 without syncing yet.
-    /// Never writes suffix tombstones even when neighboring headers are unreadable.
+    /// Stages a CTRL `.faulty` slot repair into Ring 1 without touching Ring 2 until
+    /// `sync_both_rings()` syncs Ring 1 first. Never writes suffix tombstones.
     pub fn stage_repair(&mut self, entry: EntryMeta, payload: &[u8]) -> Result<u64, StorageError> {
         self.stage_append_with_truncate(entry, payload, false)
     }
@@ -461,8 +614,17 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
 
     /// Durably truncates the suffix in both rings so a stale blank header cannot
     /// bring back a retired prepare, including when the truncation keeps no entry.
+    /**
+     * @cc [owner:p404,label:durability] wal-tombstone-before-zero
+     * `truncate_suffix_above` verifies `retired.complete` and non-overlap with retained slots,
+     * writes and syncs Ring 2 `FLAG_TRUNCATED` tombstones first, and zeroes/syncs retired Ring 1
+     * prepare frames second so a crash between syncs never exposes valid headers pointing to
+     * zeroed prepares.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn truncate_suffix_above(&mut self, keep_upto: LogIndex) -> Result<(), StorageError> {
         self.check_not_poisoned()?;
+        self.check_no_unflushed_staged()?;
         if keep_upto < self.highest_written_index {
             let retired = self.scan_prepares(keep_upto, LogIndex::MAX);
             if !retired.complete {
@@ -498,6 +660,22 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     reason: "retired WAL prepare overlaps a retained entry",
                 });
             }
+            // Crash-atomic suffix truncation order:
+            // 1. Write and sync Ring 2 `FLAG_TRUNCATED` tombstones FIRST so a crash before
+            //    Ring 1 zeroing never leaves `FLAG_VALID` headers pointing to zeroed prepares.
+            // 2. Zero retired Ring 1 prepare ranges and sync Ring 1 SECOND so a later blank
+            //    tombstone cannot resurrect retired prepares.
+            let stamp = self.allocate_write_stamp()?;
+            if let Err(e) = self.write_suffix_tombstones_with_stamp(keep_upto, stamp) {
+                self.sync_poisoned = true;
+                return Err(e);
+            }
+            if let Err(e) = self.headers.sync_data() {
+                self.sync_poisoned = true;
+                return Err(e);
+            }
+            self.slot_locations.retain(|&i, _| i <= keep_upto);
+            self.faulty_headers.retain(|&i| i <= keep_upto);
             let zeros = [0; SECTOR_SIZE];
             for (mut offset, mut len) in retired_ranges {
                 while len != 0 {
@@ -508,24 +686,33 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     len -= count;
                 }
             }
-            if let Err(e) = self.stage_suffix_tombstones(keep_upto) {
+            if let Err(e) = self.prepares.sync_data() {
                 self.sync_poisoned = true;
                 return Err(e);
             }
-            self.sync_both_rings()?;
             self.highest_written_index = keep_upto;
         }
         Ok(())
     }
 
-    fn stage_suffix_tombstones(&mut self, keep_upto: LogIndex) -> Result<(), StorageError> {
-        let stamp = self.allocate_write_stamp()?;
+    fn write_suffix_tombstones_with_stamp(
+        &mut self,
+        keep_upto: LogIndex,
+        stamp: WriteStamp,
+    ) -> Result<(), StorageError> {
+        self.write_suffix_tombstones_up_to(keep_upto, self.highest_written_index, stamp)
+    }
+
+    fn write_suffix_tombstones_up_to(
+        &mut self,
+        keep_upto: LogIndex,
+        highest: LogIndex,
+        stamp: WriteStamp,
+    ) -> Result<(), StorageError> {
         // D-32: Bound tombstones strictly to `header_slots - 1` slots above `keep_upto` so
         // modulo header addressing NEVER wraps back onto and overwrites `keep_upto` itself!
         let max_tombstones = (self.header_slots as u64).saturating_sub(u64::from(keep_upto != 0));
-        let limit = self
-            .highest_written_index
-            .min(keep_upto.saturating_add(max_tombstones));
+        let limit = highest.min(keep_upto.saturating_add(max_tombstones));
         let mut idx = keep_upto.saturating_add(1);
         while idx <= limit {
             let prev_hdr = self.read_header_at(idx);
@@ -537,7 +724,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 prepare_offset: prev_hdr.map_or(0, |h| h.prepare_offset),
                 prepare_len: prev_hdr.map_or(0, |h| h.prepare_len),
                 payload_crc32c: 0,
-                segment_gen: self.segment_gen,
+                segment_gen: stamp.generation,
                 flags: FLAG_TRUNCATED,
             };
             let hdr_off = self.header_offset(idx);
@@ -550,8 +737,6 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             }
             idx += 1;
         }
-        self.slot_locations.retain(|&i, _| i <= keep_upto);
-        self.faulty_headers.retain(|&i| i <= keep_upto);
         Ok(())
     }
 
@@ -580,34 +765,97 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok(())
     }
 
-    /// Syncs Ring 1 (`wal_prepares`) followed by Ring 2 (`wal_headers`) via `sync_data()`.
-    /// Poisons the WAL handle on any sync error until `recover()`.
+    fn check_no_unflushed_staged(&self) -> Result<(), StorageError> {
+        if self.staged.is_some() {
+            return Err(StorageError::MalformedRecord {
+                reason: "unflushed staged WAL entries; call sync_both_rings() first",
+            });
+        }
+        Ok(())
+    }
+
+    /// Syncs Ring 1 (`wal_prepares`) first, then writes any staged Ring 2 (`wal_headers`)
+    /// headers/tombstones and syncs Ring 2 via `sync_data()`.
+    /// Commits in-memory slot state only after both rings succeed; poisons the WAL handle on error.
     pub fn sync_both_rings(&mut self) -> Result<(), StorageError> {
         self.check_not_poisoned()?;
+
+        // Reserve any tombstone stamps BEFORE writing or syncing so stamp overflow fails cleanly.
+        let mut staged = self.staged.take();
+        let mut tomb_stamps: Vec<Option<(LogIndex, WriteStamp)>> = Vec::new();
+        if let Some(ref mut s) = staged {
+            for (_, tomb_limit) in &s.ops {
+                if let Some(limit) = *tomb_limit {
+                    let st = match next_write_stamp(&mut s.segment_gen, &mut s.write_sequence) {
+                        Ok(st) => st,
+                        Err(e) => {
+                            self.staged = staged;
+                            return Err(e);
+                        }
+                    };
+                    tomb_stamps.push(Some((limit, st)));
+                } else {
+                    tomb_stamps.push(None);
+                }
+            }
+        }
+
+        // Pass 1: Sync Ring 1 (`wal_prepares`) strictly BEFORE touching Ring 2 (`wal_headers`)!
         if let Err(e) = self.prepares.sync_data() {
             self.sync_poisoned = true;
             return Err(e);
         }
+
+        // Pass 2: Write staged Ring 2 headers + optional suffix tombstones and sync Ring 2!
+        if let Some(ref s) = staged {
+            for ((rec, _), tomb) in s.ops.iter().zip(tomb_stamps.iter()) {
+                self.stage_header(*rec)?;
+                if let Some((limit, st)) = *tomb {
+                    self.write_suffix_tombstones_up_to(rec.slot.index, limit, st)?;
+                }
+            }
+        }
         if let Err(e) = self.headers.sync_data() {
             self.sync_poisoned = true;
             return Err(e);
+        }
+
+        // Pass 3: Commit in-memory state ONLY after both rings are durable.
+        if let Some(s) = staged {
+            self.segment_gen = s.segment_gen;
+            self.write_sequence = s.write_sequence;
+            self.next_prepare_offset = s.next_prepare_offset;
+            for (rec, tomb_limit) in s.ops {
+                self.slot_locations.insert(
+                    rec.slot.index,
+                    (rec.slot.prepare_offset, rec.slot.prepare_len),
+                );
+                self.faulty_headers.remove(&rec.slot.index);
+                if tomb_limit.is_some() {
+                    self.slot_locations.retain(|&i, _| i <= rec.slot.index);
+                    self.faulty_headers.retain(|&i| i <= rec.slot.index);
+                }
+            }
+            self.highest_written_index = s.highest_written_index;
         }
         Ok(())
     }
 
     /// Repairs a CTRL `.faulty` slot with a peer-supplied hash-verified entry + payload,
     /// clearing `FLAG_FAULTY_INVALID` without truncating intact suffix entries above `entry.index`,
-    /// and syncing both rings.
+    /// syncing Ring 1 before writing and syncing Ring 2.
     pub fn repair_slot(&mut self, entry: EntryMeta, payload: &[u8]) -> Result<(), StorageError> {
-        let _ = self.stage_repair(entry, payload)?;
-        self.sync_both_rings()?;
+        let _ = self.append_and_sync_with_truncate(entry, payload, false)?;
         Ok(())
     }
 
     /// Writes an explicit CTRL `FLAG_FAULTY_INVALID` marker into `wal_headers` for `index`
-    /// so a reboot never misclassifies the corrupt slot as a clean torn tail!
+    /// with a fresh monotonic `WriteStamp` so a reboot never misclassifies the corrupt slot
+    /// as a clean torn tail or `PriorWrap` behind an earlier tombstone.
     pub fn mark_header_faulty(&mut self, index: LogIndex, term: Term) -> Result<(), StorageError> {
         self.check_not_poisoned()?;
+        self.check_no_unflushed_staged()?;
+        let stamp = self.allocate_write_stamp()?;
         let hdr = WalHeaderSlot {
             index,
             term,
@@ -616,11 +864,11 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             prepare_offset: 0,
             prepare_len: 0,
             payload_crc32c: 0,
-            segment_gen: self.segment_gen,
+            segment_gen: stamp.generation,
             flags: FLAG_FAULTY_INVALID,
         };
         let hdr_off = self.header_offset(index);
-        let encoded = hdr.encode();
+        let encoded = hdr.encode_with_stamps(stamp.sequence, WriteStamp::default());
         self.write_headers_checked(hdr_off, &encoded)?;
         if let Err(e) = self.headers.sync_data() {
             self.sync_poisoned = true;
@@ -628,6 +876,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         }
         self.slot_locations.remove(&index);
         self.faulty_headers.insert(index);
+        self.highest_written_index = self.highest_written_index.max(index);
         Ok(())
     }
 
@@ -637,6 +886,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     /// bumps `segment_gen`, and never calls `unlink`!).
     pub fn recycle_upto(&mut self, upto_index: LogIndex) -> Result<u64, StorageError> {
         self.check_not_poisoned()?;
+        self.check_no_unflushed_staged()?;
         let evicted: Vec<LogIndex> = self
             .slot_locations
             .keys()
@@ -682,18 +932,40 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Ok(self.segment_gen)
     }
 
-    /// Reads the intact payload for `index` from `wal_prepares`, verifying CRC32C.
+    /// Reads the intact payload for `index` from `wal_prepares`, verifying CRC32C,
+    /// `EntryMeta::index`, payload digest, and cross-checking against any valid Ring 2 header
+    /// to reject misdirected reads.
     pub fn read_payload(&self, index: LogIndex) -> Result<Option<Vec<u8>>, StorageError> {
         let Some(&(off, len)) = self.slot_locations.get(&index) else {
             return Ok(None);
         };
         let mut raw = vec![0u8; len as usize];
         self.prepares.read_at(off, &mut raw)?;
-        let Some((_meta, payload, _gen)) = decode_prepare_frame(&raw) else {
+        let Some((meta, payload, _gen)) = decode_prepare_frame(&raw) else {
             return Err(StorageError::MalformedRecord {
                 reason: "prepare CRC or header mismatch",
             });
         };
+        if meta.index != index
+            || payload.len() != (meta.payload_bytes as usize)
+            || (!payload.is_empty() && payload_digest_128(&payload) != meta.payload_digest)
+        {
+            return Err(StorageError::MalformedRecord {
+                reason: "prepare metadata or digest disagrees with requested slot",
+            });
+        }
+        if let Some(h) = self
+            .read_header_at(index)
+            .filter(|h| is_valid_header_flags(h.flags))
+            && (h.term != meta.term
+                || h.entry_hash != meta.entry_hash
+                || h.parent_hash != meta.parent_hash
+                || h.payload_crc32c != crc32c(&payload))
+        {
+            return Err(StorageError::MalformedRecord {
+                reason: "prepare frame disagrees with Ring 2 header (misdirected read)",
+            });
+        }
         Ok(Some(payload))
     }
 
@@ -702,6 +974,14 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     /// - Enforces TigerBeetle PR `#2711` view-mismatch detection (`header.term != prepare.term` -> `.faulty`).
     /// - Enforces PR `#1951` hash-chain continuity across intact slots & `anchor`.
     /// - NEVER silently truncates a corrupt prefix or ambiguous slot!
+    ///
+    /**
+     * @cc [owner:p404,label:durability] wal-ctrl-non-truncation
+     * `TwoRingWal::recover` never silently truncates a corrupt prefix, a view-mismatched header,
+     * or a `CorruptHeader` appearing after a valid header past a superseded tombstone; only proven
+     * torn tails and provably stale pre-conflict/pre-snapshot suffixes are truncated.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn recover(
         &mut self,
         anchor: SnapshotAnchor,
@@ -714,18 +994,20 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let mut faulty_indices = Vec::new();
         self.slot_locations.clear();
         self.faulty_headers.clear();
+        self.staged = None;
         self.sync_poisoned = false;
 
         // Read the full live header window. A stamped header beyond a tombstone
         // can prove that the tombstone itself was returned by a stale sector read.
         let scan_limit = self.header_slots.min(MAX_LOG_WINDOW);
         let mut decoded_headers = Vec::with_capacity(scan_limit);
-        let mut live_intervals = Vec::new();
+        let mut live_intervals: Vec<(LogIndex, u64, u32)> = Vec::new();
         let mut highest_seen_idx = anchor.index;
         let mut last_valid_prepare_idx = anchor.index;
         let mut highest_prepare_end = 0;
         let mut cursor_stamp = WriteStamp::default();
         let mut header_fence: Option<WriteStamp> = None;
+        let mut past_fence_valid = false;
 
         for step in 1..=scan_limit {
             let Some(idx) = anchor.index.checked_add(step as u64) else {
@@ -746,10 +1028,12 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 if h.index == idx && h.flags & FLAG_TRUNCATED != 0 {
                     header_fence =
                         Some(header_fence.map_or(record.stamp, |fence| fence.max(record.stamp)));
+                    past_fence_valid = false;
                     HeaderScan::Truncated(record)
                 } else if h.index == idx {
                     if header_fence.is_none_or(|fence| record.stamp.is_after(fence)) {
                         highest_seen_idx = idx;
+                        past_fence_valid = true;
                         let end = h.prepare_offset.saturating_add(h.prepare_len as u64);
                         if h.prepare_len > 0 && end <= self.prepares.len() {
                             if record.stamp.is_after(cursor_stamp) {
@@ -763,7 +1047,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                                 }
                             }
                             last_valid_prepare_idx = idx;
-                            live_intervals.push((h.prepare_offset, h.prepare_len));
+                            live_intervals.push((idx, h.prepare_offset, h.prepare_len));
                         }
                         HeaderScan::Valid(record)
                     } else {
@@ -778,7 +1062,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             } else {
                 HeaderScan::CorruptHeader
             };
-            if matches!(scan, HeaderScan::CorruptHeader) && header_fence.is_none() {
+            if matches!(scan, HeaderScan::CorruptHeader)
+                && (header_fence.is_none() || past_fence_valid)
+            {
                 highest_seen_idx = idx;
             }
             decoded_headers.push((idx, scan));
@@ -798,6 +1084,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let mut prev_hash_known = true;
         let mut max_intact_term = anchor.term;
         let mut prev_conflict = None;
+        let mut active_conflict_fence: Option<WriteStamp> = None;
         let mut gap_fence: Option<WriteStamp> = None;
         let mut chain_broken_suffix = false;
         let mut truncated_stale_suffix = false;
@@ -825,15 +1112,22 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 };
                 if let Replacement::Intact(candidate) = replacement {
                     let len = candidate.len as u32;
-                    live_intervals.push((candidate.offset, len));
+                    // Drop the replaced stale header's old Ring 1 interval before recording the
+                    // replacement interval so wrapped headerless tail prepares are never masked.
+                    live_intervals.retain(|&(i, _, _)| i != idx);
+                    live_intervals.push((idx, candidate.offset, len));
                     if candidate.stamp.is_after(cursor_stamp) {
                         highest_prepare_end = candidate.offset + candidate.len;
                         cursor_stamp = candidate.stamp;
                     }
-                    // A repair may write this entry after its existing successors.
-                    // Preserve an explicit conflict fence only for the same entry.
-                    let replacement_conflict =
-                        conflict.filter(|_| candidate.meta.entry_hash == h.entry_hash);
+                    // Preserve conflict-truncation boundaries recorded directly in Ring 1 (or on
+                    // the matching Ring 2 header during repair) so healed lower-term conflicts
+                    // still truncate stale higher-term suffixes!
+                    let replacement_conflict = if candidate.conflict.sequence != 0 {
+                        Some(candidate.conflict)
+                    } else {
+                        conflict.filter(|_| candidate.meta.entry_hash == h.entry_hash)
+                    };
                     if let Some(p) = self.heal_prepare_header(candidate, replacement_conflict) {
                         log.push_new(p.meta, local_boot_ts).map_err(|_| {
                             StorageError::MalformedRecord {
@@ -846,6 +1140,10 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                         prev_hash_known = true;
                         max_intact_term = p.meta.term;
                         prev_conflict = replacement_conflict;
+                        if let Some(c) = replacement_conflict {
+                            active_conflict_fence =
+                                Some(active_conflict_fence.map_or(c, |f| f.max(c)));
+                        }
                         gap_fence = None;
                         continue;
                     }
@@ -855,7 +1153,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 // the replacement could not be verified or healed.
                 let use_header = matches!(replacement, Replacement::Unchanged);
                 if use_header && h.flags & FLAG_FAULTY_INVALID != 0 {
-                    if !chain_broken_suffix && h.term != 0 && h.entry_hash != 0 {
+                    if !chain_broken_suffix && h.term != 0 {
                         pin = (h.term, h.entry_hash);
                         next_conflict = conflict;
                     }
@@ -874,23 +1172,34 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     let chain_ok =
                         !chain_broken_suffix && (!prev_hash_known || h.parent_hash == prev_hash);
                     let term_ok = h.term >= max_intact_term;
-                    let stale = idx > anchor.index.saturating_add(1)
+                    let overwritten_by_other_slot =
+                        prepare.as_ref().is_some_and(|p| p.meta.index != h.index);
+                    let conflict_fence = prev_conflict.max(active_conflict_fence);
+                    let fenced_by_conflict = active_conflict_fence.is_some_and(|f| {
+                        f.sequence != 0 && record.stamp.sequence != 0 && !record.stamp.is_after(f)
+                    });
+                    let stale = (idx > anchor.index.saturating_add(1) || !term_ok)
                         && prev_hash_known
-                        && (complete || prepare.is_none())
-                        && (!term_ok || (prev_conflict.is_some() && !chain_ok));
+                        && (complete || prepare.is_none() || overwritten_by_other_slot)
+                        && (!term_ok
+                            || ((prev_conflict.is_some() || fenced_by_conflict) && !chain_ok));
                     if stale
                         && !later_replacement(
                             &decoded_headers,
                             position,
                             max_intact_term,
-                            prev_conflict,
+                            conflict_fence,
                         )
                     {
+                        live_intervals.retain(|&(i, _, _)| i < idx);
                         truncated_stale_suffix = true;
                         break;
                     }
                     let fenced = gap_fence
                         .is_some_and(|fence| fence.sequence != 0 && !record.stamp.is_after(fence));
+                    if stale || fenced {
+                        live_intervals.retain(|&(i, _, _)| i != idx);
+                    }
 
                     if !stale && !fenced {
                         if prev_hash_known && !chain_ok {
@@ -917,6 +1226,10 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                             prev_hash_known = true;
                             max_intact_term = h.term;
                             prev_conflict = conflict;
+                            if let Some(c) = conflict {
+                                active_conflict_fence =
+                                    Some(active_conflict_fence.map_or(c, |f| f.max(c)));
+                            }
                             gap_fence = None;
                             continue;
                         }
@@ -939,6 +1252,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             prev_hash_known = hash != 0;
             max_intact_term = max_intact_term.max(term);
             prev_conflict = next_conflict;
+            if let Some(c) = next_conflict {
+                active_conflict_fence = Some(active_conflict_fence.map_or(c, |f| f.max(c)));
+            }
         }
 
         // D-33: Advance past intact prepares whose tail headers are corrupt, so a later
@@ -956,7 +1272,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 .into_iter()
                 .flatten()
                 .filter(|p| {
-                    !interval_overlaps_any(&live_intervals, p.offset, p.len)
+                    !tagged_interval_overlaps_any(&live_intervals, p.offset, p.len)
                         && if p.stamp.sequence == 0 {
                             p.offset == highest_prepare_end || p.offset == 0
                         } else {
@@ -969,21 +1285,36 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 if p.stamp.sequence != 0 {
                     cursor_stamp = p.stamp;
                 }
-                live_intervals.push((p.offset, p.len as u32));
+                live_intervals.push((idx, p.offset, p.len as u32));
             }
         }
 
         if !truncated_stale_suffix && !chain_broken_suffix {
-            let fence = prev_conflict.max(gap_fence);
+            // A `FLAG_TRUNCATED` tombstone at index `k` only fences prepares at indices `>= k`,
+            // never at lower indices `< k` (whose own conflict write has an earlier stamp than
+            // its suffix tombstone at `k = conflict_idx + 1`).
+            let mut tail_header_fence: Option<WriteStamp> = decoded_headers
+                .iter()
+                .filter(|&&(h_idx, _)| h_idx <= highest_seen_idx)
+                .filter_map(|&(_, scan)| match scan {
+                    HeaderScan::Truncated(rec) => Some(rec.stamp),
+                    _ => None,
+                })
+                .max();
             for &(idx, scan) in decoded_headers
                 .iter()
                 .filter(|(idx, _)| *idx > highest_seen_idx)
             {
                 let tombstone = match scan {
                     HeaderScan::Blank | HeaderScan::PriorWrap => None,
-                    HeaderScan::Truncated(record) => Some(record),
+                    HeaderScan::Truncated(record) => {
+                        tail_header_fence =
+                            Some(tail_header_fence.map_or(record.stamp, |f| f.max(record.stamp)));
+                        Some(record)
+                    }
                     HeaderScan::Valid(_) | HeaderScan::CorruptHeader => break,
                 };
+                let fence = prev_conflict.max(gap_fence).max(tail_header_fence);
                 let candidates = catalog
                     .by_index
                     .get(&idx)
@@ -995,14 +1326,15 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 let mut damaged = catalog.damaged_at(idx).filter(|p| {
                     survives_fence(p.stamp, fence)
                         && tombstone.is_none_or(|t| survives_fence(p.stamp, Some(t.stamp)))
-                        && !interval_overlaps_any(&live_intervals, p.offset, p.len)
+                        && !tagged_interval_overlaps_any(&live_intervals, p.offset, p.len)
                 });
                 let linked = candidates.clone().filter(|p| {
                     p.meta.term >= max_intact_term
                         && (!prev_hash_known || p.meta.parent_hash == prev_hash)
                 });
-                let overlaps =
-                    |p: &PrepareLocation| interval_overlaps_any(&live_intervals, p.offset, p.len);
+                let overlaps = |p: &PrepareLocation| {
+                    tagged_interval_overlaps_any(&live_intervals, p.offset, p.len)
+                };
                 let Some(first) = linked.clone().find(|p| !overlaps(p)) else {
                     if max_inflight_writes > 0
                         && [highest_prepare_end, 0].into_iter().any(|offset| {
@@ -1047,11 +1379,12 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     || !catalog.complete;
 
                 let mut adopted = false;
+                let tail_conflict = (first.conflict.sequence != 0).then_some(first.conflict);
                 if prev_hash_known
                     && !ambiguous
                     && first.meta.term != 0
                     && first.meta.entry_hash != 0
-                    && let Some(p) = self.heal_prepare_header(first, None)
+                    && let Some(p) = self.heal_prepare_header(first, tail_conflict)
                 {
                     log.push_new(p.meta, local_boot_ts).map_err(|_| {
                         StorageError::MalformedRecord {
@@ -1060,7 +1393,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     })?;
                     self.slot_locations
                         .insert(idx, (first.offset, first.len as u32));
-                    live_intervals.push((first.offset, first.len as u32));
+                    live_intervals.push((idx, first.offset, first.len as u32));
                     payloads.insert(idx, p.payload);
                     prev_hash = p.meta.entry_hash;
                     max_intact_term = p.meta.term;
@@ -1095,7 +1428,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
 
         self.faulty_headers.extend(faulty_indices.iter().copied());
         self.next_prepare_offset = highest_prepare_end;
-        self.highest_written_index = log.last_index();
+        self.highest_written_index = log.last_index().max(highest_seen_idx);
 
         Ok(WalRecoveryReport {
             log,
@@ -1132,10 +1465,17 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 },
         };
         let raw = header.encode_with_stamps(p.stamp.sequence, conflict.unwrap_or_default());
-        self.headers
+        if self
+            .headers
             .write_at(self.header_offset(header.index), &raw)
-            .ok()?;
-        self.headers.sync_data().ok()?;
+            .is_err()
+        {
+            return None;
+        }
+        if self.headers.sync_data().is_err() {
+            self.sync_poisoned = true;
+            return None;
+        }
         Some(p)
     }
 
@@ -1181,12 +1521,20 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let Some(sequence) = read_u32(&raw, 136) else {
             return Ok(None);
         };
+        let (conflict_gen, conflict_seq) = match (read_u64(&raw, 140), read_u32(&raw, 148)) {
+            (Some(g), Some(s)) => (g, s),
+            _ => return Ok(None),
+        };
         Ok(Some(PrepareFrame {
             meta,
             payload,
             stamp: WriteStamp {
                 generation,
                 sequence,
+            },
+            conflict: WriteStamp {
+                generation: conflict_gen,
+                sequence: conflict_seq,
             },
         }))
     }
@@ -1263,6 +1611,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                                 PrepareLocation {
                                     meta: frame.meta,
                                     stamp: frame.stamp,
+                                    conflict: frame.conflict,
                                     offset,
                                     len: prefix.len,
                                 },
@@ -1288,16 +1637,16 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         index: LogIndex,
         fence: Option<WriteStamp>,
         tombstone: Option<HeaderRecord>,
-        live_intervals: &[(u64, u32)],
+        live_intervals: &[(LogIndex, u64, u32)],
     ) -> bool {
         let min_len = (PREPARE_PREFIX_SIZE + 4) as u64;
         offset.saturating_add(min_len) <= self.prepares.len()
-            && !interval_overlaps_any(live_intervals, offset, min_len)
+            && !tagged_interval_overlaps_any(live_intervals, offset, min_len)
             && self.prepare_prefix(offset).is_some_and(|prefix| {
                 prefix.index == index
                     && survives_fence(prefix.stamp, fence)
                     && tombstone.is_none_or(|t| t.stamp.sequence == 0 || prefix.stamp > t.stamp)
-                    && !interval_overlaps_any(live_intervals, offset, prefix.len)
+                    && !tagged_interval_overlaps_any(live_intervals, offset, prefix.len)
                     && matches!(self.read_prepare_checked(offset, prefix.len), Ok(None))
             })
     }
@@ -1310,48 +1659,26 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         })
     }
 
-    fn allocate_prepare_offset(&self, frame_len: u64, cap: u64) -> Option<u64> {
-        let tail = self.next_prepare_offset;
-        if tail.saturating_add(frame_len) <= cap && !self.overlaps_live_slot(tail, frame_len) {
+    fn allocate_prepare_offset_at(
+        &self,
+        tail: u64,
+        frame_len: u64,
+        cap: u64,
+        extra_pinned: &[(u64, u32)],
+    ) -> Option<u64> {
+        if tail.saturating_add(frame_len) <= cap
+            && !self.overlaps_live_slot(tail, frame_len)
+            && !interval_overlaps_any(extra_pinned, tail, frame_len)
+        {
             return Some(tail);
         }
-        if frame_len <= cap && !self.overlaps_live_slot(0, frame_len) {
+        if frame_len <= cap
+            && !self.overlaps_live_slot(0, frame_len)
+            && !interval_overlaps_any(extra_pinned, 0, frame_len)
+        {
             return Some(0);
         }
         None
-    }
-
-    /*
-     * `write_prepare_frame` rejects (`MalformedRecord`) any payload whose byte length
-     * disagrees with `entry.payload_bytes` or (for non-empty payloads) whose 128-bit digest
-     * disagrees with `entry.payload_digest` before writing to Ring 1.
-     */
-    fn write_prepare_frame(
-        &mut self,
-        entry: EntryMeta,
-        payload: &[u8],
-        stamp: WriteStamp,
-    ) -> Result<(u64, u32, u32), StorageError> {
-        if payload.len() != (entry.payload_bytes as usize) {
-            return Err(StorageError::MalformedRecord {
-                reason: "payload length disagrees with EntryMeta::payload_bytes",
-            });
-        }
-        if !payload.is_empty() && payload_digest_128(payload) != entry.payload_digest {
-            return Err(StorageError::MalformedRecord {
-                reason: "payload digest disagrees with EntryMeta::payload_digest",
-            });
-        }
-        let frame = encode_prepare_frame_with_stamp(entry, payload, stamp);
-        let frame_len = frame.len() as u64;
-        let off = self
-            .allocate_prepare_offset(frame_len, self.prepares.len())
-            .ok_or(StorageError::WalCapacityExceeded)?;
-        self.write_prepares_checked(off, &frame)?;
-        self.next_prepare_offset = off.saturating_add(frame_len);
-        self.slot_locations
-            .insert(entry.index, (off, frame.len() as u32));
-        Ok((off, frame.len() as u32, crc32c(payload)))
     }
 
     /// Borrows the prepare device.
@@ -1397,6 +1724,7 @@ struct PrepareFrame {
     meta: EntryMeta,
     payload: Vec<u8>,
     stamp: WriteStamp,
+    conflict: WriteStamp,
 }
 
 impl PrepareFrame {
@@ -1410,6 +1738,7 @@ impl PrepareFrame {
 struct PrepareLocation {
     meta: EntryMeta,
     stamp: WriteStamp,
+    conflict: WriteStamp,
     offset: u64,
     len: u64,
 }
@@ -1530,9 +1859,50 @@ fn later_replacement(
     })
 }
 
+fn next_write_stamp(
+    segment_gen: &mut u64,
+    write_sequence: &mut u32,
+) -> Result<WriteStamp, StorageError> {
+    if *write_sequence == u32::MAX {
+        *segment_gen = segment_gen
+            .checked_add(1)
+            .ok_or(StorageError::MalformedRecord {
+                reason: "WAL write generation exhausted",
+            })?;
+        *write_sequence = 0;
+    }
+    *write_sequence += 1;
+    Ok(WriteStamp {
+        generation: *segment_gen,
+        sequence: *write_sequence,
+    })
+}
+
+fn validate_prepare_payload(entry: EntryMeta, payload: &[u8]) -> Result<(), StorageError> {
+    if payload.len() != (entry.payload_bytes as usize) {
+        return Err(StorageError::MalformedRecord {
+            reason: "payload length disagrees with EntryMeta::payload_bytes",
+        });
+    }
+    if !payload.is_empty() && payload_digest_128(payload) != entry.payload_digest {
+        return Err(StorageError::MalformedRecord {
+            reason: "payload digest disagrees with EntryMeta::payload_digest",
+        });
+    }
+    Ok(())
+}
+
 fn interval_overlaps_any(intervals: &[(u64, u32)], start: u64, len: u64) -> bool {
     let end = start.saturating_add(len);
     intervals.iter().any(|&(live_off, live_len)| {
+        let live_end = live_off.saturating_add(live_len as u64);
+        start < live_end && live_off < end
+    })
+}
+
+fn tagged_interval_overlaps_any(intervals: &[(LogIndex, u64, u32)], start: u64, len: u64) -> bool {
+    let end = start.saturating_add(len);
+    intervals.iter().any(|&(_, live_off, live_len)| {
         let live_end = live_off.saturating_add(live_len as u64);
         start < live_end && live_off < end
     })
@@ -1586,10 +1956,16 @@ pub fn encode_prepare_frame(entry: EntryMeta, payload: &[u8], segment_gen: u64) 
             generation: segment_gen,
             sequence: 0,
         },
+        WriteStamp::default(),
     )
 }
 
-fn encode_prepare_frame_with_stamp(entry: EntryMeta, payload: &[u8], stamp: WriteStamp) -> Vec<u8> {
+fn encode_prepare_frame_with_stamp(
+    entry: EntryMeta,
+    payload: &[u8],
+    stamp: WriteStamp,
+    conflict: WriteStamp,
+) -> Vec<u8> {
     let total = PREPARE_PREFIX_SIZE + payload.len() + 4;
     let mut out = vec![0u8; total];
     if let Some(m) = out.get_mut(..8) {
@@ -1621,6 +1997,8 @@ fn encode_prepare_frame_with_stamp(entry: EntryMeta, payload: &[u8], stamp: Writ
     write_u16(&mut out, 132, v_new);
     write_u16(&mut out, 134, learners);
     write_u32(&mut out, 136, stamp.sequence);
+    write_u64(&mut out, 140, conflict.generation);
+    write_u32(&mut out, 148, conflict.sequence);
 
     if let Some(dst) = out.get_mut(PREPARE_PREFIX_SIZE..PREPARE_PREFIX_SIZE + payload.len()) {
         dst.copy_from_slice(payload);

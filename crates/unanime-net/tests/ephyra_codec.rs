@@ -201,3 +201,15 @@ fn ephyra_disjoint_term_and_failover_rank(pair: DistinctVoterPair) {
     let rb = failover_rank(pair.node_b, pair.base_a, voters);
     assert_ne!(ra, rb, "distinct voters got identical failover_rank");
 }
+
+#[test]
+#[should_panic(expected = "negative control: colliding terms")]
+fn neg_control_ephyra_catches_term_collision() {
+    let cfg = ephyra::Config::default().seed(0xE0F1_A001).tests(32);
+    let report = ephyra::check(&cfg, distinct_voter_pairs(), |pair: DistinctVoterPair| {
+        let ta = pair.base_a.saturating_add(1);
+        let tb = pair.base_a.saturating_add(1);
+        assert_ne!(ta, tb, "negative control: colliding terms");
+    });
+    report.assert_passed();
+}

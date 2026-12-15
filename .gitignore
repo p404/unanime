@@ -8,3 +8,4 @@ states/
 *.log
 *.ndjson
 *.profraw
+.ephyra/

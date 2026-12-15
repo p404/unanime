@@ -145,6 +145,9 @@ pub struct CtrlQueryState {
     pub nack_peers: NodeSet,
     /// Peers that returned `Faulty`.
     pub faulty_peers: NodeSet,
+    /// Minimum suffix term floor under which `nack_peers` were collected; any increase
+    /// invalidates prior NACKs collected under an older lower floor.
+    pub min_term: Term,
 }
 
 /// Volatile state reset cleanly on `crash_recover`.
@@ -718,6 +721,16 @@ pub const fn log_at_least_as_up_to_date(t1: Term, i1: LogIndex, t2: Term, i2: Lo
  * in `LocalMonotonic` mode it returns `NoLease` for inherited prior-term commits (`commit_term != staged_term`);
  * in `BoundedUncertainty` mode it returns `LimboBlocked` if `key` overlaps `(commit_index, last_prior_term_index]`.
  */
+/**
+ * @cc [owner:p404,label:safety] lease-guard-read-fence
+ * `authorize_read` returns `ReadAuth::NoLease` whenever halted, removed, non-leader, unsynced
+ * (`persisted.term != staged_term`), after `EndLease` proposed/committed in `staged_term`, on
+ * `commit_index == 0`, on expired lease, or in Mode A when inheriting from a term terminated by
+ * `EndLease` (`commit_term <= end_lease_committed_term` or `EntryKind::EndLease`), or in Mode B
+ * when `commit_term != staged_term`; in Mode A inherited reads, keys overlapping the limbo region
+ * `(commit_index, last_prior_term_index]` return `ReadAuth::LimboBlocked`.
+ */
+#[allow(rustdoc::broken_intra_doc_links)]
 pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> ReadAuth {
     if state.volatile.halted.is_some() || state.volatile.removal_latch {
         return ReadAuth::NoLease;
@@ -777,6 +790,18 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
                     read_index: commit_idx,
                 };
             }
+            // Never inherit a Mode A read lease from a term whose lease was terminated
+            // by a committed `EndLease`, or directly from an `EndLease` entry itself.
+            if state.volatile.end_lease_committed_term > 0
+                && commit_term <= state.volatile.end_lease_committed_term
+            {
+                return ReadAuth::NoLease;
+            }
+            if let Some(commit_entry) = state.volatile.vol_log.get(commit_idx)
+                && matches!(commit_entry.kind, EntryKind::EndLease)
+            {
+                return ReadAuth::NoLease;
+            }
             // Inherited lease: check limbo region (commit_index, last_prior_term_index]
             #[cfg(feature = "fault-injection")]
             if state.mutants.ignore_limbo_region {
@@ -835,6 +860,14 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
  * Once `state.volatile.halted` is `Some(_)`, `step` emits zero effects and performs zero
  * state transitions (fail-closed halt on unrecoverable CTRL corruption or hash-chain break).
  */
+/**
+ * @cc [owner:p404,label:safety] halt-and-persist-before-send
+ * Once `state.volatile.halted` is `Some(_)`, `step` emits zero effects and performs zero
+ * transitions. While running, no `VoteReq`, `VoteResp`, or `AppendResp(success: true)` leaves
+ * before its backing `HardState` or `Wal` persistence barrier completes, and WAL acks never
+ * advance past a `.faulty` predecessor slot.
+ */
+#[allow(rustdoc::broken_intra_doc_links)]
 pub fn step(state: &mut NodeState, input: Input) -> StepEffects {
     let mut out = StepEffects::new();
     if state.volatile.halted.is_some() {
@@ -1004,13 +1037,23 @@ fn flush_pending_sends_after_hardstate(
     acked_id: PersistId,
     out: &mut StepEffects,
 ) {
+    let block_elections = bool_or(
+        state.volatile.role == Role::RecoveringHead,
+        state
+            .persisted
+            .log
+            .has_faulty_above(state.volatile.commit_index),
+    );
     let old_len = state.volatile.pending_sends_len;
     let mut kept_len = 0usize;
     let mut i = 0;
     while i < old_len {
         let ps = state.volatile.pending_sends[i];
         let barrier_met = hardstate_barrier_met(ps.persist_id, acked_id);
-        if barrier_met && state.persisted.term >= ps.min_persisted_term {
+        let is_election_msg = matches!(ps.msg, NetMsg::VoteReq { .. } | NetMsg::VoteResp { .. });
+        if block_elections && is_election_msg {
+            // Drop queued vote messages once the replica enters recovery with an uncommitted faulty slot.
+        } else if barrier_met && state.persisted.term >= ps.min_persisted_term {
             emit_pending_send(ps, out);
         } else {
             if kept_len != i {
@@ -1087,6 +1130,90 @@ fn drop_pending_sends_exact(state: &mut NodeState, stale_id: PersistId) {
     state.volatile.pending_sends_len = kept_len;
 }
 
+/// Drops queued `VoteReq`/`VoteResp` sends (when entering `RecoveringHead` on corruption).
+fn drop_pending_election_sends(state: &mut NodeState) {
+    let old_len = state.volatile.pending_sends_len;
+    let mut kept_len = 0usize;
+    let mut i = 0;
+    while i < old_len {
+        let ps = state.volatile.pending_sends[i];
+        let is_election = matches!(ps.msg, NetMsg::VoteReq { .. } | NetMsg::VoteResp { .. });
+        if !is_election {
+            if kept_len != i {
+                state.volatile.pending_sends[kept_len] = ps;
+            }
+            kept_len += 1;
+        }
+        i += 1;
+    }
+    let mut z = kept_len;
+    while z < old_len {
+        state.volatile.pending_sends[z] = PendingSend::EMPTY;
+        z += 1;
+    }
+    state.volatile.pending_sends_len = kept_len;
+}
+
+/// Drops queued positive `AppendResp` sends covering `match_idx >= corrupt_index`.
+fn drop_pending_append_acks_from(state: &mut NodeState, corrupt_index: LogIndex) {
+    let old_len = state.volatile.pending_sends_len;
+    let mut kept_len = 0usize;
+    let mut i = 0;
+    while i < old_len {
+        let ps = state.volatile.pending_sends[i];
+        let blocked = matches!(
+            ps.msg,
+            NetMsg::AppendResp {
+                success: true,
+                match_idx,
+                ..
+            } if match_idx >= corrupt_index
+        );
+        if !blocked {
+            if kept_len != i {
+                state.volatile.pending_sends[kept_len] = ps;
+            }
+            kept_len += 1;
+        }
+        i += 1;
+    }
+    let mut z = kept_len;
+    while z < old_len {
+        state.volatile.pending_sends[z] = PendingSend::EMPTY;
+        z += 1;
+    }
+    state.volatile.pending_sends_len = kept_len;
+}
+
+/// Computes the minimum responder term strictly required for a CTRL NACK at `index`
+/// to prove `index` uncommitted (accounts for intact higher-index suffix terms and
+/// unbounded lost-header slots).
+/**
+ * @cc [owner:p404,label:safety] ctrl-nack-term-epoch-monotonicity
+ * `ctrl_query_min_term` computes the maximum known entry term across both `persisted.log` and
+ * `vol_log` at or above `index` (falling back to `staged_term` on unbounded lost headers).
+ * Whenever this floor increases, accumulated `ctrl_query.nack_peers` must be cleared so stale
+ * lower-epoch NACKs can never combine with later NACKs to truncate committed entries.
+ */
+fn ctrl_query_min_term(state: &NodeState, index: LogIndex) -> Term {
+    let (pers_max, pers_unbounded) = state.persisted.log.max_term_from(index);
+    let (vol_max, vol_unbounded) = state.volatile.vol_log.max_term_from(index);
+    let max_t = if vol_max > pers_max {
+        vol_max
+    } else {
+        pers_max
+    };
+    if pers_unbounded || vol_unbounded || max_t == 0 {
+        if state.volatile.staged_term > max_t {
+            state.volatile.staged_term
+        } else {
+            max_t
+        }
+    } else {
+        max_t
+    }
+}
+
 /// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
 fn refresh_recovery_role(state: &mut NodeState) {
     match state.persisted.log.lowest_faulty_index() {
@@ -1097,12 +1224,17 @@ fn refresh_recovery_role(state: &mut NodeState) {
             }
         }
         Some(lowest) => {
+            let cur_min_term = ctrl_query_min_term(state, lowest);
             if state.volatile.ctrl_query.target_index != lowest {
                 state.volatile.ctrl_query = CtrlQueryState {
                     target_index: lowest,
                     nack_peers: NodeSet::EMPTY,
                     faulty_peers: NodeSet::EMPTY.insert(state.cfg.self_id),
+                    min_term: cur_min_term,
                 };
+            } else if cur_min_term > state.volatile.ctrl_query.min_term {
+                state.volatile.ctrl_query.nack_peers = NodeSet::EMPTY;
+                state.volatile.ctrl_query.min_term = cur_min_term;
             }
         }
     }
@@ -1118,12 +1250,34 @@ fn clear_pending_sends(state: &mut NodeState) {
 }
 
 fn clear_pending_wal_writes(state: &mut NodeState) {
+    let old_len = state.volatile.pending_wal_writes_len;
     let mut i = 0;
-    while i < state.volatile.pending_wal_writes_len {
+    while i < old_len {
+        let pid = state.volatile.pending_wal_writes[i].persist_id;
         state.volatile.pending_wal_writes[i] = PendingWalWrite::EMPTY;
+        if pid != 0 {
+            drop_pending_sends_exact(state, pid);
+        }
         i += 1;
     }
     state.volatile.pending_wal_writes_len = 0;
+}
+
+/// Returns the existing deferred `PersistId` if an identical entry is already queued
+/// in `pending_wal_writes`, preventing duplicate deferred writes after newer slots.
+fn find_pending_wal_write(state: &NodeState, entry: EntryMeta) -> Option<PersistId> {
+    let mut i = 0;
+    while i < state.volatile.pending_wal_writes_len {
+        let pw = state.volatile.pending_wal_writes[i];
+        if pw.entry.index == entry.index
+            && pw.entry.term == entry.term
+            && pw.entry.entry_hash == entry.entry_hash
+        {
+            return Some(pw.persist_id);
+        }
+        i += 1;
+    }
+    None
 }
 
 /// Emits `Effect::PersistWalEntry` only if `state.persisted.term >= entry.term`
@@ -1153,10 +1307,17 @@ fn emit_or_defer_wal_write(
     }
 }
 
-/// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor
-/// and matching the current intact `vol_log` slot).
+/// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor,
+/// zero faulty predecessors in `persisted.log`, and matching the current intact `vol_log` slot).
 fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     if pw.entry.index <= state.persisted.log.anchor.index {
+        return false;
+    }
+    if state
+        .persisted
+        .log
+        .has_faulty_upto(pw.entry.index.saturating_sub(1))
+    {
         return false;
     }
     if state.volatile.vol_log.is_faulty(pw.entry.index) {
@@ -1172,7 +1333,8 @@ fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     }
 }
 
-/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes`.
+/// Drops any stale, compacted, truncated, or corrupted entries from `pending_wal_writes`
+/// and frees their dependent `pending_sends` slots.
 fn prune_pending_wal_writes(state: &mut NodeState) {
     let old_len = state.volatile.pending_wal_writes_len;
     if old_len == 0 {
@@ -1187,6 +1349,8 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
                 state.volatile.pending_wal_writes[kept_len] = pw;
             }
             kept_len += 1;
+        } else if pw.persist_id != 0 {
+            drop_pending_sends_exact(state, pw.persist_id);
         }
         i += 1;
     }
@@ -1210,7 +1374,10 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     while i < old_len {
         let pw = state.volatile.pending_wal_writes[i];
         if !pending_wal_write_is_live(state, pw) {
-            // Drop stale, compacted, truncated, or corrupted deferred WAL write (P0-2).
+            // Drop stale, compacted, truncated, or corrupted deferred WAL write and its pending sends.
+            if pw.persist_id != 0 {
+                drop_pending_sends_exact(state, pw.persist_id);
+            }
         } else if state.persisted.term >= pw.entry.term && out.has_room() {
             out.push(Effect::PersistWalEntry {
                 persist_id: pw.persist_id,
@@ -1351,6 +1518,13 @@ fn start_pre_vote(
         state.volatile.staged_term
     };
     let next_t = next_owned_term(state.cfg.self_id, base, MAX_PEERS);
+    // Fail closed if u64 term space is exhausted (prevents disjoint-term saturation collisions).
+    if next_t <= base
+        || (next_t.saturating_sub(1) % (MAX_PEERS as u64))
+            != ((state.cfg.self_id.saturating_sub(1)) as u64 % (MAX_PEERS as u64))
+    {
+        return;
+    }
     state.volatile.role = Role::PreCandidate;
     state.volatile.current_leader = 0;
     state.volatile.pre_vote_term = next_t;
@@ -1378,6 +1552,12 @@ fn start_real_election(
     force_transfer: bool,
     out: &mut StepEffects,
 ) {
+    let membership = state.persisted.log.latest_membership();
+    if !membership.all_voters().contains(state.cfg.self_id)
+        || target_term <= state.volatile.staged_term
+    {
+        return;
+    }
     // D-3: Drop unpersisted vol_log suffix (e.g., staged LeaveJoint) and clear stale
     // pending_sends so election quorum uses durable membership and VoteReqs never drop!
     state.volatile.vol_log = state.persisted.log;
@@ -1391,10 +1571,6 @@ fn start_real_election(
     state.volatile.staged_compaction_index = 0;
     state.volatile.pre_vote_bypass_stickiness = false;
 
-    let membership = state.persisted.log.latest_membership();
-    if !membership.all_voters().contains(state.cfg.self_id) {
-        return;
-    }
     state.volatile.role = Role::Candidate;
     state.volatile.current_leader = 0;
     state.volatile.staged_term = target_term;
@@ -2298,7 +2474,11 @@ fn handle_net_recv(
                 .persisted
                 .log
                 .has_faulty_above(state.volatile.commit_index);
-            let granted = !has_active_leader && !faulty_block && fresh_term && cand_ok;
+            let granted = !state.volatile.removal_latch
+                && !has_active_leader
+                && !faulty_block
+                && fresh_term
+                && cand_ok;
 
             out.push(Effect::NetSendControl {
                 to: from,
@@ -2362,7 +2542,8 @@ fn handle_net_recv(
             last_log_idx,
             force_transfer,
         } => {
-            if state.volatile.role == Role::RecoveringHead
+            if state.volatile.removal_latch
+                || state.volatile.role == Role::RecoveringHead
                 || state
                     .persisted
                     .log
@@ -2761,9 +2942,11 @@ fn handle_net_recv(
                                             state.volatile.staged_leader_commit = staged_c;
                                         }
                                     }
-                                    // Bug 4: Set `truncate_suffix` ONLY when `vol_log` truncated a
+                                    // Bug 4 + P0-2: Set `truncate_suffix` ONLY when `!was_matching_duplicate`
+                                    // AND `e.index == vol_log.last_index()` AND either `vol_log` truncated a
                                     // conflicting entry OR `persisted.log` holds an intact entry of a
-                                    // different term at `e.index` (never on appends, duplicates, or repairs!).
+                                    // different term at `e.index`. Never request truncation on matching
+                                    // duplicates, appends below an existing vol_log tail, or CTRL repairs!
                                     let pers_conflict = bool_and(
                                         !state.persisted.log.is_faulty(e.index),
                                         opt_u64_ne_val(
@@ -2771,22 +2954,39 @@ fn handle_net_recv(
                                             e.term,
                                         ),
                                     );
-                                    let truncate_suffix =
-                                        bool_or(truncated_conflict, pers_conflict);
+                                    let truncate_suffix = if !was_matching_duplicate
+                                        && e.index == state.volatile.vol_log.last_index()
+                                    {
+                                        bool_or(truncated_conflict, pers_conflict)
+                                    } else {
+                                        false
+                                    };
                                     if truncated_conflict {
                                         prune_pending_wal_writes(state);
                                     }
                                     // Rule P3 & Rule P5 (Bug 19): Follower NEVER sends AppendResp(ok)
                                     // before local WAL PersistAck, AND NEVER emits PersistWalEntry before
-                                    // `persisted.term >= e.term`!
-                                    let persist_id = alloc_persist_id(state);
-                                    emit_or_defer_wal_write(
-                                        state,
-                                        persist_id,
-                                        e,
-                                        truncate_suffix,
-                                        out,
-                                    );
+                                    // `persisted.term >= e.term`! Coalesce identical already-deferred writes
+                                    // so duplicate AppendReqs never enqueue trailing overwrites.
+                                    let existing_pid = if was_matching_duplicate {
+                                        find_pending_wal_write(state, e)
+                                    } else {
+                                        None
+                                    };
+                                    let persist_id = match existing_pid {
+                                        Some(pid) => pid,
+                                        None => {
+                                            let pid = alloc_persist_id(state);
+                                            emit_or_defer_wal_write(
+                                                state,
+                                                pid,
+                                                e,
+                                                truncate_suffix,
+                                                out,
+                                            );
+                                            pid
+                                        }
+                                    };
                                     queue_pending_send(
                                         state,
                                         persist_id,
@@ -2911,16 +3111,26 @@ fn handle_net_recv(
             p.last_ack_tick = now.earliest;
             if success {
                 p.probing = false;
-                let advanced = match_idx > p.match_index;
+                let old_match = p.match_index;
+                let advanced = match_idx > old_match;
                 if advanced {
                     p.match_index = match_idx;
+                    let acked = match_idx.saturating_sub(old_match);
+                    let dec = if acked > (p.inflight_msgs as u64) {
+                        p.inflight_msgs
+                    } else {
+                        acked as u16
+                    };
+                    p.inflight_msgs = p.inflight_msgs.saturating_sub(dec);
                 }
                 let min_next = match_idx.saturating_add(1);
                 if p.next_index < min_next {
                     p.next_index = min_next;
                 }
-                p.inflight_msgs = p.inflight_msgs.saturating_sub(1);
-                if p.inflight_msgs == 0 {
+                if p.match_index.saturating_add(1) >= p.next_index {
+                    p.inflight_msgs = 0;
+                    p.inflight_bytes = 0;
+                } else if p.inflight_msgs == 0 {
                     p.inflight_bytes = 0;
                 }
                 let removal_index = state.volatile.pending_departed_commit[peer_idx];
@@ -2984,9 +3194,20 @@ fn handle_net_recv(
                 && term >= state.volatile.staged_term
                 && state.persisted.log.last_index() >= last_log_idx
                 && !state.persisted.log.has_any_faulty()
+                && state
+                    .persisted
+                    .log
+                    .latest_membership()
+                    .all_voters()
+                    .contains(state.cfg.self_id)
             {
                 let next_t = next_owned_term(state.cfg.self_id, term, MAX_PEERS);
-                start_real_election(state, next_t, true, out);
+                if next_t > term
+                    && (next_t.saturating_sub(1) % (MAX_PEERS as u64))
+                        == ((state.cfg.self_id.saturating_sub(1)) as u64 % (MAX_PEERS as u64))
+                {
+                    start_real_election(state, next_t, true, out);
+                }
             }
         }
         NetMsg::InstallSnapshot { term, anchor } => {
@@ -3032,6 +3253,29 @@ fn handle_net_recv(
                 0
             };
             if !anchor.membership.all_members().contains(state.cfg.self_id) {
+                // Idempotently acknowledge an already-installed removal snapshot so a leader
+                // whose first AppendResp was dropped can retire its departure notice.
+                if state.volatile.removal_latch
+                    && anchor.index <= state.persisted.log.anchor.index
+                    && anchor.membership.all_voters().contains(from)
+                {
+                    let resp = NetMsg::AppendResp {
+                        term: state.volatile.staged_term,
+                        success: true,
+                        match_idx: anchor.index,
+                        conflict_idx: 0,
+                        conflict_term: 0,
+                    };
+                    if hs_pid != 0 {
+                        queue_pending_send(state, hs_pid, from, true, resp);
+                    } else {
+                        out.push(Effect::NetSendControl {
+                            to: from,
+                            msg: resp,
+                        });
+                    }
+                    return;
+                }
                 // A snapshot can notify a current member of a compacted removal.
                 // Older snapshots must never fence an incoming or re-added member.
                 let committed = state
@@ -3196,21 +3440,16 @@ fn handle_net_recv(
                     }
                 }
                 CtrlSlotStatus::Nack => {
-                    // Bug 2 (3-node AND 5/7-node safe): Require `nack.term > min_term`, where
-                    // `min_term` is the highest entry term at or above `index` (or `staged_term`
-                    // if the tail has an unbounded lost-header slot). A peer strictly above
-                    // `min_term` cannot accept any leader from `<= min_term`, and any commit in
-                    // a higher term `> min_term` cannot rely on this replica's copy at `index`!
-                    let (max_t, unbounded_unknown) = state.persisted.log.max_term_from(index);
-                    let min_term = if unbounded_unknown || max_t == 0 {
-                        if state.volatile.staged_term > max_t {
-                            state.volatile.staged_term
-                        } else {
-                            max_t
-                        }
-                    } else {
-                        max_t
-                    };
+                    // Bug 2 + P0-1 (3-node AND 5/7-node safe): Require `nack.term > min_term`,
+                    // where `min_term` is the highest entry term at or above `index` (or
+                    // `staged_term` if the tail has an unbounded lost-header slot). Whenever
+                    // `min_term` advances above the query's stored floor, clear previously
+                    // accumulated NACKs so stale lower-floor NACKs can never complete a quorum!
+                    let min_term = ctrl_query_min_term(state, index);
+                    if min_term > state.volatile.ctrl_query.min_term {
+                        state.volatile.ctrl_query.nack_peers = NodeSet::EMPTY;
+                        state.volatile.ctrl_query.min_term = min_term;
+                    }
                     if term > min_term {
                         state.volatile.ctrl_query.nack_peers =
                             state.volatile.ctrl_query.nack_peers.insert(from);
@@ -3346,18 +3585,26 @@ fn handle_persist_ack(
             durable_term,
         } => {
             // Reject stale WAL completions whose (index, term) no longer matches vol_log,
-            // OR where `vol_log[durable_index]` was reverted back to a `.faulty` placeholder
-            // by an intervening `become_follower` (prevents self-repairing with hollow metadata!).
+            // where `vol_log[durable_index]` was reverted back to a `.faulty` placeholder
+            // by an intervening `become_follower`, OR where a strictly earlier slot in
+            // `persisted.log` is `.faulty` (P0-1 / D-5: never advance or ack past a faulty prefix!).
             // P1-4: Free any pending_sends bound to this stale persist_id so slots never leak.
             if !opt_u64_eq_val(state.volatile.vol_log.term_of(durable_index), durable_term)
                 || state.volatile.vol_log.is_faulty(durable_index)
+                || (durable_index > state.persisted.log.anchor.index
+                    && state
+                        .persisted
+                        .log
+                        .has_faulty_upto(durable_index.saturating_sub(1)))
             {
                 drop_pending_sends_exact(state, persist_id);
                 return;
             }
-            // Mirror conflict truncation & durable WAL prefix from `vol_log` up to `durable_index`
+            // Mirror conflict truncation & durable WAL prefix from `vol_log` up to `durable_index`.
+            // Only truncate `persisted.log` past `vol_last` when `durable_index >= vol_last`
+            // (so an out-of-order earlier WAL ack cannot prematurely discard un-overwritten durable slots).
             let vol_last = state.volatile.vol_log.last_index();
-            if vol_last < state.persisted.log.last_index() {
+            if vol_last < state.persisted.log.last_index() && durable_index >= vol_last {
                 state.persisted.log.truncate_tail_to(vol_last);
             }
             // P0-#1 & P1-#3: Apply in-place CTRL `.faulty` slot repair BEFORE the D-8 divergence
@@ -3382,13 +3629,19 @@ fn handle_persist_ack(
             } else {
                 vol_last
             };
-            // D-8: Truncate ANY genuinely conflicting suffix in persisted.log where term diverged
-            // from vol_log across persisted.log, WITHOUT treating a pending compatible repair of
-            // another `.faulty` placeholder slot as a conflict!
+            // D-8 + P1-3: Truncate ANY genuinely conflicting suffix in persisted.log where term
+            // diverged from vol_log within `..=target` (bounded by `durable_index` so an earlier
+            // WAL ack never prematurely removes later durable entries), WITHOUT treating a pending
+            // compatible repair of another `.faulty` placeholder slot as a conflict!
             let mut scan = state.persisted.log.anchor.index.saturating_add(1);
             let mut diverge_at: Option<LogIndex> = None;
             let pers_last = state.persisted.log.last_index();
-            while scan <= pers_last {
+            let scan_limit = if pers_last < target {
+                pers_last
+            } else {
+                target
+            };
+            while scan <= scan_limit {
                 let pt = state.persisted.log.term_of(scan);
                 let vt = state.volatile.vol_log.term_of(scan);
                 if !opt_u64_eq(pt, vt) {
@@ -3680,14 +3933,17 @@ fn handle_local_corrupt_slot(
     }
 
     // CTRL safe rule: mark `.faulty`, NEVER truncate locally, stop voting if uncommitted,
-    // and query peers for hash-verified repair or `quorum_nack_prepare`!
+    // invalidate queued votes/append acks past the damaged slot, and query peers for
+    // hash-verified repair or `quorum_nack_prepare`!
     if state.persisted.log.mark_faulty(index) {
         state.volatile.vol_log.mark_faulty(index);
         prune_pending_wal_writes(state);
+        drop_pending_append_acks_from(state, index);
         if index > state.volatile.commit_index {
             state.volatile.role = Role::RecoveringHead;
             state.volatile.pending_departed_commit = [0; MAX_PEERS];
             state.volatile.notified_departures = NodeSet::EMPTY;
+            drop_pending_election_sends(state);
         }
         refresh_recovery_role(state);
         let target = state.volatile.ctrl_query.target_index;

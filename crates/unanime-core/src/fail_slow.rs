@@ -20,6 +20,9 @@ pub const CANARY_BUCKETS: usize = 10;
 /// Duration of each time bucket in milliseconds.
 pub const CANARY_BUCKET_MS: u64 = 50;
 
+/// Maximum observations retained per 50 ms time bucket (bounded ring memory & O(1) p90 sort).
+pub const MAX_CANARY_BUCKET_SAMPLES: usize = 256;
+
 /// Tuning parameters for the Avicenna/ADR fail-slow canary.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct FailSlowConfig {
@@ -97,7 +100,9 @@ pub enum CanaryDecision {
 struct TimeBucket {
     bucket_id: u64,
     real_us: Vec<u64>,
+    real_cursor: usize,
     shadow_us: Vec<u64>,
+    shadow_cursor: usize,
 }
 
 impl TimeBucket {
@@ -105,7 +110,18 @@ impl TimeBucket {
         if self.bucket_id != bucket_id {
             self.bucket_id = bucket_id;
             self.real_us.clear();
+            self.real_cursor = 0;
             self.shadow_us.clear();
+            self.shadow_cursor = 0;
+        }
+    }
+
+    fn push_bounded(buf: &mut Vec<u64>, cursor: &mut usize, sample: u64) {
+        if buf.len() < MAX_CANARY_BUCKET_SAMPLES {
+            buf.push(sample);
+        } else if let Some(slot) = buf.get_mut(*cursor) {
+            *slot = sample;
+            *cursor = (*cursor + 1) % MAX_CANARY_BUCKET_SAMPLES;
         }
     }
 
@@ -153,7 +169,7 @@ impl FailSlowCanary {
         let slot = (bid as usize) % CANARY_BUCKETS;
         if let Some(b) = self.buckets.get_mut(slot) {
             b.reset_if_needed(bid);
-            b.real_us.push(latency_us);
+            TimeBucket::push_bounded(&mut b.real_us, &mut b.real_cursor, latency_us);
         }
     }
 
@@ -180,10 +196,22 @@ impl FailSlowCanary {
             .saturating_add(probe_rtt_us);
         if let Some(b) = self.buckets.get_mut(slot) {
             b.reset_if_needed(bid);
-            b.shadow_us.push(shadow_total);
+            TimeBucket::push_bounded(&mut b.shadow_us, &mut b.shadow_cursor, shadow_total);
         }
-        self.last_peer_ack_ms = Some(now_ms);
-        self.last_peer_commit_index = peer_commit_index;
+        match self.last_peer_ack_ms {
+            None => {
+                self.last_peer_ack_ms = Some(now_ms);
+                self.last_peer_commit_index = peer_commit_index;
+            }
+            Some(prev_ms) if now_ms > prev_ms => {
+                self.last_peer_ack_ms = Some(now_ms);
+                self.last_peer_commit_index = peer_commit_index;
+            }
+            Some(prev_ms) if now_ms == prev_ms => {
+                self.last_peer_commit_index = self.last_peer_commit_index.max(peer_commit_index);
+            }
+            Some(_) => {}
+        }
     }
 
     /// Clears stale latency buckets and starts an anti-ping-pong cooldown whenever the
@@ -199,6 +227,13 @@ impl FailSlowCanary {
         if cd_until > self.cooldown_until_ms {
             self.cooldown_until_ms = cd_until;
         }
+    }
+
+    /// Invalidates cached follower-pair quorum evidence when the voting membership changes,
+    /// preventing a replaced peer's prior `ShadowProbeAck` from satisfying the quorum guard.
+    pub fn on_membership_change(&mut self) {
+        self.last_peer_ack_ms = None;
+        self.last_peer_commit_index = 0;
     }
 
     /// Evaluates the trailing 10 × 50 ms buckets and enforces both the `$n = 3$`
@@ -267,16 +302,22 @@ impl FailSlowCanary {
             }
         }
 
-        let trigger = if severe_buckets >= self.cfg.min_severe_buckets {
+        let trigger = if self.cfg.min_severe_buckets > 0
+            && self.cfg.min_severe_buckets <= CANARY_BUCKETS
+            && severe_buckets >= self.cfg.min_severe_buckets
+        {
             Some(FailSlowReason::SevereLeaderStall { severe_buckets })
-        } else if slow_buckets >= self.cfg.min_slow_buckets {
+        } else if self.cfg.min_slow_buckets > 0
+            && self.cfg.min_slow_buckets <= CANARY_BUCKETS
+            && slow_buckets >= self.cfg.min_slow_buckets
+        {
             Some(FailSlowReason::SustainedGradedSlowdown { slow_buckets })
         } else {
             None
         };
 
         if let Some(reason) = trigger {
-            let shift = self.consecutive_rotations.min(4);
+            let shift = self.consecutive_rotations.min(63);
             let cd = self
                 .cfg
                 .initial_cooldown_ms

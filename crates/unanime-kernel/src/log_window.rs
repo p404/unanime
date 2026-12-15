@@ -46,6 +46,8 @@ pub struct LogWindow {
     len: usize,
     /// Bitmask of CTRL `.faulty` slots within `0..len` (bit `i` = slot `anchor.index + 1 + i`).
     faulty_bits: u64,
+    /// Local monotonic timestamp of `anchor.index` when compacted locally (Mode B lease continuity).
+    anchor_local_ts: Option<u64>,
     /// Maximum local monotonic timestamp over compacted entries (Mode B clock safety).
     pub max_compacted_local_ts: u64,
 }
@@ -59,6 +61,7 @@ impl LogWindow {
             local_ts: [0; MAX_LOG_WINDOW],
             len: 0,
             faulty_bits: 0,
+            anchor_local_ts: None,
             max_compacted_local_ts: 0,
         }
     }
@@ -112,7 +115,13 @@ impl LogWindow {
     /// Returns local monotonic timestamp at `index` (LeaseGuard Mode B).
     #[inline]
     pub const fn local_ts_of(&self, index: LogIndex) -> Option<u64> {
-        if index <= self.anchor.index {
+        if index == 0 {
+            return None;
+        }
+        if index == self.anchor.index {
+            return self.anchor_local_ts;
+        }
+        if index < self.anchor.index {
             return None;
         }
         let offset = (index - self.anchor.index - 1) as usize;
@@ -306,6 +315,7 @@ impl LogWindow {
     pub fn stamp_reboot_local_ts(&mut self, boot_monotonic_now: u64) {
         if self.anchor.index > 0 {
             self.max_compacted_local_ts = boot_monotonic_now;
+            self.anchor_local_ts = None;
         }
         let mut i = 0;
         while i < self.len {
@@ -710,6 +720,14 @@ impl LogWindow {
     /// Installs a verified snapshot anchor, keeping entries above `new_anchor.index`
     /// only when they are compatible with `new_anchor`, truncating strictly
     /// `idx <= new_anchor.index`, and updating the compacted local-clock ceiling.
+    /**
+     * @cc [owner:p404,label:safety] snapshot-compat-and-local-ts
+     * `install_snapshot` discards entries above `new_anchor.index` unless
+     * `snapshot_compatible_with_suffix` holds across every suffix slot, preserves `anchor_local_ts`
+     * only when `new_anchor.index` was locally intact before compaction, zeroes all evicted tail
+     * slots canonically, and never mixes remote `ts.latest` into `max_compacted_local_ts`.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn install_snapshot(&mut self, new_anchor: SnapshotAnchor, local_now: u64) {
         self.install_snapshot_inner(new_anchor, false, local_now);
     }
@@ -746,6 +764,11 @@ impl LogWindow {
 
         // Bug 3a: Drop entries above snapshot ONLY if something proves they do not follow it!
         let matches_local = self.snapshot_compatible_with_suffix(&new_anchor);
+        let new_anchor_local_ts = if matches_local && !self.is_faulty(new_anchor.index) {
+            self.local_ts_of(new_anchor.index)
+        } else {
+            None
+        };
 
         if matches_local || bug_keep_tail {
             // Shift surviving suffix strictly above new_anchor.index in-place (`shift >= 1 => i < src`)
@@ -771,6 +794,7 @@ impl LogWindow {
                 z += 1;
             }
             self.anchor = new_anchor;
+            self.anchor_local_ts = new_anchor_local_ts;
             self.len = keep;
             self.faulty_bits = new_faulty;
         } else {
@@ -782,6 +806,7 @@ impl LogWindow {
                 z += 1;
             }
             self.anchor = new_anchor;
+            self.anchor_local_ts = None;
             self.len = 0;
             self.faulty_bits = 0;
         }

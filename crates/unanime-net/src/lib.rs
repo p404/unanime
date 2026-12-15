@@ -13,7 +13,7 @@ pub use codec::{
     DEDUP_ENTRY_WIRE_BYTES, DEFAULT_MAX_BODY_BYTES, DedupRingWire, FRAME_HEADER_LEN, Lane,
     MAX_DEDUP_RING_WIRE_BYTES, NetError, WIRE_MAGIC, WIRE_VERSION, WireEnvelope, WirePayload,
     decode_dedup_ring, decode_envelope, decode_header, decode_payload, encode_dedup_ring,
-    encode_dedup_ring_into, encode_envelope,
+    encode_dedup_ring_into, encode_envelope, try_encode_envelope,
 };
 pub use lanes::{DualLanePeerRouter, EnqueueOutcome, LaneLimits};
 pub use tcp::{read_frame, write_frame};

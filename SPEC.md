@@ -1,4 +1,4 @@
-# `unanime` Protocol & Systems Specification (`0.1.1`)
+# `unanime` Protocol & Systems Specification (`0.1.2`)
 
 **Scope:** Crash- and storage-fault-tolerant, sans-IO Raft consensus library for
 Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
@@ -6,7 +6,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 
 ## 0. Implementation & Responsibility Scope
 
-| Capability | Status in `0.1.1` | Entry Point |
+| Capability | Status in `0.1.2` | Entry Point |
 | --- | --- | --- |
 | Deterministic `no_std` consensus kernel (`PersistedState` / `VolatileState`, `PersistAck` barrier) | Implemented | `unanime_kernel::step` |
 | Parallel leader forward-before-sync with strict `match_index[self]` durability gating | Implemented | `unanime_kernel::step` |
@@ -20,7 +20,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 | 2-ring WAL (`wal_prepares` + `wal_headers`), in-place recycling, CRC32C wire framing | Implemented | `TwoRingWal`, `unanime_net` |
 | Pluggable `LivenessProvider` (`NoopLiveness` and `StoreLivenessFabric` `LSU == max_lsu` guard) | Implemented | `LivenessProvider`, `StoreLivenessFabric` |
 | Safety-orthogonal fail-slow canary triggering Pre-Vote leader rotation | Implemented | `FailSlowCanary`, `Input::TriggerCanaryRotation` |
-| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.1` |
+| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.2` |
 | Event loop, durable sync barriers, snapshot payload transfer, clock bounds, peer transport/auth | Host responsibility | Application driving `UnanimeReplica` |
 | Follower local reads / multi-group manager | Not implemented | Out of scope for `0.1.x` |
 
@@ -62,8 +62,8 @@ PersistedState (durable on 5-copy SuperblockStore + 2-ring TwoRingWal):
   term:                  Term             // monotonic term
   voted_for:             NodeId           // vote in `term` (0 = none)
   log:                   LogWindow        // durable anchor + up to MAX_LOG_WINDOW (64) slots + faulty_bits: u64
-  fortified_lead:        NodeId           // reserved (0 in 0.1.1)
-  fortified_lead_epoch:  u64              // reserved (0 in 0.1.1)
+  fortified_lead:        NodeId           // reserved (0 in 0.1.2)
+  fortified_lead_epoch:  u64              // reserved (0 in 0.1.2)
   dedup:                 DedupRing        // client dedup ring at `log.anchor.index`
 
 VolatileState (reconstructed by `crash_recover`):
@@ -260,7 +260,8 @@ VolatileState (reconstructed by `crash_recover`):
      departed replica can close its sticky `RemovalLatch`.
   2. Preserves local entries strictly above `snap.index` iff
      `LogWindow::snapshot_compatible_with_suffix` holds; otherwise discards the
-     incompatible tail and emits `Effect::TruncateWalSuffixAbove`.
+     incompatible tail and surfaces `ReadyWork::truncate_wal_suffix_above` in
+     `unanime-core`.
   3. Ordering: host persists `HardState` before (or atomically with) the
      snapshot anchor in `SuperblockStore`, restores application state, confirms
      `PersistAckKind::Snapshot`, and recycles WAL `idx <= snap.index`.

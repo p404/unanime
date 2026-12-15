@@ -6,12 +6,12 @@ use std::io::{Read, Write};
 use unanime_storage::crc32c;
 
 use crate::codec::{
-    FRAME_HEADER_LEN, NetError, WireEnvelope, decode_header, decode_payload, encode_envelope,
+    FRAME_HEADER_LEN, NetError, WireEnvelope, decode_header, decode_payload, try_encode_envelope,
 };
 
 /// Writes one complete CRC32C-verified binary frame to `writer`.
 pub fn write_frame<W: Write>(writer: &mut W, env: &WireEnvelope) -> Result<usize, NetError> {
-    let encoded = encode_envelope(env);
+    let encoded = try_encode_envelope(env)?;
     writer.write_all(&encoded)?;
     Ok(encoded.len())
 }

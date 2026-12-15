@@ -233,13 +233,26 @@ impl From<std::io::Error> for NetError {
     }
 }
 
-/// Encodes `env` into a complete length-prefixed, CRC32C-verified binary frame.
-pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
+/// Encodes `env` into a complete length-prefixed, CRC32C-verified binary frame,
+/// returning `Err(NetError::BodyTooLarge)` if the payload or encoded frame body exceeds `u32::MAX`.
+pub fn try_encode_envelope(env: &WireEnvelope) -> Result<Vec<u8>, NetError> {
+    if let WirePayload::Consensus { body, .. } = &env.payload
+        && u32::try_from(body.len()).is_err()
+    {
+        return Err(NetError::BodyTooLarge {
+            len: body.len(),
+            max: u32::MAX as usize,
+        });
+    }
     let mut payload_buf = Vec::with_capacity(128);
     let tag: u16 = match &env.payload {
         WirePayload::Consensus { msg, body } => {
             encode_net_msg(msg, &mut payload_buf);
-            push_u32(&mut payload_buf, body.len() as u32);
+            let body_len_u32 = u32::try_from(body.len()).map_err(|_| NetError::BodyTooLarge {
+                len: body.len(),
+                max: u32::MAX as usize,
+            })?;
+            push_u32(&mut payload_buf, body_len_u32);
             payload_buf.extend_from_slice(body);
             1
         }
@@ -267,6 +280,11 @@ pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
         }
     };
 
+    let payload_len_u32 = u32::try_from(payload_buf.len()).map_err(|_| NetError::BodyTooLarge {
+        len: payload_buf.len(),
+        max: u32::MAX as usize,
+    })?;
+
     let mut frame = Vec::with_capacity(FRAME_HEADER_LEN + payload_buf.len() + 4);
     frame.extend_from_slice(&WIRE_MAGIC);
     frame.push(WIRE_VERSION);
@@ -274,14 +292,19 @@ pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
     push_u16(&mut frame, env.from);
     push_u16(&mut frame, env.to);
     push_u16(&mut frame, tag);
-    push_u32(&mut frame, payload_buf.len() as u32);
+    push_u32(&mut frame, payload_len_u32);
     let hdr_crc = crc32c(&frame);
     push_u32(&mut frame, hdr_crc);
 
     let body_crc = crc32c(&payload_buf);
     frame.extend_from_slice(&payload_buf);
     push_u32(&mut frame, body_crc);
-    frame
+    Ok(frame)
+}
+
+/// Encodes `env` into a complete length-prefixed, CRC32C-verified binary frame.
+pub fn encode_envelope(env: &WireEnvelope) -> Vec<u8> {
+    try_encode_envelope(env).unwrap_or_default()
 }
 
 /// Decodes a verified 20-byte frame header into `(from, to, lane, tag, body_len)`.
@@ -320,6 +343,13 @@ pub fn decode_header(
 }
 
 /// Decodes a full frame slice (header + payload + trailing CRC32C).
+/**
+ * @cc [owner:p404,label:integrity] wire-canonical-crc-and-bounds
+ * `decode_envelope` enforces magic, version, `max_body_bytes`, header CRC32C, exact frame length
+ * with zero trailing bytes, body CRC32C, canonical boolean bytes in `{0, 1}`, and bounded
+ * `DedupRing` decoding.
+ */
+#[allow(rustdoc::broken_intra_doc_links)]
 pub fn decode_envelope(frame: &[u8], max_body_bytes: usize) -> Result<WireEnvelope, NetError> {
     if frame.len() < FRAME_HEADER_LEN + 4 {
         return Err(NetError::TruncatedPayload);
@@ -517,23 +547,23 @@ fn decode_net_msg(cur: &mut Cursor<'_>) -> Result<NetMsg, NetError> {
             term: cur.read_u64()?,
             last_log_term: cur.read_u64()?,
             last_log_idx: cur.read_u64()?,
-            bypass_leader_stickiness: cur.read_u8()? != 0,
+            bypass_leader_stickiness: cur.read_bool()?,
         }),
         2 => Ok(NetMsg::PreVoteResp {
             term: cur.read_u64()?,
-            granted: cur.read_u8()? != 0,
-            has_active_leader: cur.read_u8()? != 0,
-            log_more_up_to_date: cur.read_u8()? != 0,
+            granted: cur.read_bool()?,
+            has_active_leader: cur.read_bool()?,
+            log_more_up_to_date: cur.read_bool()?,
         }),
         3 => Ok(NetMsg::VoteReq {
             term: cur.read_u64()?,
             last_log_term: cur.read_u64()?,
             last_log_idx: cur.read_u64()?,
-            force_transfer: cur.read_u8()? != 0,
+            force_transfer: cur.read_bool()?,
         }),
         4 => Ok(NetMsg::VoteResp {
             term: cur.read_u64()?,
-            granted: cur.read_u8()? != 0,
+            granted: cur.read_bool()?,
             voter_clock: cur.read_u64()?,
         }),
         5 => {
@@ -542,7 +572,7 @@ fn decode_net_msg(cur: &mut Cursor<'_>) -> Result<NetMsg, NetError> {
             let prev_term = cur.read_u64()?;
             let prev_hash = cur.read_u128()?;
             let leader_commit = cur.read_u64()?;
-            let has_entry = cur.read_u8()? != 0;
+            let has_entry = cur.read_bool()?;
             let entry = if has_entry {
                 Some(decode_entry_meta(cur)?)
             } else {
@@ -559,7 +589,7 @@ fn decode_net_msg(cur: &mut Cursor<'_>) -> Result<NetMsg, NetError> {
         }
         6 => Ok(NetMsg::AppendResp {
             term: cur.read_u64()?,
-            success: cur.read_u8()? != 0,
+            success: cur.read_bool()?,
             match_idx: cur.read_u64()?,
             conflict_idx: cur.read_u64()?,
             conflict_term: cur.read_u64()?,
@@ -858,6 +888,14 @@ impl<'a> Cursor<'a> {
     fn read_u8(&mut self) -> Result<u8, NetError> {
         let b = self.read_bytes(1)?;
         b.first().copied().ok_or(NetError::TruncatedPayload)
+    }
+
+    fn read_bool(&mut self) -> Result<bool, NetError> {
+        match self.read_u8()? {
+            0 => Ok(false),
+            1 => Ok(true),
+            other => Err(NetError::InvalidTag(u16::from(other))),
+        }
     }
 
     fn read_u16(&mut self) -> Result<u16, NetError> {

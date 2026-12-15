@@ -1,0 +1,8 @@
+@cc [owner:p404,label:safety] forbid-unsafe-code
+Every crate in the Unanime workspace enforces `#![forbid(unsafe_code)]`, `unwrap_used = "deny"`, `expect_used = "deny"`, and `panic = "deny"` in production sources.
+
+@cc [owner:p404,label:architecture] kernel-no-std-sans-io
+`unanime-kernel` remains `#![no_std]` with zero dependencies, deterministic sans-IO state transitions, and Aeneas/Charon-compatible fixed-capacity loops.
+
+@cc [owner:p404,label:durability] storage-crash-atomicity
+All durable storage mutations must obey strict crash-atomic write/sync ordering: 5-copy superblock open preserves at least 2 distinct tags across Phase 4 repairs, WAL appends sync Ring 1 (`wal_prepares`) before writing Ring 2 (`wal_headers`), and WAL suffix truncations sync Ring 2 tombstones before zeroing Ring 1 prepares.

@@ -42,3 +42,17 @@ fn fuzz_decode_dedup_ring() {
         }
     });
 }
+
+#[test]
+#[should_panic(expected = "test failed")]
+fn neg_control_bolero_catches_non_canonical_bool() {
+    bolero::check!().for_each(|bytes: &[u8]| {
+        if let Some(&b) = bytes.first() {
+            // Deliberately buggy check asserting every fuzz byte is a canonical bool {0, 1}.
+            assert!(
+                b <= 1,
+                "negative control: bolero caught non-canonical bool byte {b}"
+            );
+        }
+    });
+}

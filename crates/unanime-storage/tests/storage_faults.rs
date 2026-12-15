@@ -3633,3 +3633,560 @@ fn superblock_duplicate_wrong_parent_is_one_anomaly() {
     assert_eq!(store.current(), winner);
     assert_eq!(repair.damaged_mask, 0b1_1000);
 }
+
+#[test]
+fn audit_wal_truncate_suffix_order_and_batch_atomicity_and_ring1_conflict_healing() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let anchor = PersistedState::bootstrap(voters).log.anchor;
+    let frame_overhead = PREPARE_PREFIX_SIZE + 4;
+
+    // 1. Finding #1: `truncate_suffix_above` syncs Ring 2 tombstones BEFORE Ring 1 zeroing.
+    //    Simulate crash between headers.sync_data() and prepares.sync_data() (prepares loses sync).
+    let p1 = b"p1-body".to_vec();
+    let p2 = b"p2-body".to_vec();
+    let p3 = b"p3-body".to_vec();
+    let p4 = b"p4-body".to_vec();
+    let e1 = make_entry(1, 1, 0, &p1);
+    let e2 = make_entry(2, 1, e1.entry_hash, &p2);
+    let e3 = make_entry(3, 1, e2.entry_hash, &p3);
+    let e4 = make_entry(4, 1, e3.entry_hash, &p4);
+    let mut wal1 = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal1.append_and_sync(e1, &p1).unwrap();
+    wal1.append_and_sync(e2, &p2).unwrap();
+    wal1.append_and_sync(e3, &p3).unwrap();
+    wal1.append_and_sync(e4, &p4).unwrap();
+    wal1.prepares_device_mut().drop_fdatasync = true;
+    wal1.truncate_suffix_above(2).unwrap();
+    wal1.prepares_device_mut().simulate_power_loss();
+    wal1.headers_device_mut().simulate_power_loss();
+    wal1.prepares_device_mut().drop_fdatasync = false;
+    let rec1 = wal1.recover(anchor, 4, 100).unwrap();
+    assert_eq!(rec1.log.last_index(), 2);
+    assert!(
+        rec1.faulty_indices.is_empty(),
+        "crash between Ring 2 tombstones and Ring 1 zeroing MUST recover cleanly with zero faulty slots"
+    );
+
+    // 2. Finding #2A & #2B: Atomic batch pre-validation prevents partial mutation and intra-batch wrap overwrite!
+    let p44 = vec![0x44u8; 200 - frame_overhead];
+    let b1 = make_entry(1, 1, 0, &p44);
+    let b2 = make_entry(2, 1, b1.entry_hash, &p44);
+    let b3 = make_entry(3, 1, b2.entry_hash, &p44);
+    let mut wal2 = TwoRingWal::new(
+        FaultyMemDevice::new(800),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal2.append_and_sync(b1, &p44).unwrap(); // 0..200
+    wal2.append_and_sync(b2, &p44).unwrap(); // 200..400
+    wal2.append_and_sync(b3, &p44).unwrap(); // 400..600
+
+    // 2A: Partial batch failure leaves disk & slot_locations untouched!
+    let b2_alt = make_entry(2, 2, b1.entry_hash, &p44);
+    let huge = vec![0x99u8; 900];
+    let b3_huge = make_entry(3, 2, b2_alt.entry_hash, &huge);
+    assert!(matches!(
+        wal2.append_batch_and_sync_with_truncate(
+            &[(b2_alt, p44.as_slice()), (b3_huge, huge.as_slice())],
+            true
+        ),
+        Err(StorageError::WalCapacityExceeded)
+    ));
+    assert_eq!(wal2.read_payload(2).unwrap(), Some(p44.clone()));
+    assert!(!wal2.is_sync_poisoned());
+
+    // 2B: Intra-batch wrap cannot overwrite still-referenced committed b2 at 200..400 before Ring 2 syncs!
+    wal2.recycle_upto(1).unwrap();
+    let b2_new = make_entry(2, 2, b1.entry_hash, &p44);
+    let b3_new = make_entry(3, 2, b2_new.entry_hash, &p44);
+    let b4_new = make_entry(4, 2, b3_new.entry_hash, &p44);
+    assert!(matches!(
+        wal2.append_batch_and_sync_with_truncate(
+            &[
+                (b2_new, p44.as_slice()),
+                (b3_new, p44.as_slice()),
+                (b4_new, p44.as_slice()),
+            ],
+            false
+        ),
+        Err(StorageError::WalCapacityExceeded)
+    ));
+    let rec2 = wal2.recover(anchor_at(voters, b1), 4, 200).unwrap();
+    assert!(rec2.faulty_indices.is_empty());
+    assert_eq!(rec2.log.get(2), Some(b2));
+    assert_eq!(rec2.log.get(3), Some(b3));
+
+    // 3. Finding #3: Lower-term conflict overwrite crashing between prepares.sync and headers.sync
+    //    persists `conflict: WriteStamp` in Ring 1, heals FLAG_CONFLICT_TRUNCATE_ABOVE, and truncates T5 suffix!
+    let t5_2 = make_entry(2, 5, e1.entry_hash, b"t5-slot2");
+    let t5_3 = make_entry(3, 5, t5_2.entry_hash, b"t5-slot3");
+    let t5_4 = make_entry(4, 5, t5_3.entry_hash, b"t5-slot4");
+    let t2_2 = make_entry(2, 2, e1.entry_hash, b"t2-conflict");
+    let mut wal3 = TwoRingWal::new(
+        FaultyMemDevice::new(8192),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal3.append_and_sync(e1, &p1).unwrap();
+    wal3.append_and_sync(t5_2, b"t5-slot2").unwrap();
+    wal3.append_and_sync(t5_3, b"t5-slot3").unwrap();
+    wal3.append_and_sync(t5_4, b"t5-slot4").unwrap();
+    wal3.headers_device_mut().drop_fdatasync = true;
+    wal3.append_and_sync_with_truncate(t2_2, b"t2-conflict", true)
+        .unwrap();
+    wal3.headers_device_mut().simulate_power_loss();
+    wal3.headers_device_mut().drop_fdatasync = false;
+    let rec3 = wal3.recover(anchor, 4, 300).unwrap();
+    assert_eq!(rec3.log.last_index(), 2);
+    assert_eq!(rec3.log.get(2), Some(t2_2));
+    assert!(
+        rec3.faulty_indices.is_empty(),
+        "healed lower-term conflict MUST carry FLAG_CONFLICT_TRUNCATE_ABOVE and drop stale T5 suffix"
+    );
+    // Boot 2 also stays clean without resurrecting T5 slots 3..4!
+    let mut wal3_b2 = TwoRingWal::new(
+        wal3.prepares_device().clone(),
+        wal3.headers_device().clone(),
+        1,
+    );
+    let rec3_b2 = wal3_b2.recover(anchor, 4, 310).unwrap();
+    assert_eq!(rec3_b2.log.last_index(), 2);
+    assert!(rec3_b2.faulty_indices.is_empty());
+
+    // 4. Finding #4: CorruptHeader at slot 5 after a newer Valid header at slot 4 past a stale tombstone
+    //    at slot 3 MUST be marked .faulty (NEVER silently dropped!).
+    let mut wal4 = TwoRingWal::new(
+        FaultyMemDevice::new(8192),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal4.append_and_sync(e1, &p1).unwrap();
+    wal4.append_and_sync(e2, &p2).unwrap();
+    wal4.append_and_sync(e3, &p3).unwrap();
+    wal4.append_and_sync(e4, &p4).unwrap();
+    let e2_c = make_entry(2, 2, e1.entry_hash, b"e2-c");
+    wal4.append_and_sync_with_truncate(e2_c, b"e2-c", true)
+        .unwrap();
+    let h3_off = wal4.header_offset(3);
+    let mut stale_tomb3 = [0u8; HEADER_SLOT_SIZE];
+    wal4.headers_device()
+        .read_at(h3_off, &mut stale_tomb3)
+        .unwrap();
+    let e3_c = make_entry(3, 2, e2_c.entry_hash, b"e3-c");
+    let e4_c = make_entry(4, 2, e3_c.entry_hash, b"e4-c");
+    let e5_c = make_entry(5, 2, e4_c.entry_hash, b"e5-c");
+    wal4.append_and_sync(e3_c, b"e3-c").unwrap();
+    wal4.append_and_sync(e4_c, b"e4-c").unwrap();
+    wal4.append_and_sync(e5_c, b"e5-c").unwrap();
+    // Stale sector read on h3 returns old tombstone, and h5 suffers bit-flip (CorruptHeader).
+    wal4.headers_device_mut()
+        .write_at(h3_off, &stale_tomb3)
+        .unwrap();
+    let h5_off = wal4.header_offset(5) as usize;
+    wal4.headers_device_mut().inject_bit_flip(h5_off + 12, 0xFF);
+    wal4.headers_device_mut().sync_data().unwrap();
+    let rec4 = wal4.recover(anchor, 4, 400).unwrap();
+    assert_eq!(
+        rec4.log.last_index(),
+        5,
+        "CorruptHeader at slot 5 past superseded tombstone MUST NOT be silently truncated"
+    );
+    assert!(rec4.faulty_indices.contains(&5));
+
+    // 5. Finding #5: Replaced stale header interval must NOT mask wrapped intact headerless tail prepare.
+    let mut wal5 = TwoRingWal::new(
+        FaultyMemDevice::new(1000),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal5.append_and_sync(b1, &p44).unwrap(); // 0..200
+    wal5.append_and_sync(b2, &p44).unwrap(); // 200..400
+    wal5.append_and_sync(b3, &p44).unwrap(); // 400..600
+    let mut stale_h2 = [0u8; HEADER_SLOT_SIZE];
+    wal5.headers_device()
+        .read_at(wal5.header_offset(2), &mut stale_h2)
+        .unwrap();
+    wal5.recycle_upto(1).unwrap();
+    wal5.append_and_sync(b2_new, &p44).unwrap(); // 600..800
+    wal5.append_and_sync(b3_new, &p44).unwrap(); // 800..1000
+    // Now b4_new wraps to 0..200, and b5_new wraps to 200..400 (reusing b2's OLD offset!).
+    let b5_new = make_entry(5, 2, b4_new.entry_hash, &p44);
+    wal5.append_and_sync(b4_new, &p44).unwrap(); // 0..200
+    wal5.append_and_sync(b5_new, &p44).unwrap(); // 200..400
+    // Inject stale h2 (pointing to 200..400!) and blank h5 -> recover MUST still adopt intact b5_new!
+    let h2_off = wal5.header_offset(2);
+    let h5_off = wal5.header_offset(5);
+    wal5.headers_device_mut()
+        .write_at(h2_off, &stale_h2)
+        .unwrap();
+    wal5.headers_device_mut()
+        .write_at(h5_off, &[0u8; HEADER_SLOT_SIZE])
+        .unwrap();
+    wal5.headers_device_mut().sync_data().unwrap();
+    let rec5 = wal5.recover(anchor_at(voters, b1), 4, 500).unwrap();
+    assert!(rec5.faulty_indices.is_empty());
+    assert_eq!(rec5.log.last_index(), 5);
+    assert_eq!(rec5.log.get(5), Some(b5_new));
+    assert_eq!(rec5.payloads.get(&5), Some(&p44));
+}
+
+#[test]
+fn audit_wal_mark_faulty_snapshot_stale_read_payload_and_superblock_phase4_unique_tag() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let anchor = PersistedState::bootstrap(voters).log.anchor;
+
+    // 1. Finding #8: `mark_header_faulty` stamps sequence, preserves term, and truncates cleanly.
+    let p1 = b"slot1-same-len!".to_vec();
+    let p2 = b"slot2-same-len!".to_vec();
+    let e1 = make_entry(1, 1, 0, &p1);
+    let e2 = make_entry(2, 1, e1.entry_hash, &p2);
+    let mut wal = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal.append_and_sync(e1, &p1).unwrap();
+    wal.append_and_sync(e2, &p2).unwrap();
+    wal.truncate_suffix_above(1).unwrap(); // writes tombstone at slot 2
+    wal.mark_header_faulty(2, 5).unwrap(); // must beat tombstone & preserve term=5
+    let rec = wal.recover(anchor, 4, 100).unwrap();
+    assert_eq!(rec.faulty_indices, vec![2]);
+    assert_eq!(
+        rec.log.term_of(2),
+        Some(5),
+        "mark_header_faulty MUST preserve term=5 across recover()"
+    );
+    // Truncating above 1 MUST remove slot 2 because highest_written_index tracked mark_header_faulty!
+    wal.truncate_suffix_above(1).unwrap();
+    let rec_after_trunc = wal.recover(anchor, 4, 110).unwrap();
+    assert_eq!(rec_after_trunc.log.last_index(), 1);
+    assert!(rec_after_trunc.faulty_indices.is_empty());
+
+    // 2. Finding #9: Crash between InstallSnapshot(index=2, term=5) superblock commit and WAL
+    //    truncation leaving lower-term slot 3 (at anchor.index + 1) cleanly truncates slot 3!
+    let mut wal_snap = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    let e3 = make_entry(3, 1, e2.entry_hash, b"old-slot-3");
+    wal_snap.append_and_sync(e1, &p1).unwrap();
+    wal_snap.append_and_sync(e2, &p2).unwrap();
+    wal_snap.append_and_sync(e3, b"old-slot-3").unwrap();
+    let snap2_t5 = SnapshotAnchor {
+        index: 2,
+        term: 5,
+        entry_hash: 0xDEAD_BEEF,
+        parent_hash: 0x1111,
+        state_checksum: 0x2222,
+        last_included_ts: ClockInterval::exact(50),
+        max_compacted_ts_latest: 50,
+        membership: Membership::simple(voters),
+        dedup_ring: unanime_kernel::DedupRing::new(),
+    };
+    let rec_snap = wal_snap.recover(snap2_t5, 4, 200).unwrap();
+    assert_eq!(rec_snap.log.last_index(), 2);
+    assert!(
+        rec_snap.faulty_indices.is_empty(),
+        "lower-term pre-snapshot entry at anchor.index + 1 MUST be truncated cleanly"
+    );
+
+    // 3. Finding #11: `read_payload(2)` rejects misdirected read returning slot 1's valid frame!
+    let mut wal_mis = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    let off1 = wal_mis.append_and_sync(e1, &p1).unwrap();
+    let off2 = wal_mis.append_and_sync(e2, &p2).unwrap();
+    let len = PREPARE_PREFIX_SIZE + p1.len() + 4;
+    let mut f1_bytes = vec![0u8; len];
+    wal_mis
+        .prepares_device()
+        .read_at(off1, &mut f1_bytes)
+        .unwrap();
+    wal_mis
+        .prepares_device_mut()
+        .write_at(off2, &f1_bytes)
+        .unwrap();
+    assert!(
+        wal_mis.read_payload(2).is_err(),
+        "read_payload(2) MUST reject misdirected read returning slot 1's frame"
+    );
+
+    // 4. Finding #7: Superblock Phase 4 MUST preserve sole copy of unique tag (copy 0 with tag=1)
+    //    while repairing duplicate-tag copies (1, 2, 3 with tag=0) first!
+    let r0 = SuperblockRecord::bootstrap(voters);
+    let mut r1 = r0.next_update();
+    r1.term = 3;
+    let mut dev = FaultyMemDevice::new(SUPERBLOCK_TOTAL_BYTES);
+    for (phys, tag) in [(0usize, 1u16), (1, 0), (2, 0), (3, 0), (4, 0)] {
+        let mut sec = [0u8; SECTOR_SIZE];
+        r1.encode_sector(tag, &mut sec);
+        dev.write_at((phys * SECTOR_SIZE) as u64, &sec).unwrap();
+    }
+    dev.sync_data().unwrap();
+    let (sb, plan) = SuperblockStore::open(dev).unwrap();
+    assert_eq!(sb.current(), r1);
+    // Copy 0 (sole holder of tag=1) MUST remain untouched while copies 1, 2, 3 were repaired!
+    assert_ne!(
+        plan.damaged_mask & (1 << 0),
+        0,
+        "sole unique-tag copy 0 must not be overwritten before duplicate-tag copies reach quorum 3/5"
+    );
+    assert_eq!(plan.damaged_mask & 0b0_1110, 0);
+
+    // 5. Finding #13: Superblock sequence u64::MAX rollover fails closed with SuperblockParentMismatch!
+    let mut r_max = r0;
+    r_max.sequence = u64::MAX;
+    let dev_max = FaultyMemDevice::new(SUPERBLOCK_TOTAL_BYTES);
+    let mut sb_max = SuperblockStore::format(dev_max, r_max).unwrap();
+    let mut next_max = sb_max.current().next_update();
+    next_max.term = 99;
+    assert!(matches!(
+        sb_max.commit_update(next_max),
+        Err(StorageError::SuperblockParentMismatch { sequence: u64::MAX })
+    ));
+
+    // 6. Finding #15: Overflow & oversized OsFileDevice rejection.
+    let mut mem = FaultyMemDevice::new(SECTOR_SIZE);
+    let mut buf = [0u8; 8];
+    assert!(matches!(
+        mem.read_at(u64::MAX, &mut buf),
+        Err(StorageError::OutOfBounds { .. })
+    ));
+    assert!(matches!(
+        mem.write_at(u64::MAX, &buf),
+        Err(StorageError::OutOfBounds { .. })
+    ));
+    assert!(matches!(
+        mem.prezero_range(u64::MAX, 16, SECTOR_SIZE),
+        Err(StorageError::OutOfBounds { .. })
+    ));
+    let tmp = std::env::temp_dir().join(format!("unanime_oversized_{}.bin", std::process::id()));
+    std::fs::write(&tmp, vec![0u8; 8192]).unwrap();
+    let open_res = OsFileDevice::open_or_create(&tmp, 4096);
+    let _ = std::fs::remove_file(&tmp);
+    assert!(
+        matches!(open_res, Err(StorageError::MalformedRecord { .. })),
+        "OsFileDevice::open_or_create MUST reject existing files larger than exact size_bytes"
+    );
+}
+
+#[test]
+fn audit_storage_mutant_killers() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+
+    // 1. `prezero_range` exact non-zero offset + sub-chunk length (kills `end - cursor` -> `+`).
+    let mut mem = FaultyMemDevice::new(1024);
+    mem.write_at(0, &[0xAAu8; 1024]).unwrap();
+    mem.prezero_range(512, 512, SECTOR_SIZE).unwrap();
+    assert_eq!(&mem.durable_slice()[..512], &[0xAAu8; 512]);
+    assert_eq!(&mem.durable_slice()[512..], &[0u8; 512]);
+
+    // 2. Superblock Phase 4 Tier 1 dynamic re-loop with 2 dead sectors `[r1(1), r1(0), dead, dead, r1(0)]`:
+    //    Pass 1 repairs copy 1 (`tag 0->1`), raising `tag_counts[1]` to 2 so next Tier-1 pass safely
+    //    repairs copy 0 (`tag 1->0`) and copy 4 (`tag 0->4`), reaching 3/5 without dropping below 2 distinct tags!
+    let r0 = SuperblockRecord::bootstrap(voters);
+    let mut r1 = r0.next_update();
+    r1.term = 7;
+    let mut dev = FaultyMemDevice::new(SUPERBLOCK_TOTAL_BYTES);
+    for (phys, tag) in [(0usize, 1u16), (1, 0), (4, 0)] {
+        let mut sec = [0u8; SECTOR_SIZE];
+        r1.encode_sector(tag, &mut sec);
+        dev.write_at((phys * SECTOR_SIZE) as u64, &sec).unwrap();
+    }
+    dev.sync_data().unwrap();
+    dev.eio_write_range = Some((2 * SECTOR_SIZE) as u64..(4 * SECTOR_SIZE) as u64);
+    let (sb, plan) = SuperblockStore::open(dev).unwrap();
+    assert_eq!(sb.current(), r1);
+    assert_eq!(plan.damaged_mask, 0b0_1100);
+
+    // 3. `truncate_suffix_above` retains `slot_locations <= keep_upto` and drops `> keep_upto`,
+    //    and `read_payload` rejects single-field header mismatches (`term`, `entry_hash`, `parent_hash`, `crc32c`).
+    let p1 = b"slot1-payload".to_vec();
+    let p2 = b"slot2-payload".to_vec();
+    let e1 = make_entry(1, 1, 0, &p1);
+    let e2 = make_entry(2, 1, e1.entry_hash, &p2);
+    let mut wal = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal.append_and_sync(e1, &p1).unwrap();
+    wal.append_and_sync(e2, &p2).unwrap();
+    wal.truncate_suffix_above(1).unwrap();
+    assert_eq!(wal.read_payload(1).unwrap(), Some(p1.clone()));
+    assert_eq!(wal.read_payload(2).unwrap(), None);
+
+    // Mutate one header field at a time in Ring 2 (valid CRC) -> read_payload(1) MUST fail!
+    let h1_off = wal.header_offset(1);
+    let mut orig_raw = [0u8; HEADER_SLOT_SIZE];
+    wal.headers_device().read_at(h1_off, &mut orig_raw).unwrap();
+    let orig_hdr = WalHeaderSlot::decode(&orig_raw).unwrap();
+    for field in 0..4u8 {
+        let mut bad = orig_hdr;
+        match field {
+            0 => bad.term += 1,
+            1 => bad.entry_hash ^= 1,
+            2 => bad.parent_hash ^= 1,
+            _ => bad.payload_crc32c ^= 1,
+        }
+        wal.headers_device_mut()
+            .write_at(h1_off, &bad.encode())
+            .unwrap();
+        assert!(
+            wal.read_payload(1).is_err(),
+            "read_payload MUST reject header mismatch field={field}"
+        );
+    }
+    wal.headers_device_mut()
+        .write_at(h1_off, &orig_raw)
+        .unwrap();
+    assert_eq!(wal.read_payload(1).unwrap(), Some(p1));
+}
+
+#[test]
+fn stage5_wal_staged_ring1_before_ring2_live_pinning_and_conflict_fence() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let anchor = PersistedState::bootstrap(voters).log.anchor;
+
+    // 1. Stage 5 F1a: `stage_append*` MUST NOT write Ring 2 (`wal_headers`) or mutate
+    //    `slot_locations` before `sync_both_rings()` syncs Ring 1 first!
+    let p1 = b"staged-entry-1".to_vec();
+    let e1 = make_entry(1, 1, 0, &p1);
+    let mut wal_order = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    let _ = wal_order
+        .stage_append_with_truncate(e1, &p1, false)
+        .unwrap();
+    // Before sync_both_rings(): Ring 2 header slot 1 MUST still be all zeroes, and
+    // slot_locations MUST NOT expose the uncommitted staged entry!
+    let mut h1_raw = [0u8; HEADER_SLOT_SIZE];
+    wal_order
+        .headers_device()
+        .read_at(wal_order.header_offset(1), &mut h1_raw)
+        .unwrap();
+    assert!(
+        WalHeaderSlot::is_all_zero(&h1_raw),
+        "F1a: stage_append MUST NOT write Ring 2 header before Ring 1 sync_data()"
+    );
+    assert_eq!(wal_order.read_payload(1).unwrap(), None);
+    // Simulate Ring 2 flushing while Ring 1 loses uncommitted writes -> recovery MUST NOT
+    // see a phantom `.faulty` header for an entry that never synced Ring 1!
+    wal_order.headers_device_mut().sync_data().unwrap();
+    wal_order.prepares_device_mut().simulate_power_loss();
+    wal_order.headers_device_mut().simulate_power_loss();
+    let rec_a = wal_order.recover(anchor, 4, 100).unwrap();
+    assert!(rec_a.faulty_indices.is_empty());
+    assert_eq!(rec_a.log.last_index(), 0);
+
+    // 2. Stage 5 F1b: `stage_repair(1)` followed by another staged append MUST keep the old
+    //    durable frame for slot 1 pinned until `sync_both_rings()` completes!
+    let p_big = vec![0xABu8; 256];
+    let e1_live = make_entry(1, 1, 0, &p_big);
+    let frame_len = encode_prepare_frame(e1_live, &p_big, 1).len();
+    // Prepare ring has room for exactly 2 frames: existing live slot 1 + one staged repair.
+    // A second staged append wrapping to offset 0 MUST fail with WalCapacityExceeded rather
+    // than overwriting slot 1's still-durable Ring 1 frame!
+    let mut wal_pin = TwoRingWal::new(
+        FaultyMemDevice::new(frame_len * 2),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal_pin.append_and_sync(e1_live, &p_big).unwrap();
+    let _ = wal_pin.stage_repair(e1_live, &p_big).unwrap();
+    let e2_wrap = make_entry(2, 1, e1_live.entry_hash, &p_big);
+    assert!(
+        matches!(
+            wal_pin.stage_append_with_truncate(e2_wrap, &p_big, false),
+            Err(StorageError::WalCapacityExceeded)
+        ),
+        "F1b: wrapping staged append MUST NOT overwrite still-live frame of slot 1 before sync"
+    );
+    wal_pin.prepares_device_mut().simulate_power_loss();
+    wal_pin.headers_device_mut().simulate_power_loss();
+    let rec_pin = wal_pin.recover(anchor, 4, 200).unwrap();
+    assert!(rec_pin.faulty_indices.is_empty());
+    assert_eq!(rec_pin.log.last_index(), 1);
+    assert_eq!(rec_pin.payloads.get(&1), Some(&p_big));
+
+    // 3. Stage 5 F3: Single-entry conflict append at `k=1` loses Ring 2 tombstones for old `2, 3`.
+    //    Recovery 1 drops stale `2, 3`; host appends new `2` (same term, truncate_suffix=false)
+    //    and crashes -> Recovery 2 MUST drop old stale `3` cleanly (zero ghost `.faulty`!).
+    let mut wal_f3 = TwoRingWal::new(
+        FaultyMemDevice::new(64 * 1024),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    let a1 = b"old-1".to_vec();
+    let a2 = b"old-2".to_vec();
+    let a3 = b"old-3".to_vec();
+    let oe1 = make_entry(1, 2, 0, &a1);
+    let oe2 = make_entry(2, 2, oe1.entry_hash, &a2);
+    let oe3 = make_entry(3, 2, oe2.entry_hash, &a3);
+    wal_f3.append_and_sync(oe1, &a1).unwrap();
+    wal_f3.append_and_sync(oe2, &a2).unwrap();
+    wal_f3.append_and_sync(oe3, &a3).unwrap();
+
+    // Save old headers for slots 2 & 3 to simulate lost tombstones after conflict overwrite at 1.
+    let mut old_h2 = [0u8; HEADER_SLOT_SIZE];
+    let mut old_h3 = [0u8; HEADER_SLOT_SIZE];
+    wal_f3
+        .headers_device()
+        .read_at(wal_f3.header_offset(2), &mut old_h2)
+        .unwrap();
+    wal_f3
+        .headers_device()
+        .read_at(wal_f3.header_offset(3), &mut old_h3)
+        .unwrap();
+
+    let b1 = b"new-conflict-1".to_vec();
+    let ne1 = make_entry(1, 2, 0, &b1);
+    wal_f3
+        .append_and_sync_with_truncate(ne1, &b1, true)
+        .unwrap();
+    // Restore old valid headers 2 & 3 as if crash lost the suffix tombstones in Ring 2!
+    let h2_off = wal_f3.header_offset(2);
+    let h3_off = wal_f3.header_offset(3);
+    wal_f3
+        .headers_device_mut()
+        .write_at(h2_off, &old_h2)
+        .unwrap();
+    wal_f3
+        .headers_device_mut()
+        .write_at(h3_off, &old_h3)
+        .unwrap();
+    wal_f3.headers_device_mut().sync_data().unwrap();
+
+    // Recovery 1 drops stale old_2 and old_3.
+    let rec1 = wal_f3.recover(anchor, 4, 300).unwrap();
+    assert!(rec1.faulty_indices.is_empty());
+    assert_eq!(rec1.log.last_index(), 1);
+
+    // Host appends new slot 2 in the SAME term with truncate_suffix = false (normal append).
+    let b2 = b"new-after-conflict-2".to_vec();
+    let ne2 = make_entry(2, 2, ne1.entry_hash, &b2);
+    wal_f3
+        .append_and_sync_with_truncate(ne2, &b2, false)
+        .unwrap();
+
+    // Crash & Recovery 2: old stale header 3 (written before conflict at 1) MUST be dropped
+    // as stale, NOT reported as a ghost `.faulty` slot!
+    let rec2 = wal_f3.recover(anchor, 4, 400).unwrap();
+    assert!(
+        rec2.faulty_indices.is_empty(),
+        "F3: stale pre-conflict slot 3 MUST NOT become a ghost .faulty slot: {:?}",
+        rec2.faulty_indices
+    );
+    assert_eq!(rec2.log.last_index(), 2);
+    assert_eq!(rec2.payloads.get(&1), Some(&b1));
+    assert_eq!(rec2.payloads.get(&2), Some(&b2));
+}

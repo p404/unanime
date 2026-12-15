@@ -136,10 +136,15 @@ pub trait BlockDevice {
         let step = chunk_size.max(SECTOR_SIZE);
         let zeros = vec![0u8; step];
         let mut cursor = offset;
-        let end = offset.saturating_add(len);
+        let Some(end) = offset.checked_add(len) else {
+            return Err(StorageError::OutOfBounds {
+                offset,
+                len: usize::try_from(len).unwrap_or(usize::MAX),
+                cap: self.len(),
+            });
+        };
         while cursor < end {
-            let rem = (end - cursor) as usize;
-            let n = rem.min(step);
+            let n = (end - cursor).min(step as u64) as usize;
             if let Some(slice) = zeros.get(..n) {
                 self.write_at(cursor, slice)?;
             }
@@ -175,10 +180,15 @@ impl OsFileDevice {
             .open(path)?;
 
         let current_len = file.metadata()?.len();
+        if current_len > size_bytes {
+            return Err(StorageError::MalformedRecord {
+                reason: "existing segment file exceeds configured exact size",
+            });
+        }
         let mut dev = Self {
             file,
             parent_dir,
-            size: size_bytes.max(current_len),
+            size: size_bytes,
         };
 
         if !existed || current_len < size_bytes {
@@ -188,8 +198,10 @@ impl OsFileDevice {
                 size_bytes.saturating_sub(current_len),
                 256 * 1024,
             )?;
-            dev.sync_parent_dir()?;
         }
+        // Always fsync parent directory on open/create so a crash after prezeroing
+        // before the prior dir sync can never leave an unlinked directory entry.
+        dev.sync_parent_dir()?;
 
         Ok(dev)
     }
@@ -197,8 +209,8 @@ impl OsFileDevice {
 
 impl BlockDevice for OsFileDevice {
     fn read_at(&self, offset: u64, buf: &mut [u8]) -> Result<(), StorageError> {
-        let end = offset.saturating_add(buf.len() as u64);
-        if end > self.size {
+        let end = offset.checked_add(buf.len() as u64);
+        if end.is_none_or(|e| e > self.size) {
             return Err(StorageError::OutOfBounds {
                 offset,
                 len: buf.len(),
@@ -210,8 +222,8 @@ impl BlockDevice for OsFileDevice {
     }
 
     fn write_at(&mut self, offset: u64, data: &[u8]) -> Result<(), StorageError> {
-        let end = offset.saturating_add(data.len() as u64);
-        if end > self.size {
+        let end = offset.checked_add(data.len() as u64);
+        if end.is_none_or(|e| e > self.size) {
             return Err(StorageError::OutOfBounds {
                 offset,
                 len: data.len(),
@@ -385,9 +397,11 @@ impl BlockDevice for FaultyMemDevice {
                 "injected storage EIO at offset={offset}"
             ))));
         }
-        let start = offset as usize;
-        let end = start.saturating_add(buf.len());
-        let Some(src) = self.volatile.get(start..end) else {
+        let src = usize::try_from(offset)
+            .ok()
+            .and_then(|start| start.checked_add(buf.len()).map(|end| (start, end)))
+            .and_then(|(start, end)| self.volatile.get(start..end));
+        let Some(src) = src else {
             return Err(StorageError::OutOfBounds {
                 offset,
                 len: buf.len(),
@@ -404,13 +418,15 @@ impl BlockDevice for FaultyMemDevice {
                 "injected storage EIO at offset={offset}"
             ))));
         }
-        let start = offset as usize;
-        let end = start.saturating_add(data.len());
-        let Some(dst) = self.volatile.get_mut(start..end) else {
+        let range = usize::try_from(offset)
+            .ok()
+            .and_then(|start| start.checked_add(data.len()).map(|end| (start, end)));
+        let cap = self.volatile.len() as u64;
+        let Some(dst) = range.and_then(|(start, end)| self.volatile.get_mut(start..end)) else {
             return Err(StorageError::OutOfBounds {
                 offset,
                 len: data.len(),
-                cap: self.volatile.len() as u64,
+                cap,
             });
         };
         dst.copy_from_slice(data);

@@ -33,7 +33,7 @@ use unanime_net::{
 };
 use unanime_storage::payload_digest_128;
 
-use crate::fail_slow::{CanaryDecision, FailSlowCanary, FailSlowConfig};
+use crate::fail_slow::{CANARY_BUCKETS, CanaryDecision, FailSlowCanary, FailSlowConfig};
 use crate::liveness::LivenessProvider;
 
 /// Maximum outstanding fail-slow `ShadowProbe` nonces tracked per replica (oldest evicted).
@@ -62,6 +62,8 @@ pub enum ConfigError {
     },
     /// Flow-control bounds (`max_inflight_msgs`, `max_inflight_bytes`, `max_uncommitted_bytes`) must be non-zero.
     ZeroFlowControlBound,
+    /// Fail-slow canary bucket threshold exceeds `CANARY_BUCKETS` or `initial_cooldown_ms > max_cooldown_ms`.
+    InvalidCanaryConfig,
 }
 
 impl fmt::Display for ConfigError {
@@ -78,6 +80,10 @@ impl fmt::Display for ConfigError {
                 "LocalMonotonic lease_delta ({lease_delta}) must exceed drift_epsilon ({drift_epsilon})"
             ),
             Self::ZeroFlowControlBound => write!(f, "flow-control limits must be > 0"),
+            Self::InvalidCanaryConfig => write!(
+                f,
+                "fail-slow canary bucket thresholds must be in 1..={CANARY_BUCKETS} and initial_cooldown_ms <= max_cooldown_ms"
+            ),
         }
     }
 }
@@ -133,7 +139,9 @@ impl RemovalLatch {
 /// with) `persist_snapshots` in the same `SuperblockRecord` update so `snapshot_anchor.term <=
 /// superblock.term` always holds on disk. Never execute `persist_hard_states` and `persist_wal`
 /// concurrently out of order: an entry of term `T` MUST NEVER reach durable WAL ahead of
-/// `superblock.term >= T`.
+/// `superblock.term >= T`. Finally, apply `applies` strictly **before** installing
+/// `persist_snapshots` from the same `ReadyWork` batch so pre-snapshot entries are reflected
+/// before local checkpoints and are never re-applied on top of a newly installed follower snapshot.
 #[derive(Clone, Debug, Default)]
 pub struct ReadyWork {
     /// Superblock `HardState` updates to persist via `SuperblockStore` (`4/5` verify).
@@ -198,10 +206,14 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     last_leader_commit: LogIndex,
     /// Last observed `(staged_term, current_leader)` for fail-slow bucket reset on leader change.
     last_observed_leader: (Term, NodeId),
+    /// Last observed voter set for invalidating fail-slow peer evidence across reconfigurations.
+    last_observed_voters: NodeSet,
     /// Count of inbound wire frames dropped for payload length, digest, or routing mismatch.
     rejected_corrupt_wire_frames: u64,
     /// Monotonic probe nonce allocator for fail-slow `ShadowProbe` correlation.
     next_probe_id: u64,
+    /// Highest `probe_id` accepted in the current leader/voter epoch to reject reordered acks.
+    last_acked_probe_id: u64,
     /// Bounded table of outstanding `(probe_id -> (peer, sent_ms))` shadow probes.
     pending_probes: BTreeMap<u64, (NodeId, u64)>,
     /// Count of oldest control frames evicted due to `LaneLimits::max_control_msgs` overflow.
@@ -220,6 +232,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
      * `detect_ticks == 0`, `lease_delta == 0`, `LocalMonotonic` with `lease_delta <= drift_epsilon`,
      * or zero flow-control / lane / fail-slow bucket bounds) with `Err(ConfigError)` instead of failing open.
      */
+    /**
+     * @cc [owner:p404,label:safety] replica-fail-closed-config
+     * `UnanimeReplica::open` fails closed with `Err(ConfigError)` on out-of-range `self_id`, zero
+     * timeouts/bounds, `LocalMonotonic` with `lease_delta <= drift_epsilon`, or invalid fail-slow
+     * canary bucket/cooldown bounds.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn open(
         mut cfg: KernelConfig,
         persisted: PersistedState,
@@ -255,6 +274,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         {
             return Err(ConfigError::ZeroFlowControlBound);
         }
+        if fail_slow_cfg.min_slow_buckets > CANARY_BUCKETS
+            || fail_slow_cfg.min_severe_buckets > CANARY_BUCKETS
+            || fail_slow_cfg.initial_cooldown_ms == 0
+            || fail_slow_cfg.initial_cooldown_ms > fail_slow_cfg.max_cooldown_ms
+        {
+            return Err(ConfigError::InvalidCanaryConfig);
+        }
         cfg.liveness_fabric_enabled = L::ENABLED;
         let state = Box::new(crash_recover(cfg, persisted, boot_now));
         let latch = RemovalLatch::new();
@@ -272,6 +298,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             }
         }
         let init_leader = (state.volatile.staged_term, state.volatile.current_leader);
+        let init_voters = state.volatile.vol_log.latest_membership().all_voters();
         let init_commit = state.volatile.commit_index;
         Ok(Self {
             state,
@@ -282,8 +309,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             hot_payloads: keyed_payloads,
             last_leader_commit: init_commit,
             last_observed_leader: init_leader,
+            last_observed_voters: init_voters,
             rejected_corrupt_wire_frames: 0,
             next_probe_id: 0,
+            last_acked_probe_id: 0,
             pending_probes: BTreeMap::new(),
             control_evicted_count: 0,
             deferred_wal_persists: Vec::new(),
@@ -523,8 +552,15 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 .push((client_id, seq_no, ProposeError::Backpressure));
             return None;
         };
-        // Stage payload under `(next_idx, digest)`; remove if kernel rejects proposal
-        self.hot_payloads.insert((next_idx, digest), payload);
+        // Stage payload only if absent so a rejected proposal NEVER deletes an existing durable entry!
+        let key = (next_idx, digest);
+        let newly_staged = match self.hot_payloads.entry(key) {
+            Entry::Vacant(slot) => {
+                slot.insert(payload);
+                true
+            }
+            Entry::Occupied(_) => false,
+        };
 
         self.drive(Input::Propose {
             client_id,
@@ -539,7 +575,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if self.state.volatile.vol_log.last_index() == next_idx {
             Some(next_idx)
         } else {
-            self.hot_payloads.remove(&(next_idx, digest));
+            if newly_staged {
+                self.hot_payloads.remove(&key);
+            }
             None
         }
     }
@@ -585,7 +623,16 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Authorizes a 0-RTT linearizable read under LeaseGuard Mode A or Mode B.
+    /**
+     * @cc [owner:p404,label:safety] replica-removal-latch-read-fence
+     * `UnanimeReplica::authorize_read` returns `ReadAuth::NoLease` immediately if the shared
+     * atomic `RemovalLatch` is closed before delegating to the kernel `authorize_read` fence.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn authorize_read(&self, key: KeyId, now: ClockInterval) -> ReadAuth {
+        if self.latch.is_removed() {
+            return ReadAuth::NoLease;
+        }
         authorize_read(&self.state, key, now)
     }
 
@@ -597,6 +644,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         now: ClockInterval,
     ) {
         if self.latch.is_removed() {
+            self.ready
+                .rejected_proposals
+                .push((0, 0, ProposeError::Removed));
             return;
         }
         self.drive(Input::ProposeReconfig {
@@ -646,6 +696,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     fn check_leader_change_reset(&mut self, now_ms: u64) {
+        let cur_voters = self.state.volatile.vol_log.latest_membership().all_voters();
+        if cur_voters != self.last_observed_voters {
+            self.last_observed_voters = cur_voters;
+            self.pending_probes.clear();
+            self.last_acked_probe_id = 0;
+            self.canary.on_membership_change();
+        }
         let cur = (
             self.state.volatile.staged_term,
             self.state.volatile.current_leader,
@@ -657,9 +714,12 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if cur != prev {
             self.last_observed_leader = cur;
             // P1-12: Whenever an existing leader is replaced (even across an intermediate
-            // leaderless `(T2, 0)` election state), clear old leader's fail-slow samples
-            // and apply cooldown so R2 never deposes healthy new R1!
+            // leaderless `(T2, 0)` election state), clear old leader's fail-slow samples,
+            // invalidate stale probes, and apply cooldown so R2 never deposes healthy new R1!
             if prev.1 != 0 {
+                self.pending_probes.clear();
+                self.last_acked_probe_id = 0;
+                self.last_leader_commit = self.state.volatile.commit_index;
                 self.canary.on_leader_change(now_ms);
             }
         }
@@ -673,6 +733,14 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
      * and (for non-empty payloads) `payload_digest_128(&body) == entry.payload_digest`,
      * keying by `(index, payload_digest)` so stale-term frames never overwrite newer bodies.
      */
+    /**
+     * @cc [owner:p404,label:integrity] replica-wire-digest-and-probe-ordering
+     * `step_wire` rejects misrouted frames, validates payload length and 128-bit digest before
+     * staging, evicts rejected payloads without clobbering existing durable entries, updates
+     * `last_leader_commit` only for kernel-accepted current-leader frames, and drops reordered
+     * `ShadowProbeAck` frames whose `probe_id < last_acked_probe_id`.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn step_wire(
         &mut self,
         env: WireEnvelope,
@@ -692,6 +760,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             WirePayload::Consensus { msg, body } => {
                 // Verify inbound AppendReq / CtrlRepairResp payload length + 128-bit digest!
                 let mut newly_staged: Option<(LogIndex, Digest)> = None;
+                let mut append_commit_hint: Option<(Term, LogIndex)> = None;
                 match msg {
                     NetMsg::AppendReq {
                         term,
@@ -718,11 +787,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                                 }
                             }
                         }
-                        if term >= self.state.volatile.staged_term
-                            && leader_commit > self.last_leader_commit
-                        {
-                            self.last_leader_commit = leader_commit;
-                        }
+                        append_commit_hint = Some((term, leader_commit));
                     }
                     NetMsg::CtrlRepairResp {
                         status: unanime_kernel::CtrlSlotStatus::Present(e),
@@ -770,6 +835,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     }
                 }
                 self.check_leader_change_reset(now_ms);
+                if let Some((term, leader_commit)) = append_commit_hint
+                    && self.state.volatile.current_leader == env.from
+                    && term == self.state.volatile.staged_term
+                    && leader_commit > self.last_leader_commit
+                {
+                    self.last_leader_commit = leader_commit;
+                }
             }
             WirePayload::ShadowProbe {
                 probe_id,
@@ -819,6 +891,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     return;
                 }
                 let _ = self.pending_probes.remove(&probe_id);
+                if probe_id < self.last_acked_probe_id {
+                    return;
+                }
+                self.last_acked_probe_id = probe_id;
                 let rtt_us = now_ms.saturating_sub(sent_ms).saturating_mul(1000);
                 self.canary.record_shadow_probe_ack(
                     now_ms,
@@ -878,6 +954,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             // P1-10 & D-39: Suppress all outbound zombie I/O once permanently removed or halted!
             self.router.clear_all();
             self.deferred_wal_persists.clear();
+            work.missing_payload_fetches.clear();
             return work;
         }
         // P1-7 & Uncertainty #5: Drain ALL queued peers' Control lanes first, then Data lanes!
@@ -908,7 +985,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     fn enqueue_outbound(&mut self, env: WireEnvelope) {
-        if self.latch.is_removed() {
+        if self.latch.is_removed() || env.to == self.state.cfg.self_id {
             return;
         }
         match self.router.enqueue(env) {
@@ -953,8 +1030,22 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 ..
             }
         );
+        let snapshot_ack_index = match input {
+            Input::PersistAck {
+                kind: PersistAckKind::Snapshot { anchor_index },
+                ..
+            } => Some(anchor_index),
+            _ => None,
+        };
         let prev_persisted_last = self.state.persisted.log.last_index();
         let effects = step(&mut self.state, input);
+        if let Some(anchor_index) = snapshot_ack_index
+            && self.state.persisted.log.anchor.index >= anchor_index
+        {
+            self.ready
+                .applies
+                .retain(|(e, _, _)| e.index > anchor_index);
+        }
         if self.state.volatile.removal_latch {
             self.latch.close();
         }
@@ -1129,6 +1220,24 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
 
         // Release any Rule-P5-deferred WAL entries whose term is now durable on disk (Bug 19).
         self.flush_ready_deferred_wal_persists();
+
+        // Bound hot payload RAM by dropping superseded, truncated, or compacted entries
+        // referenced by neither `vol_log` nor `persisted.log`.
+        self.prune_unreferenced_hot_payloads();
+    }
+
+    fn prune_unreferenced_hot_payloads(&mut self) {
+        if self.hot_payloads.is_empty() {
+            return;
+        }
+        let vol_log = &self.state.volatile.vol_log;
+        let pers_log = &self.state.persisted.log;
+        self.hot_payloads.retain(|&(idx, digest), _| {
+            vol_log.get(idx).is_some_and(|e| e.payload_digest == digest)
+                || pers_log
+                    .get(idx)
+                    .is_some_and(|e| e.payload_digest == digest)
+        });
     }
 
     fn prune_superseded_ready_wal(&mut self) {

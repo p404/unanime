@@ -371,6 +371,15 @@ impl<D: BlockDevice> SuperblockStore<D> {
     /// chain breaks, misdirected reads, and `2/5` distinct-copy quorum validity,
     /// then automatically repairing the winning record to at least `3/5` durable copies
     /// before returning.
+    /**
+     * @cc [owner:p404,label:durability] superblock-open-quorum-and-unique-tag-repair
+     * `SuperblockStore::open` requires at least 2 distinct physical `stored_copy` tags for the
+     * winning record, rejects forks/parent mismatches exceeding the single-stray budget, and in
+     * Phase 4 repairs non-winner sectors first and duplicate-tag misdirected copies before any
+     * unique-tag copy so at least 2 distinct tags remain durable at every crash point until 3/5
+     * properly tagged copies are verified.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn open(mut dev: D) -> Result<(Self, RepairPlan), StorageError> {
         let mut decoded: [Option<(SuperblockRecord, u16)>; SUPERBLOCK_COPIES] =
             [None; SUPERBLOCK_COPIES];
@@ -548,38 +557,79 @@ impl<D: BlockDevice> SuperblockStore<D> {
         // Phase 4 (Bug 11): Guarantee at least `SUPERBLOCK_OPEN_REPAIR_QUORUM` (3/5) properly
         // tagged copies of `winner` are durable on disk before `open()` returns so a host that
         // skips `repair()` can never suffer rollback on a subsequent single-sector loss + restart.
-        // Repair non-winner sectors first so we never overwrite a tag-misdirected winner copy
-        // before 3 properly tagged copies are durable.
+        // Repair in strict priority order so `winner`'s >= 2 distinct `stored_copy` tags are
+        // preserved at every intermediate crash point:
+        //   Tier 0: non-winner sectors (`!holds_winner_payload`)
+        //   Tier 1: misdirected winner sectors carrying a DUPLICATE tag (`tag_counts[tag] > 1`),
+        //           repeating while progress is made as newly verified copies increase tag counts
+        //   Tier 2: remaining misdirected winner sectors (only if Tiers 0+1 cannot reach 3)
         let mut intact_count = (!damaged_mask & ALL_COPIES_MASK).count_ones() as usize;
         if intact_count < SUPERBLOCK_OPEN_REPAIR_QUORUM {
-            for repair_misdirected_winner in [false, true] {
-                for copy_idx in 0..SUPERBLOCK_COPIES {
-                    if intact_count >= SUPERBLOCK_OPEN_REPAIR_QUORUM {
-                        break;
+            let mut winner_tags: [Option<usize>; SUPERBLOCK_COPIES] = [None; SUPERBLOCK_COPIES];
+            let mut tag_counts = [0usize; SUPERBLOCK_COPIES];
+            for copy_idx in 0..SUPERBLOCK_COPIES {
+                if let (Some((rec, stored_copy)), Some(h)) = (
+                    decoded.get(copy_idx).copied().flatten(),
+                    hashes.get(copy_idx).copied().flatten(),
+                ) && rec.sequence == winner.sequence
+                    && h == winner_hash
+                    && (stored_copy as usize) < SUPERBLOCK_COPIES
+                {
+                    let t = stored_copy as usize;
+                    if let Some(slot) = winner_tags.get_mut(copy_idx) {
+                        *slot = Some(t);
                     }
-                    let bit = 1u8 << copy_idx;
-                    if (damaged_mask & bit) == 0 {
-                        continue;
+                    if let Some(cnt) = tag_counts.get_mut(t) {
+                        *cnt += 1;
                     }
-                    let holds_winner_payload = matches!(
-                        (
-                            decoded.get(copy_idx).copied().flatten(),
-                            hashes.get(copy_idx).copied().flatten()
-                        ),
-                        (Some((rec, _)), Some(h))
-                            if rec.sequence == winner.sequence && h == winner_hash
-                    );
-                    if holds_winner_payload != repair_misdirected_winner {
-                        continue;
-                    }
-                    winner.encode_sector(copy_idx as u16, &mut sector);
-                    let offset = (copy_idx * SECTOR_SIZE) as u64;
-                    if dev.write_at(offset, &sector).is_ok() {
-                        dev.sync_data()?;
-                        if verify_copy_on_disk(&dev, copy_idx, &winner, winner_hash) {
-                            damaged_mask &= !bit;
-                            intact_count += 1;
+                }
+            }
+            for tier in 0..3u8 {
+                loop {
+                    let mut progressed = false;
+                    for copy_idx in 0..SUPERBLOCK_COPIES {
+                        if intact_count >= SUPERBLOCK_OPEN_REPAIR_QUORUM {
+                            break;
                         }
+                        let bit = 1u8 << copy_idx;
+                        if (damaged_mask & bit) == 0 {
+                            continue;
+                        }
+                        let cur_tag = winner_tags.get(copy_idx).copied().flatten();
+                        let eligible = match tier {
+                            0 => cur_tag.is_none(),
+                            1 => {
+                                cur_tag.is_some_and(|t| tag_counts.get(t).copied().unwrap_or(0) > 1)
+                            }
+                            _ => cur_tag.is_some(),
+                        };
+                        if !eligible {
+                            continue;
+                        }
+                        winner.encode_sector(copy_idx as u16, &mut sector);
+                        let offset = (copy_idx * SECTOR_SIZE) as u64;
+                        if dev.write_at(offset, &sector).is_ok() {
+                            dev.sync_data()?;
+                            if verify_copy_on_disk(&dev, copy_idx, &winner, winner_hash) {
+                                damaged_mask &= !bit;
+                                intact_count += 1;
+                                if let Some(old_t) = cur_tag
+                                    && let Some(cnt) = tag_counts.get_mut(old_t)
+                                {
+                                    *cnt = cnt.saturating_sub(1);
+                                }
+                                if let Some(slot) = winner_tags.get_mut(copy_idx) {
+                                    *slot = Some(copy_idx);
+                                }
+                                if let Some(cnt) = tag_counts.get_mut(copy_idx) {
+                                    *cnt += 1;
+                                }
+                                progressed = true;
+                            }
+                        }
+                    }
+                    if tier != 1 || !progressed || intact_count >= SUPERBLOCK_OPEN_REPAIR_QUORUM {
+                        break;
                     }
                 }
             }
@@ -620,6 +670,14 @@ impl<D: BlockDevice> SuperblockStore<D> {
      * fails closed if poisoned by a prior failed commit/sync, and verifies >= 4/5
      * distinct serial read-back copies before advancing `self.current`.
      */
+    /**
+     * @cc [owner:p404,label:durability] superblock-chained-quorum-commit
+     * `commit_update` rejects poisoned handles, requires exact non-wrapping
+     * `current.sequence.checked_add(1) == Some(next.sequence)` and
+     * `next.parent_hash == current.self_hash()`, repairs degraded copies before advancing, and
+     * verifies at least 4/5 distinct serial read-back copies before advancing `self.current`.
+     */
+    #[allow(rustdoc::broken_intra_doc_links)]
     pub fn commit_update(&mut self, next: SuperblockRecord) -> Result<(), StorageError> {
         if self.poisoned {
             return Err(StorageError::SuperblockWriteQuorumLost {
@@ -627,7 +685,7 @@ impl<D: BlockDevice> SuperblockStore<D> {
                 required: SUPERBLOCK_WRITE_QUORUM,
             });
         }
-        if next.sequence != self.current.sequence.saturating_add(1)
+        if self.current.sequence.checked_add(1) != Some(next.sequence)
             || next.parent_hash != self.current.self_hash()
         {
             return Err(StorageError::SuperblockParentMismatch {

@@ -3558,11 +3558,22 @@ fn mutants_log_window_max_term_from_has_unknown_header_upto_and_snapshot_compat(
         dedup_ring: DedupRing::new(),
     };
     full.install_snapshot(a60, 0);
+    assert_eq!(
+        full.local_ts_of(60),
+        Some(160),
+        "live local compaction MUST preserve Mode B local_ts at anchor.index"
+    );
+    assert_eq!(full.local_ts_of(61), Some(161));
+    assert_eq!(full.local_ts_of(64), Some(164));
     let mut fresh = unanime_kernel::LogWindow::new(a60);
-    fresh.stamp_reboot_local_ts(160);
     for e in &all64[60..] {
         fresh.push_new(*e, 100 + e.index).unwrap();
     }
+    // Reboot invalidates `anchor_local_ts` and stamps surviving window slots (0..len),
+    // leaving tail slots `len..MAX_LOG_WINDOW` untouched so canonical tail zeroing is verified.
+    full.stamp_reboot_local_ts(160);
+    fresh.stamp_reboot_local_ts(160);
+    assert_eq!(full.local_ts_of(60), None);
     assert_eq!(
         full, fresh,
         "install_snapshot MUST zero compacted tail slots canonically to match fresh LogWindow!"
@@ -4267,4 +4278,471 @@ fn sim_cluster_crash_and_restart_after_checkpoint_64_never_double_executes_evict
         Some(&10),
         "replayed retry at entry 65 must not double-execute (1, 10)"
     );
+}
+
+#[test]
+fn audit_p0_1_ctrl_nack_epoch_reset_and_wal_ack_past_faulty_blocked() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut p = PersistedState::bootstrap(voters);
+    p.term = 2;
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    p.log.push_new(e1, 10).unwrap();
+    p.log.mark_faulty(1);
+    p.log.push_new(e2, 11).unwrap();
+    let mut node = crash_recover(
+        cfg_for(1, ClockMode::BoundedUncertainty),
+        p,
+        ClockInterval::exact(20),
+    );
+    assert_eq!(node.volatile.role, Role::RecoveringHead);
+
+    // 1. Peer 2 sends NACK at term 2 (valid when min_term == 1 -> recorded in ctrl_query.nack_peers).
+    let fx1 = fx_vec(&step(
+        &mut node,
+        Input::NetRecv {
+            from: 2,
+            msg: NetMsg::CtrlRepairResp {
+                term: 2,
+                index: 1,
+                status: CtrlSlotStatus::Nack,
+            },
+            now: ClockInterval::exact(21),
+        },
+    ));
+    assert!(
+        fx1.is_empty(),
+        "single NACK in 3-node cluster must not truncate"
+    );
+
+    // 2. Raise term of slot 2 to term 3 (simulating a higher-term entry above faulty slot 1).
+    let e2_hi = make_entry(2, 3, e1.entry_hash, 1, 2);
+    node.volatile.vol_log.truncate_tail_to(1);
+    node.volatile.vol_log.push_new(e2_hi, 22).unwrap();
+    node.persisted.term = 3;
+    node.volatile.staged_term = 3;
+
+    // 2a. PersistAck(Wal) at durable_index=2 while slot 1 is still .faulty MUST NOT advance persisted.log
+    //     or flush any AppendResp(success: true, match_idx: 2)!
+    let fx_wal = fx_vec(&step(
+        &mut node,
+        Input::PersistAck {
+            persist_id: 99,
+            kind: PersistAckKind::Wal {
+                durable_index: 2,
+                durable_term: 3,
+            },
+            now: ClockInterval::exact(23),
+        },
+    ));
+    assert!(
+        !fx_wal.iter().any(|e| matches!(
+            e,
+            Effect::NetSendControl {
+                msg: NetMsg::AppendResp { success: true, .. },
+                ..
+            }
+        )),
+        "WAL ack past a .faulty predecessor must NEVER ack AppendResp(success: true)"
+    );
+    assert_eq!(
+        node.persisted.log.get(2).map(|e| e.term),
+        Some(1),
+        "persisted.log must not promote slot 2 while slot 1 is still .faulty"
+    );
+
+    // 2b. Peer 3 sends NACK at term 4 (> new min_term=3). Because min_term rose from 1 to 3,
+    //     Peer 2's stale term-2 NACK MUST have been cleared, so Peer 3 alone MUST NOT reach quorum!
+    let _ = step(
+        &mut node,
+        Input::NetRecv {
+            from: 3,
+            msg: NetMsg::CtrlRepairResp {
+                term: 4,
+                index: 1,
+                status: CtrlSlotStatus::Nack,
+            },
+            now: ClockInterval::exact(24),
+        },
+    );
+    assert_eq!(
+        node.volatile.vol_log.last_index(),
+        2,
+        "stale term-2 NACK must NOT combine with term-4 NACK after min_term rose to 3"
+    );
+    assert!(node.volatile.vol_log.is_faulty(1));
+}
+
+#[test]
+fn audit_p0_2_duplicate_deferred_append_never_truncates_newer_suffix_and_p1_9_corrupt_drops_votes()
+{
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut p = PersistedState::bootstrap(voters);
+    p.term = 1;
+    let e1_old = make_entry(1, 1, 0, 1, 1);
+    p.log.push_new(e1_old, 10).unwrap();
+    let mut follower = crash_recover(
+        cfg_for(2, ClockMode::BoundedUncertainty),
+        p,
+        ClockInterval::exact(20),
+    );
+
+    // Conflicting term-2 batch: 1' then 2', then duplicate 1' while term-2 HardState is still pending!
+    let e1_new = make_entry(1, 2, 0, 2, 1);
+    let e2_new = make_entry(2, 2, e1_new.entry_hash, 2, 2);
+    let fx_a = fx_vec(&step(
+        &mut follower,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::AppendReq {
+                term: 2,
+                prev_idx: 0,
+                prev_term: 0,
+                prev_hash: 0,
+                entry: Some(e1_new),
+                leader_commit: 0,
+            },
+            now: ClockInterval::exact(21),
+        },
+    ));
+    let hs_pid = fx_a
+        .iter()
+        .find_map(|e| match *e {
+            Effect::PersistHardState { persist_id, .. } => Some(persist_id),
+            _ => None,
+        })
+        .expect("PersistHardState for term 2");
+    assert_eq!(follower.volatile.pending_wal_writes_len(), 1);
+
+    let _ = step(
+        &mut follower,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::AppendReq {
+                term: 2,
+                prev_idx: 1,
+                prev_term: 2,
+                prev_hash: e1_new.entry_hash,
+                entry: Some(e2_new),
+                leader_commit: 0,
+            },
+            now: ClockInterval::exact(22),
+        },
+    );
+    assert_eq!(follower.volatile.pending_wal_writes_len(), 2);
+
+    // Duplicate AppendReq for 1' arrives BEFORE HardState ack!
+    let _ = step(
+        &mut follower,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::AppendReq {
+                term: 2,
+                prev_idx: 0,
+                prev_term: 0,
+                prev_hash: 0,
+                entry: Some(e1_new),
+                leader_commit: 0,
+            },
+            now: ClockInterval::exact(23),
+        },
+    );
+    assert_eq!(
+        follower.volatile.pending_wal_writes_len(),
+        2,
+        "duplicate deferred AppendReq(1') must coalesce instead of appending trailing truncate_suffix"
+    );
+
+    let fx_hs = fx_vec(&step(
+        &mut follower,
+        Input::PersistAck {
+            persist_id: hs_pid,
+            kind: PersistAckKind::HardState {
+                term: 2,
+                voted_for: 0,
+            },
+            now: ClockInterval::exact(24),
+        },
+    ));
+    let wal_effects: Vec<(u64, bool)> = fx_hs
+        .iter()
+        .filter_map(|e| match *e {
+            Effect::PersistWalEntry {
+                entry,
+                truncate_suffix,
+                ..
+            } => Some((entry.index, truncate_suffix)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(wal_effects, vec![(1, true), (2, false)]);
+
+    // P1-9: LocalCorruptSlot while VoteResp is queued behind HardState MUST drop the queued VoteResp!
+    // Advance past `detect_ticks` so CheckQuorum does not suppress the VoteReq before PersistHardState.
+    let fx_vote = fx_vec(&step(
+        &mut follower,
+        Input::NetRecv {
+            from: 3,
+            msg: NetMsg::VoteReq {
+                term: 5,
+                last_log_term: 5,
+                last_log_idx: 10,
+                force_transfer: false,
+            },
+            now: ClockInterval::exact(100),
+        },
+    ));
+    let vote_hs_pid = fx_vote
+        .iter()
+        .find_map(|e| match *e {
+            Effect::PersistHardState { persist_id, .. } => Some(persist_id),
+            _ => None,
+        })
+        .expect("PersistHardState for term 5 vote");
+    let _ = step(
+        &mut follower,
+        Input::LocalCorruptSlot {
+            index: 1,
+            is_proven_torn_tail: false,
+        },
+    );
+    assert_eq!(follower.volatile.role, Role::RecoveringHead);
+    let fx_after = fx_vec(&step(
+        &mut follower,
+        Input::PersistAck {
+            persist_id: vote_hs_pid,
+            kind: PersistAckKind::HardState {
+                term: 5,
+                voted_for: 3,
+            },
+            now: ClockInterval::exact(101),
+        },
+    ));
+    assert!(
+        !fx_after.iter().any(|e| matches!(
+            e,
+            Effect::NetSendControl {
+                msg: NetMsg::VoteResp { .. } | NetMsg::VoteReq { .. },
+                ..
+            }
+        )),
+        "RecoveringHead MUST NOT flush queued VoteResp/VoteReq after LocalCorruptSlot"
+    );
+}
+
+#[test]
+fn audit_p1_3_out_of_order_wal_ack_and_p1_8_no_pending_send_leak_and_end_lease_mode_a() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut p = PersistedState::bootstrap(voters);
+    p.term = 2;
+    let e1 = make_entry(1, 2, 0, 1, 1);
+    let e2 = make_entry(2, 2, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 2, e2.entry_hash, 1, 3);
+    p.log.push_new(e1, 10).unwrap();
+    p.log.push_new(e2, 11).unwrap();
+    p.log.push_new(e3, 12).unwrap();
+    let mut node = crash_recover(
+        cfg_for(2, ClockMode::BoundedUncertainty),
+        p,
+        ClockInterval::exact(20),
+    );
+
+    // P1-3: Out-of-order delayed WAL ack for index 1 MUST NOT truncate durable entries 2 & 3!
+    let _ = step(
+        &mut node,
+        Input::PersistAck {
+            persist_id: 777,
+            kind: PersistAckKind::Wal {
+                durable_index: 1,
+                durable_term: 2,
+            },
+            now: ClockInterval::exact(21),
+        },
+    );
+    assert_eq!(node.persisted.log.last_index(), 3);
+    assert_eq!(node.persisted.log.get(2), Some(e2));
+    assert_eq!(node.persisted.log.get(3), Some(e3));
+
+    // P1-8: Repeated deferred WAL writes cancelled by higher-term step-down MUST NOT leak pending_sends!
+    let mut cur_term = 3u64;
+    for round in 0..40u64 {
+        let e4 = make_entry(4, cur_term, e3.entry_hash, 1, 100 + round);
+        let _ = step(
+            &mut node,
+            Input::NetRecv {
+                from: 1,
+                msg: NetMsg::AppendReq {
+                    term: cur_term,
+                    prev_idx: 3,
+                    prev_term: 2,
+                    prev_hash: e3.entry_hash,
+                    entry: Some(e4),
+                    leader_commit: 0,
+                },
+                now: ClockInterval::exact(30 + round * 2),
+            },
+        );
+        cur_term += 1;
+        // Higher-term heartbeat cancels the deferred WAL write before HardState acks.
+        let _ = step(
+            &mut node,
+            Input::NetRecv {
+                from: 3,
+                msg: NetMsg::AppendReq {
+                    term: cur_term,
+                    prev_idx: 3,
+                    prev_term: 2,
+                    prev_hash: e3.entry_hash,
+                    entry: None,
+                    leader_commit: 0,
+                },
+                now: ClockInterval::exact(31 + round * 2),
+            },
+        );
+        cur_term += 1;
+    }
+    assert_eq!(node.volatile.pending_wal_writes_len(), 0);
+    // Final real vote still gets queued and flushed cleanly (pending_sends was NOT exhausted!).
+    let fx_v = fx_vec(&step(
+        &mut node,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::VoteReq {
+                term: cur_term + 5,
+                last_log_term: cur_term + 5,
+                last_log_idx: 10,
+                force_transfer: false,
+            },
+            now: ClockInterval::exact(200),
+        },
+    ));
+    let hs_pid = fx_v
+        .iter()
+        .find_map(|e| match *e {
+            Effect::PersistHardState { persist_id, .. } => Some(persist_id),
+            _ => None,
+        })
+        .expect("PersistHardState for vote");
+    let fx_flush = fx_vec(&step(
+        &mut node,
+        Input::PersistAck {
+            persist_id: hs_pid,
+            kind: PersistAckKind::HardState {
+                term: cur_term + 5,
+                voted_for: 1,
+            },
+            now: ClockInterval::exact(201),
+        },
+    ));
+    assert!(
+        fx_flush.iter().any(|e| matches!(
+            e,
+            Effect::NetSendControl {
+                msg: NetMsg::VoteResp { granted: true, .. },
+                ..
+            }
+        )),
+        "pending_sends must not leak across 40 cancelled deferred WAL writes"
+    );
+
+    // Mode A EndLease inheritance fence: committed EndLease in term 1 MUST NOT grant inherited lease in term 2!
+    let mut lp = PersistedState::bootstrap(voters);
+    lp.term = 2;
+    let end_lease = EntryMeta {
+        index: 1,
+        term: 1,
+        parent_hash: 0,
+        entry_hash: EntryMeta::compute_full_hash(
+            1,
+            1,
+            0,
+            0,
+            0,
+            ClockInterval::exact(100),
+            0,
+            0,
+            0,
+            EntryKind::EndLease,
+        ),
+        payload_digest: 0,
+        payload_bytes: 0,
+        ts: ClockInterval::exact(100),
+        key_hint: 0,
+        client_id: 0,
+        seq_no: 0,
+        kind: EntryKind::EndLease,
+    };
+    lp.log.push_new(end_lease, 100).unwrap();
+    let mut leader = crash_recover(
+        cfg_for(1, ClockMode::BoundedUncertainty),
+        lp,
+        ClockInterval::exact(105),
+    );
+    leader.volatile.role = Role::Leader;
+    leader.volatile.current_leader = 1;
+    leader.volatile.commit_index = 1;
+    leader.volatile.end_lease_committed_term = 1;
+    assert_eq!(
+        authorize_read(&leader, 1, ClockInterval::exact(105)),
+        ReadAuth::NoLease,
+        "Mode A leader MUST NOT inherit a read lease from a committed EndLease entry/term"
+    );
+
+    // Removed replica rejects PreVoteReq and VoteReq.
+    leader.volatile.removal_latch = true;
+    let fx_pv = fx_vec(&step(
+        &mut leader,
+        Input::NetRecv {
+            from: 2,
+            msg: NetMsg::PreVoteReq {
+                term: 10,
+                last_log_term: 10,
+                last_log_idx: 10,
+                bypass_leader_stickiness: true,
+            },
+            now: ClockInterval::exact(110),
+        },
+    ));
+    assert!(fx_pv.iter().any(|e| matches!(
+        e,
+        Effect::NetSendControl {
+            msg: NetMsg::PreVoteResp { granted: false, .. },
+            ..
+        }
+    )));
+    let fx_vr = fx_vec(&step(
+        &mut leader,
+        Input::NetRecv {
+            from: 2,
+            msg: NetMsg::VoteReq {
+                term: 10,
+                last_log_term: 10,
+                last_log_idx: 10,
+                force_transfer: false,
+            },
+            now: ClockInterval::exact(111),
+        },
+    ));
+    assert!(
+        fx_vr.is_empty(),
+        "removed replica MUST drop VoteReq silently without persisting or voting"
+    );
+
+    // Term u64::MAX exhaustion fails closed without panic or wrap!
+    let mut max_p = PersistedState::bootstrap(voters);
+    max_p.term = u64::MAX;
+    let mut max_node = crash_recover(
+        cfg_for(1, ClockMode::BoundedUncertainty),
+        max_p,
+        ClockInterval::exact(10),
+    );
+    let _ = step(
+        &mut max_node,
+        Input::Tick {
+            now: ClockInterval::exact(10_000),
+            retry_jitter: 0,
+        },
+    );
+    assert_eq!(max_node.volatile.staged_term, u64::MAX);
+    assert_eq!(max_node.volatile.role, Role::Follower);
 }

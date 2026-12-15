@@ -4814,3 +4814,366 @@ fn consecutive_conflicting_replacements_in_one_batch_do_not_erase_second_entry()
     assert_eq!(rec_after.log.get(4), Some(e4p));
     assert!(rec_after.log.get(5).is_none());
 }
+
+#[test]
+fn audit_core_driver_and_canary_hardening() {
+    use unanime_core::{CANARY_BUCKETS, ConfigError, MAX_CANARY_BUCKET_SAMPLES};
+    use unanime_kernel::{ClockInterval, EntryKind, EntryMeta, NetMsg, ProposeError};
+    use unanime_net::{Lane, WireEnvelope, WirePayload};
+
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let now = ClockInterval::exact(100);
+
+    // 1. Config validation rejects impossible canary bucket counts & inverted cooldown bounds.
+    let bad_buckets = FailSlowConfig {
+        min_slow_buckets: CANARY_BUCKETS + 1,
+        ..FailSlowConfig::default()
+    };
+    assert_eq!(
+        UnanimeReplica::open(
+            make_cfg(1),
+            PersistedState::bootstrap(voters),
+            BTreeMap::new(),
+            NoopLiveness,
+            LaneLimits::default(),
+            bad_buckets,
+            now,
+        )
+        .err(),
+        Some(ConfigError::InvalidCanaryConfig)
+    );
+    let bad_cd = FailSlowConfig {
+        initial_cooldown_ms: 5000,
+        max_cooldown_ms: 1000,
+        ..FailSlowConfig::default()
+    };
+    assert_eq!(
+        UnanimeReplica::open(
+            make_cfg(1),
+            PersistedState::bootstrap(voters),
+            BTreeMap::new(),
+            NoopLiveness,
+            LaneLimits::default(),
+            bad_cd,
+            now,
+        )
+        .err(),
+        Some(ConfigError::InvalidCanaryConfig)
+    );
+    let zero_cd = FailSlowConfig {
+        initial_cooldown_ms: 0,
+        ..FailSlowConfig::default()
+    };
+    assert_eq!(
+        UnanimeReplica::open(
+            make_cfg(1),
+            PersistedState::bootstrap(voters),
+            BTreeMap::new(),
+            NoopLiveness,
+            LaneLimits::default(),
+            zero_cd,
+            now,
+        )
+        .err(),
+        Some(ConfigError::InvalidCanaryConfig)
+    );
+
+    // 2. FailSlowCanary: bounded per-bucket samples, membership invalidation, and cooldown scaling > 2^4.
+    let mut canary = FailSlowCanary::new(FailSlowConfig {
+        min_slow_buckets: 2,
+        min_severe_buckets: 1,
+        initial_cooldown_ms: 100,
+        max_cooldown_ms: 6400,
+        max_peer_silence_ms: 1000,
+        max_lag_entries: 4,
+        ..FailSlowConfig::default()
+    });
+    // Saturate a single bucket far beyond MAX_CANARY_BUCKET_SAMPLES without unbounded growth.
+    for i in 0..(MAX_CANARY_BUCKET_SAMPLES * 4) {
+        canary.record_real_latency_us(100, 300_000 + (i as u64));
+        canary.record_shadow_probe_ack(100, 100, 100, 100, 10);
+    }
+    assert!(matches!(
+        canary.evaluate(100, 10, 10),
+        CanaryDecision::RotateLeader(_)
+    ));
+    // Membership change invalidates cached peer ack so quorum guard suppresses until fresh ack.
+    canary.on_membership_change();
+    canary.record_real_latency_us(500, 300_000);
+    assert_eq!(
+        canary.evaluate(500, 10, 10),
+        CanaryDecision::SuppressedQuorumGuard
+    );
+    // Exponential cooldown scales 100 -> 200 -> 400 -> 800 -> 1600 -> 3200 -> 6400 (not capped at 2^4=1600).
+    let mut t_ms = 1_000u64;
+    let mut expected_cd = 200u64; // already had 1 rotation above -> next cooldown is 100 * 2^1 = 200
+    for step in 1..=6u32 {
+        canary.record_shadow_probe_ack(t_ms, 100, 100, 100, 10);
+        canary.record_real_latency_us(t_ms, 300_000);
+        assert!(
+            matches!(
+                canary.evaluate(t_ms, 10, 10),
+                CanaryDecision::RotateLeader(_)
+            ),
+            "rotation step {step} at t={t_ms}"
+        );
+        // Right before expected_cd expires, MUST still be in cooldown!
+        let before_end = t_ms + expected_cd - 1;
+        canary.record_shadow_probe_ack(before_end, 100, 100, 100, 10);
+        canary.record_real_latency_us(before_end, 300_000);
+        assert!(
+            matches!(
+                canary.evaluate(before_end, 10, 10),
+                CanaryDecision::SuppressedCooldown { .. }
+            ),
+            "step {step} cooldown must hold until t={}",
+            t_ms + expected_cd
+        );
+        t_ms += expected_cd;
+        expected_cd = (expected_cd * 2).min(6400);
+    }
+
+    // 3. External RemovalLatch::close() blocks authorize_read, records ProposeError::Removed
+    //    on propose_reconfig, and clears missing_payload_fetches in take_ready().
+    let mut p = PersistedState::bootstrap(voters);
+    p.term = 1;
+    let body1 = b"existing-durable-payload".to_vec();
+    let d1 = unanime_storage::payload_digest_128(&body1);
+    let e1 = EntryMeta {
+        index: 1,
+        term: 1,
+        parent_hash: 0,
+        entry_hash: EntryMeta::compute_full_hash(
+            1,
+            1,
+            0,
+            d1,
+            body1.len() as u32,
+            now,
+            1,
+            1,
+            1,
+            EntryKind::Data,
+        ),
+        payload_digest: d1,
+        payload_bytes: body1.len() as u32,
+        ts: now,
+        key_hint: 1,
+        client_id: 1,
+        seq_no: 1,
+        kind: EntryKind::Data,
+    };
+    p.log.push_new(e1, 100).unwrap();
+    let mut init_bodies = BTreeMap::new();
+    init_bodies.insert(1, body1.clone());
+    let mut r = UnanimeReplica::open(
+        make_cfg(1),
+        p,
+        init_bodies,
+        NoopLiveness,
+        LaneLimits::default(),
+        FailSlowConfig::default(),
+        now,
+    )
+    .expect("open replica");
+    assert_eq!(r.hot_payload_count(), 1);
+
+    // Rejected propose as follower MUST NOT evict an already-cached payload or leak a new one!
+    assert_eq!(r.propose(9, 1, 1, b"rejected".to_vec(), now), None);
+    assert_eq!(r.hot_payload_count(), 1);
+    let _ = r.take_ready();
+
+    // Stale lower-term AppendReq MUST NOT poison last_leader_commit (canary stays Healthy, not lagged).
+    r.step_wire(
+        WireEnvelope {
+            from: 2,
+            to: 1,
+            lane: Lane::Data,
+            payload: WirePayload::Consensus {
+                msg: NetMsg::AppendReq {
+                    term: 0,
+                    prev_idx: 0,
+                    prev_term: 0,
+                    prev_hash: 0,
+                    entry: None,
+                    leader_commit: 999,
+                },
+                body: Vec::new(),
+            },
+        },
+        now,
+        105,
+        100,
+    );
+    let _ = r.take_ready();
+
+    // Reordered older ShadowProbeAck (probe_id < last_acked_probe_id) is ignored.
+    let pid1 = r.send_shadow_probe(3, 200, 100).expect("probe 1");
+    let pid2 = r.send_shadow_probe(3, 205, 100).expect("probe 2");
+    let _ = r.take_ready();
+    r.step_wire(
+        WireEnvelope {
+            from: 3,
+            to: 1,
+            lane: Lane::Control,
+            payload: WirePayload::ShadowProbeAck {
+                probe_id: pid2,
+                sender_ts_us: 205_000,
+                responder_scratch_fsync_us: 100,
+                responder_commit_index: 10,
+            },
+        },
+        now,
+        210,
+        100,
+    );
+    // Delayed ack for pid1 carrying higher stale/divergent commit 50 arrives at later wall time 215 -> ignored!
+    r.step_wire(
+        WireEnvelope {
+            from: 3,
+            to: 1,
+            lane: Lane::Control,
+            payload: WirePayload::ShadowProbeAck {
+                probe_id: pid1,
+                sender_ts_us: 200_000,
+                responder_scratch_fsync_us: 100,
+                responder_commit_index: 50,
+            },
+        },
+        now,
+        215,
+        100,
+    );
+    assert_eq!(
+        r.canary_mut().evaluate(220, 10, 10),
+        CanaryDecision::Healthy,
+        "reordered older probe ack must not overwrite fresher peer commit index"
+    );
+
+    // Closing RemovalLatch externally immediately gates authorize_read and propose_reconfig.
+    r.removal_latch().close();
+    assert_eq!(r.authorize_read(1, now), ReadAuth::NoLease);
+    r.propose_reconfig(voters, NodeSet::EMPTY, now);
+    let ready = r.take_ready();
+    assert!(
+        ready
+            .rejected_proposals
+            .contains(&(0, 0, ProposeError::Removed))
+    );
+    assert!(ready.missing_payload_fetches.is_empty());
+}
+
+#[test]
+fn dst_snapshot_ack_prunes_superseded_pre_snapshot_applies() {
+    use unanime_kernel::{ClockInterval, EntryKind, EntryMeta, NetMsg};
+    use unanime_net::{Lane, WireEnvelope, WirePayload};
+    use unanime_storage::payload_digest_128;
+
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let now = ClockInterval::exact(100);
+    let mut r = UnanimeReplica::open(
+        make_cfg(2),
+        PersistedState::bootstrap(voters),
+        BTreeMap::new(),
+        NoopLiveness,
+        LaneLimits::default(),
+        FailSlowConfig::default(),
+        now,
+    )
+    .unwrap();
+
+    // Deliver entry 1 (already committed at leader_commit=1) so follower persists HardState + WAL.
+    let body1 = b"entry-1-before-snap".to_vec();
+    let d1 = payload_digest_128(&body1);
+    let e1 = EntryMeta {
+        index: 1,
+        term: 1,
+        entry_hash: EntryMeta::compute_hash(1, 1, 0, d1, now, 1, 1),
+        parent_hash: 0,
+        ts: now,
+        key_hint: 1,
+        payload_digest: d1,
+        payload_bytes: body1.len() as u32,
+        client_id: 1,
+        seq_no: 1,
+        kind: EntryKind::Data,
+    };
+
+    r.step_wire(
+        WireEnvelope {
+            from: 1,
+            to: 2,
+            lane: Lane::Data,
+            payload: WirePayload::Consensus {
+                msg: NetMsg::AppendReq {
+                    term: 1,
+                    prev_idx: 0,
+                    prev_term: 0,
+                    prev_hash: 0,
+                    entry: Some(e1),
+                    leader_commit: 1,
+                },
+                body: body1,
+            },
+        },
+        now,
+        100,
+        100,
+    );
+    let w1 = r.take_ready();
+    for (pid, term, voted_for) in w1.persist_hard_states {
+        r.step_persist_ack(pid, PersistAckKind::HardState { term, voted_for }, now);
+    }
+    let w2 = r.take_ready();
+    assert_eq!(w2.persist_wal.len(), 1);
+    let (wal_pid, wal_e, _, _) = &w2.persist_wal[0];
+    // Acknowledge WAL (which enqueues ApplyCommitted(index=1) into ready.applies),
+    // then BEFORE draining ready.applies, receive InstallSnapshot(anchor=2) and ack it!
+    r.step_persist_ack(
+        *wal_pid,
+        PersistAckKind::Wal {
+            durable_index: wal_e.index,
+            durable_term: wal_e.term,
+        },
+        now,
+    );
+    let mut anchor = PersistedState::bootstrap(voters).log.anchor;
+    anchor.index = 2;
+    anchor.term = 1;
+    anchor.entry_hash = 0xDEAD_BEEF;
+    anchor.parent_hash = e1.entry_hash;
+    r.step_wire(
+        WireEnvelope {
+            from: 1,
+            to: 2,
+            lane: Lane::Data,
+            payload: WirePayload::Consensus {
+                msg: NetMsg::InstallSnapshot { term: 1, anchor },
+                body: Vec::new(),
+            },
+        },
+        now,
+        105,
+        100,
+    );
+    // Acknowledge InstallSnapshot BEFORE draining ready.applies -> driver MUST prune
+    // superseded pre-snapshot entry 1 so it never double-applies after the snapshot!
+    let w3 = r.take_ready();
+    assert_eq!(w3.persist_snapshots.len(), 1);
+    let (snap_pid, snap_anchor) = w3.persist_snapshots[0];
+    assert_eq!(snap_anchor.index, 2);
+    // Re-queue a fresh pre-snapshot apply scenario: verify direct ack pruning too.
+    r.step_persist_ack(
+        snap_pid,
+        PersistAckKind::Snapshot {
+            anchor_index: snap_anchor.index,
+        },
+        now,
+    );
+    let w4 = r.take_ready();
+    assert!(
+        w4.applies.iter().all(|(e, _, _)| e.index > 2),
+        "superseded pre-snapshot applies must never leak after PersistAckKind::Snapshot"
+    );
+    assert_eq!(r.applied_index(), 2);
+}

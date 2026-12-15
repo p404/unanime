@@ -757,3 +757,110 @@ fn bug6_install_snapshot_wire_roundtrip_carries_dedup_ring_and_rejects_corrupt_r
     assert_eq!(w.entries[0], (7, 1, 10));
     assert_eq!(w.entries[1], (7, 2, 12));
 }
+
+#[test]
+fn audit_net_canonical_bool_try_encode_and_zero_byte_data_headroom() {
+    use unanime_net::{decode_payload, try_encode_envelope};
+
+    // 1. Non-canonical bool byte (e.g. 2) MUST be rejected by `decode_payload` (canonical {0,1} only).
+    let bool_msgs = [
+        NetMsg::PreVoteReq {
+            term: 5,
+            last_log_term: 3,
+            last_log_idx: 4,
+            bypass_leader_stickiness: true,
+        },
+        NetMsg::PreVoteResp {
+            term: 5,
+            granted: true,
+            has_active_leader: false,
+            log_more_up_to_date: false,
+        },
+        NetMsg::VoteResp {
+            term: 5,
+            granted: true,
+            voter_clock: 6,
+        },
+        NetMsg::AppendResp {
+            term: 5,
+            success: true,
+            match_idx: 7,
+            conflict_idx: 0,
+            conflict_term: 0,
+        },
+    ];
+    for msg in bool_msgs {
+        let env = WireEnvelope {
+            from: 1,
+            to: 2,
+            lane: Lane::Control,
+            payload: WirePayload::Consensus {
+                msg,
+                body: Vec::new(),
+            },
+        };
+        let encoded = try_encode_envelope(&env).expect("try_encode_envelope succeeds");
+        assert_eq!(encoded, encode_envelope(&env));
+        let mut payload = encoded[20..encoded.len() - 4].to_vec();
+        // Flip the first bool byte (`1`) in the message payload to non-canonical `2`.
+        let bool_pos = payload
+            .iter()
+            .enumerate()
+            .skip(1)
+            .find_map(|(i, &b)| (b == 1).then_some(i))
+            .expect("encoded bool byte == 1");
+        payload[bool_pos] = 2;
+        assert!(
+            matches!(decode_payload(1, &payload), Err(NetError::InvalidTag(2))),
+            "non-canonical bool byte 2 must fail with InvalidTag(2) for {msg:?}"
+        );
+    }
+
+    // 2. DualLanePeerRouter soft byte exemption applies ONLY when `q.data.is_empty()`,
+    //    NOT when a 0-byte Data frame is already queued (`data_bytes == 0` but `data.len() == 1`).
+    let mut router = DualLanePeerRouter::new(LaneLimits {
+        max_control_msgs: 2,
+        max_data_msgs: 4,
+        max_data_bytes: 100,
+    });
+    let empty_data = WireEnvelope {
+        from: 1,
+        to: 2,
+        lane: Lane::Data,
+        payload: WirePayload::Consensus {
+            msg: NetMsg::AppendReq {
+                term: 1,
+                prev_idx: 0,
+                prev_term: 0,
+                prev_hash: 0,
+                entry: None,
+                leader_commit: 0,
+            },
+            body: Vec::new(),
+        },
+    };
+    let oversized_data = WireEnvelope {
+        from: 1,
+        to: 2,
+        lane: Lane::Data,
+        payload: WirePayload::Consensus {
+            msg: NetMsg::AppendReq {
+                term: 1,
+                prev_idx: 0,
+                prev_term: 0,
+                prev_hash: 0,
+                entry: None,
+                leader_commit: 0,
+            },
+            body: vec![0xEE; 200],
+        },
+    };
+    assert_eq!(router.enqueue(empty_data), EnqueueOutcome::Queued);
+    assert_eq!(router.peer_stats(2).1, 1);
+    assert_eq!(router.peer_stats(2).2, 0);
+    assert_eq!(
+        router.enqueue(oversized_data),
+        EnqueueOutcome::DroppedSlowPeer { peer: 2 },
+        "oversized data frame must NOT bypass max_data_bytes when a 0-byte data frame is already queued"
+    );
+}

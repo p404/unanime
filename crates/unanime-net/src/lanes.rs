@@ -102,7 +102,7 @@ impl DualLanePeerRouter {
                 let body_len = envelope_body_len(&env);
                 let count_ok = q.data.len() < self.limits.max_data_msgs;
                 // Soft byte floor: allow 1 frame up to max_frame when queue is empty!
-                let bytes_ok = q.data_bytes == 0
+                let bytes_ok = q.data.is_empty()
                     || q.data_bytes.saturating_add(body_len) <= self.limits.max_data_bytes;
                 if !count_ok || !bytes_ok {
                     q.dropped_data_count = q.dropped_data_count.saturating_add(1);

@@ -2,6 +2,62 @@
 
 All notable changes to Unanime are documented in this file.
 
+## [0.1.2] - 2026-12-15
+
+### Fixed
+- **Consensus kernel (`unanime-kernel`):**
+  - Tracked `CtrlQueryState::min_term` across both `persisted.log` and `vol_log`,
+    clearing stale NACK peers when the term floor rises, refused advancing or
+    acking `PersistAckKind::Wal` past a `.faulty` predecessor, and dropped queued
+    `AppendResp(success: true)` and pending WAL writes above newly corrupted slots.
+  - Prevented duplicate deferred `AppendReq` frames from setting
+    `truncate_suffix = true` below `vol_log.last_index()` and coalesced duplicate
+    deferred WAL writes.
+  - Bounded out-of-order WAL ack divergence scans, dropped dependent
+    `pending_sends` when cancelling deferred WAL writes, and dropped queued
+    `VoteReq`/`VoteResp` upon entering `RecoveringHead`.
+  - Blocked Mode A inherited reads across committed `EndLease`, preserved Mode B
+    `anchor_local_ts` across live local compaction (cleared on reboot), and
+    hardened election voter/term-exhaustion/removal-latch guards.
+- **Crash-atomic storage (`unanime-storage`):**
+  - Enforced Ring 2 `FLAG_TRUNCATED` tombstone sync before Ring 1 zeroing in
+    `TwoRingWal::truncate_suffix_above`.
+  - Pre-validated batch and staged allocations against live and intra-batch slots,
+    synced Ring 1 (`wal_prepares`) strictly before writing/syncing Ring 2
+    (`wal_headers`) in both `append_batch_and_sync_with_truncate` and
+    `stage_append*`/`stage_repair` + `sync_both_rings`, and committed slot state
+    only after both syncs succeed.
+  - Persisted conflict stamps in Ring 1 (`PREPARE_PREFIX_SIZE = 152`) so recovery
+    heals `FLAG_CONFLICT_TRUNCATE_ABOVE`, fixed `recover()` header-fence reset,
+    index-scoped `tail_header_fence`, tagged `live_intervals` eviction, and
+    multi-slot running `active_conflict_fence` propagation.
+  - Made `SuperblockStore::open` Phase 4 repair preserve `>= 2` distinct
+    `stored_copy` tags across every intermediate crash point and rejected
+    `sequence == u64::MAX` rollover in `commit_update`.
+  - Fixed `mark_header_faulty` write stamps/terms, `read_payload` cross-ring
+    header checks, `OsFileDevice::open_or_create` parent-directory sync and
+    oversized-file rejection, and checked offset arithmetic.
+- **Wire codec and replica driver (`unanime-net`, `unanime-core`):**
+  - Rejected non-canonical boolean tags (`> 1`), added bounds-checked
+    `try_encode_envelope` (used by `tcp::write_frame`), and fixed
+    `DualLanePeerRouter` empty-data-queue soft-byte exemption.
+  - Pruned superseded pre-snapshot `ReadyWork::applies` on
+    `PersistAckKind::Snapshot` and documented mandatory applies-before-snapshots
+    batch ordering (caught by Simulacro KVM DST on `broad.app-broad.g3`).
+  - Fenced `UnanimeReplica::authorize_read` on external `RemovalLatch::close()`,
+    prevented rejected proposals from evicting existing durable payloads, pruned
+    unreferenced `hot_payloads`, gated `last_leader_commit` and reordered
+    `ShadowProbeAck`, bounded per-bucket canary samples, validated canary config
+    bounds (`ConfigError::InvalidCanaryConfig`), and dropped self-addressed frames.
+
+### Added
+- `try_encode_envelope` in `unanime-net` and `ConfigError::InvalidCanaryConfig`
+  in `unanime-core`.
+- Colocated `@cc` code contracts (`CONTRACTS` + 13 item contracts) and full
+  Stages 0–6 verification specification (`docs/correctness-spec.md`), plus
+  re-extracted Aeneas Lean 4 proofs (`proofs/lean/extracted/Out.lean`) verified
+  by all 6 paranoid kernels.
+
 ## [0.1.1] - 2026-12-14
 
 ### Fixed
