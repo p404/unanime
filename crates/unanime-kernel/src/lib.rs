@@ -6,9 +6,14 @@
 #![no_std]
 #![forbid(unsafe_code)]
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
+
 pub mod log_window;
 pub mod machine;
 pub mod messages;
+#[cfg(verus_keep_ghost)]
+pub mod reflex_spec;
 pub mod types;
 
 pub use log_window::{AppendOutcome, LogWindow};
