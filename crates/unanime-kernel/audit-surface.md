@@ -2,23 +2,23 @@
 
 ## One-Sentence Claim
 
-On branch `feat/reflex-verus` (branched from `v0.1.2` `683743d`), the core Raft consensus and deferred-persistence slice of `crates/unanime-kernel` (`next_owned_term`, `can_grant_vote`, `log_at_least_as_up_to_date`, `hardstate_barrier_met`, `authorize_read`, `crash_recover`, `step` election / `PersistAck(HardState|Wal)` / forward-before-leader-sync `Propose` / `AppendReq` / `AppendResp` / commit advancement, and the `PendingSend` / `PendingWalWrite` egress barriers) refines the abstract distributed `UnanimeBase` specification under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun`), proving Election Safety, Log Matching, Leader Completeness, State Machine Safety, Deferred-Persistence Safety (Rules P1-P2), and LeaseGuard Read Safety for unbounded terms, logs, and crash/restart runs, subject to the host assumptions in `host-contract.md`.
+On branch `feat/reflex-verus` (commit `0b5ebc1`, branched from `v0.1.2` `683743d`), the Wave 1 core Raft consensus and deferred-persistence slice of `crates/unanime-kernel` — verified in-place across `types.rs`, `messages.rs`, `log_window.rs`, and `machine.rs` and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs` — refines the abstract distributed `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`), proving **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1–P2 / NC1 & NC6)**, and **LeaseGuard Read Safety** for unbounded terms, log lengths, and crash/restart runs, subject only to the host contract in `host-contract.md`.
 
 ## Component Boundary
 
 - **Verified sans-IO core (`crates/unanime-kernel`):**
   - `#![no_std]`, `#![forbid(unsafe_code)]`, zero third-party runtime dependencies, standalone `Cargo.toml`.
-  - Instrumented in-repo using `#[cfg(verus_keep_ghost)]` and `#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(...))]` so `cargo build`, `cargo test`, `clippy`, `cargo doc`, Kani, and Aeneas (`proofs/lean/extracted/Out.lean`) compile production Rust identically with zero ghost overhead and zero runtime logic changes.
+  - Instrumented in-repo using `#[cfg(verus_keep_ghost)]` and `#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(...))]` so standard `cargo build`, `cargo test`, `clippy`, `cargo doc`, Kani, and Aeneas (`proofs/lean/extracted/Out.lean`) compile production Rust with zero runtime logic changes and zero ghost overhead (only crate-internal `pub(crate)` visibility promotions on `handle_persist_ack_{hardstate,wal}` and `handle_net_{vote_req,vote_resp,append_req,append_resp}` and private extract-method refactors).
 - **Unverified host (`host-contract.md`):**
   - `crates/unanime-core` (`UnanimeReplica` driver / event loop), `crates/unanime-storage` (5-copy `SuperblockStore` + `TwoRingWal`), `crates/unanime-net` (TCP framing & CRC32C codec), system clocks, and single-replica call serialization.
 
 ## Scope & Wave 2 Exclusions
 
-- **In scope (Wave 1, this proof):**
-  - Fixed static voter membership (`1 <= N <= MAX_PEERS`, non-joint, no `.faulty` slots, `anchor.index == 0`).
+- **In scope (Wave 1, verified in this proof):**
+  - Fixed static voter membership (`1 <= N <= 7`, non-joint, no `.faulty` slots, `anchor.index == 0`, `ClockMode::BoundedUncertainty`).
   - Disjoint-term election (`next_owned_term`), vote granting (`can_grant_vote`, `log_at_least_as_up_to_date`), and Rule P1 `PersistAck(HardState)` barrier (`PendingSend`, `hardstate_barrier_met`, `flush_pending_sends_after_hardstate`).
-  - Rule P2 forward-before-leader-sync `Propose` (append to `vol_log` + immediate `AppendReq` without advancing `match_index[self]`), local leader WAL `PersistAck(Wal)`, follower `AppendReq` (Raft Fig. 2 Rule 3 duplicate preservation) + `PersistAck(Wal)` barrier before `AppendResp`, leader `AppendResp`, and quorum `commit_index` advancement.
-  - `crash_recover` reload of durable `(persisted.term, persisted.voted_for, persisted.log)` and volatile reset (`CrashRun`).
+  - Rule P2 forward-before-leader-sync `Propose` (append to `vol_log` + immediate `AppendReq` without advancing `match_index[self]`), local leader WAL `PersistAck(Wal)`, follower `AppendReq` (Raft Fig. 2 Rule 3 duplicate preservation, fast-durable path, backpressure/reject path, and `SafeHalt` preservation) + `PersistAck(Wal)` barrier before `AppendResp`, leader `AppendResp`, periodic leader `Tick` replication / `CheckQuorum` step-down, and quorum `commit_index` advancement (`AdvanceCommit`).
+  - `crash_recover` reload of durable `(persisted.term, persisted.voted_for, persisted.log)` and volatile reset (`CrashRun` with `!UnanimeBridge.at_close()`).
   - LeaseGuard Mode A/B read authorization (`authorize_read`) and prior-term commit deferral.
 - **Explicitly excluded (deferred to Wave 2):**
   - Dynamic Joint Consensus reconfiguration (`Input::ProposeReconfig`, `EnterJoint`, `LeaveJoint`, `RemovalLatch`, `TakeoverHandoff`, `lsu_blocks_reconfig`).
@@ -26,36 +26,95 @@ On branch `feat/reflex-verus` (branched from `v0.1.2` `683743d`), the core Raft 
   - Snapshot compaction and installation (`InstallSnapshot`, `PersistAckKind::Snapshot`, `build_local_snapshot_anchor`, `DedupRing`).
   - Liveness heuristics (`PreVoteReq`/`PreVoteResp`, `FailSlowCanary`, `TriggerCanaryRotation`).
 
-## Spec Provenance & Modeling Notes
+---
 
-- Derived directly from `specs/tla/UnanimeBase.tla` (Rules P1-P4) and `crates/unanime-kernel/src/{types,messages,log_window,machine}.rs`.
-- Deliberate refinement details over `UnanimeBase.tla`:
-  - `UnanimeBase.tla` models `HandleVoteReq` and `HandleAppendReq` as atomic persist+reply transitions, whereas `unanime-kernel` splits them into staging (`Input::NetRecv` -> `PendingSend`) followed by `Input::PersistAck(HardState|Wal)` releasing the queued `VoteResp`/`AppendResp`. `src/reflex_spec.rs` models this exact two-phase `PendingSend` barrier faithfully so `CrashAndRestart` between receipt and `PersistAck` drops unreleased replies, matching `machine.rs` 1-to-1.
-  - Step-down (`term > vol_term`) in `RecvVoteReq` and `RecvAppendReq` clamps `commit_index` and `staged_leader_commit` to `min(commit_index, pers_log.len())` because uncommitted volatile tail entries above `pers_log` are discarded on step-down.
-  - `RecvAppendResp` enforces `from != self` (Rule P2 self-response exclusion): a leader's own `match_index[self]` advances solely via `PersistLeaderWal`, never via a wire `AppendResp`.
-- Actions on a single node are sequential (no interleaved open segments across calls): every `step` call opens, certifies, records, and closes at most one segment (zero tickets required).
+## Authoritative Verification & Clean-Room VIR AST Audit (`vir-audit.json`)
 
-### Phase 2 Abstract Actions (`UnanimeLabel` in `src/reflex_spec.rs`)
+- **Authoritative Full-Crate Run:** `verify-ikaqn4a6uo307onn` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 16 --threads 16 --memory 12Gi --rlimit 20`)
+- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`598` verified, `0` errors**, `58.856s`)
+- **Digests & Pins:**
+  - `bundle_sha256`: `714976caad0a5173ea04538cfe9d6bfde33ea90265e0ed713c270390357688ba`
+  - `crate_vir_sha256`: `be17d4a747652bf0731b6ddab3fd9567892c816436b5dc4eb0617668c7cf039f`
+  - `verus_version`: `0.2026.12.13.c2ee748` (`rustc 1.100.1`, `Z3 4.16.0`)
+  - `reflex_rlib`: `87cd2ec91c2acc8b2a7487c21513dc6640f722ccc07fb6e442669c865795f10a`
+  - `reflex_vir`: `e6faa773651ee250585f0346bf479b5ad1a7279423219e258af983d6006ba433`
 
-| # | Action (`UnanimeLabel`) | Source | Wire Sends | Key Frame / Barrier |
+### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-ikaqn4a6uo307onn`)
+
+| Audit Category | Value | Status |
+|---|---|---|
+| `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` | Clean |
+| `crate_functions` (`exec` / `proof` / `spec`) | `866` (`294` / `189` / `383`), `total_vir_functions: 1477` | Full crate |
+| `external_body_fns` | `[]` (0) | Clean |
+| `assume_or_admit_fns` | `[]` (0) | Clean |
+| `assume_spec_fns` | `[]` (0) | Clean |
+| `unsafe_fns` | `[]` (0) | Clean |
+| `exec_assume_termination_fns` | `[]` (0) | Clean |
+| `rlimit_override_fns` | `[]` (0) | Clean (`rlimit: 20` uniform) |
+| `uninterp_spec_fns` | `[]` (0) | Clean |
+| `reflex_glog_rollback_sites` | `[]` (0) | Clean |
+| `reflex_glog_fresh_sites` | `["unanime_kernel::reflex_bridge::impl&%0::new"]` (1) | Matches constructor 1-to-1 |
+| `reflex_io_cross_sites` | `["unanime_kernel::reflex_bridge::impl&%1::accept_wire_recv", "unanime_kernel::reflex_bridge::impl&%1::emit_wire_sends"]` (2) | Matches declared I/O wrappers 1-to-1 |
+
+---
+
+## Six ReFlex Obligations & Top Theorems
+
+| # | Obligation | Concrete Witness in `crates/unanime-kernel` |
+|---|---|---|
+| **1** | **Ghost state is protected** | `VerifiedKernelNode` holds linear `Tracked<GLog<UnanimeProto>>`, `Tracked<IoRec<AbsPkt>>` (`sent`, `recvd`), and dedicated-submodule `Tracked<persist_book::PersistBook>` (`guarded_resource!`, enforces `book_ok` + monotonic `book_step` across every mutation). Zero bare mutable `Ghost<...>` history. `GLog::fresh` called solely in `VerifiedKernelNode::new` (`vir-audit.json` count = 1); zero rollbacks. |
+| **2** | **IOMatch complete (both halves)** | `node_inv()` carries both `sends_recorded(UnanimeBridge, cfg, id, glog, sent)` and `recvs_read(UnanimeBridge, cfg, id, glog, recvd)`. Every entry point proves `grows` + `sent_gains`/`sent_same` + `recvd_gains`/`recvd_same` against host I/O records. |
+| **3** | **Network / output boundary wrapped** | `emit_wire_sends` (requires every emitted packet is already `UnanimeBridge.recorded(...)` in `glog`) and `accept_wire_recv` are the ONLY two `IoRec::cross` call sites in the entire crate (`vir-audit.json` count = 2). No unrecorded packet can cross the wire. |
+| **4** | **Tickets (interleaving)** | Not required: single-replica sans-IO calls are strictly sequential (`H1`, no interleaved open actions across calls). Every entry point opens, certifies, records, and closes complete segments before returning (`fully_closed` + `perm() is None` at every boundary). |
+| **5** | **Permission before first record; stepwise recording** | `record_action_segment` and `record_zero_send_segment` prove `unanime_action_holds` BEFORE `open_with`, write each state field via `set_next`, emit each message via `send`, attach `UnanimeMark` durability marks (`ExposeHardState`/`ConfirmHardState`/`ExposeWal`/`ConfirmWal`), and finish via `close_done`. |
+| **6** | **Composition to distributed & crash spec** | `reflex_spec.rs::theorem_spec_safety` (all 6 safety properties over distributed traces), `reflex_bridge.rs::lemma_node_cert`, `theorem_exec_unanime` (wraps `theorem_exec_run`), `theorem_crash_unanime` (wraps `theorem_crash_run` with `!UnanimeBridge.at_close()`), and `lemma_verified_step_preserves_cnode_ok`. Zero protocol-internal assumptions in top theorems. |
+
+### `StateMatch` Projection (`reflex_bridge.rs::view_node_state`)
+
+Maps all 15 abstract state fields of `AbsNodeState` from concrete `NodeState` + protected `PersistBookState`:
+- Durable state: `(pers_term, pers_voted_for, pers_log)` from `state.persisted.{term, voted_for, log}`
+- Volatile state: `(vol_term, vol_voted_for, vol_log, role, commit_index, staged_leader_commit, match_index, votes_granted, clock)` from `state.volatile`
+- Deferred-persistence barriers: `pending_hs_reqs` from `PersistBookState.hs_reqs`; `pending_hs_sends` / `pending_wal_sends` partitioned from `state.volatile.pending_sends` by `PersistBookState.hs_pids` (disjoint from `wal_pids`, invariant `book_ok`).
+- `Couple`: `self.view_state() == replay_from::<UnanimeProto>(init_node_state(), self.glog_seq())`.
+
+---
+
+## Verified Wave 1 Entry Point Table (`VerifiedKernelNode`)
+
+| # | `VerifiedKernelNode` Method | Concrete `machine.rs` Call | Wire Boundary | `UnanimeLabel` / `UnanimeMark` |
 |---|---|---|---|---|
-| 1 | `StartElection { next_term }` | `UnanimeBase.tla` / `machine.rs::start_real_election` | None (Rule P1) | `((next_term - 1) % 7) == id`; stages `VoteReq` in `pending_hs_sends` & `(next_term, id)` in `pending_hs_reqs` |
-| 2 | `PersistHardState { term, voted_for }` | `UnanimeBase.tla` P1 / `machine.rs::handle_persist_ack(HardState)` | Flushes `pending_hs_sends` iff `hs_flush_valid` (`pers_term >= msg_term`, vote matches) | Monotonic HardState lattice; promotes `Candidate -> Leader` if quorum votes granted and `pers_term == vol_term` |
-| 3 | `RecvVoteReq { from, term, last_log_term, last_log_idx, grant }` | `UnanimeBase.tla` / `machine.rs::handle_net_recv(VoteReq)` | None when `term >= vol_term` (or stale reject if `pers_term >= term`) | Compares against `pers_log` (Rule P1); stages `VoteResp` in `pending_hs_sends` |
-| 4 | `RecvVoteResp { from, term, granted }` | `UnanimeBase.tla` / `machine.rs::handle_net_recv(VoteResp)` | None | Steps down on `term > vol_term`; promotes `Candidate -> Leader` only if `pers_term == vol_term` |
-| 5 | `ProposeAndForward { entry }` | `UnanimeBase.tla` P2 / `machine.rs::handle_propose` | `AppendReq` before local WAL sync | Appends to `vol_log`; **`match_index[self]` unchanged** (Rule P2) |
-| 6 | `ReplicateExisting { idx, dst }` | `UnanimeBase.tla` / `machine.rs` replication | `AppendReq` from `vol_log[idx-1]` | Read-only node state (`s_ == s`) |
-| 7 | `PersistLeaderWal { durable_index }` | `UnanimeBase.tla` P2 / `machine.rs::handle_persist_ack(Wal)` | None | Advances `pers_log = vol_log.take(durable_index)` and `match_index[self]` |
-| 8 | `RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit }` | `UnanimeBase.tla` / `machine.rs::handle_net_recv(AppendReq)` | None | Raft Fig. 2 Rule 3 duplicate preservation; stages `AppendResp` in `pending_wal_sends` and `staged_leader_commit` |
-| 9 | `PersistFollowerWal { durable_index, new_commit }` | `UnanimeBase.tla` P2 / `machine.rs::handle_persist_ack(Wal)` | Flushes `pending_wal_sends` iff `wal_flush_valid` (`pers_log.take(m) == vol_log.take(m)`) | Advances `pers_log` (preserving matching prefix) and `commit_index <= min(durable_index, staged_leader_commit)` |
-| 10 | `RecvAppendResp { from, term, match_idx }` | `UnanimeBase.tla` / `machine.rs::handle_net_recv(AppendResp)` | None | `from != self`; monotonic `match_index[from]` update |
-| 11 | `AdvanceCommit { new_commit }` | `UnanimeBase.tla` / `machine.rs::try_advance_commit_and_apply_inner` | None | Current-term entry (`vol_log[new_commit-1].term == vol_term`) backed by durable quorum in `match_index` |
-| 12 | `LeaseGuardRead { req_ts }` | `UnanimeBase.tla` / `machine.rs::authorize_read` | None | Read-only node state (`s_ == s`); checks leader lease (`clock.min + lease_delta <= req_ts`) and current-term commit |
-| 13 | `CrashAndRestart` | `UnanimeBase.tla` / `machine.rs::crash_recover` | None | Restores `(vol_term, vol_voted_for, vol_log) = (pers_term, pers_voted_for, pers_log)`, resets volatile state and drops staged sends |
+| 0 | `new` | `NodeState::new` | `GLog::fresh`, `IoRec::fresh` × 2 | Initial closed empty log (`init_node_state()`) |
+| 1 | `start_election` | `step(Input::ElectionTimeout)` -> `start_real_election` | `emit_wire_sends` (0 wire pkts; Rule P1) | `StartElection` + `ExposeHardState(next_term, id)` |
+| 2 | `propose` | `step(Input::Propose)` -> `handle_propose` | `emit_wire_sends` (`AppendReq` forward; Rule P2) | `ProposeAndForward` + `ExposeWal(new_idx)` |
+| 3 | `authorize_read` | `authorize_read` | None (read-only) | `LeaseGuardRead` (when authorized; 0-step when rejected) |
+| 4 | `crash_and_restart` | `crash_recover` | None (0 wire pkts) | `CrashAndRestart` (restores `pers_*`, drops volatile & pending sends) |
+| 5 | `tick_leader` | `step(Input::Tick)` | `emit_wire_sends` (Heartbeats / `AppendReq` / none) | `CheckQuorumStepDown` + `ExposeHardState`, or 0..`N` `ReplicateExisting` segments |
+| 6 | `persist_hardstate` | `handle_persist_ack_hardstate` | `emit_wire_sends` (flushes HS-gated sends / Leader Heartbeats) | `PersistHardState` + `ConfirmHardState(term, voted_for)` |
+| 7 | `persist_wal` | `handle_persist_ack_wal` | `emit_wire_sends` (flushes Follower WAL-gated `AppendResp`) | `DropStaleWal` / `PersistLeaderWal` + `ConfirmWal` (+ optional `AdvanceCommit`) / `PersistFollowerWal` + `ConfirmWal` |
+| 8 | `recv_vote_req` | `handle_net_vote_req` | `accept_wire_recv` + `emit_wire_sends` (stale reject or 0 wire pkts) | `RecvVoteReq` (+ `ExposeHardState` when `!rejected_early`) |
+| 9 | `recv_vote_resp` | `handle_net_vote_resp` | `accept_wire_recv` + `emit_wire_sends` (Leader Heartbeats on promote) | `RecvVoteResp` (+ `ExposeHardState` on step-down) |
+| 10 | `recv_append_req` | `handle_net_append_req` | `accept_wire_recv` + `emit_wire_sends` (when `!hs_needed`; `SafeHalt` returns early) | `RecvHeartbeat` / `RecvAppendReq` (stale, Case a fast-durable, Case b accepted + `ExposeWal`, Case c backpressure/reject) + optional `ExposeHardState` |
+| 11 | `recv_append_resp` | `handle_net_append_resp` | `accept_wire_recv` + `emit_wire_sends` (0 wire pkts) | `RecvAppendResp` / `RecvAppendReject` (+ `ExposeHardState` on step-down, or optional `AdvanceCommit`) |
 
-## Verified Modules & Top Theorem (Populated Through Phases 2-8)
+---
 
-- `src/reflex_spec.rs`: Abstract protocol spec, Phase 2 safety theorems (`election_safety`, `log_matching`, `state_machine_safety`, `leader_completeness`, `deferred_persistence_safety`, `leaseguard_read_safety`, `theorem_spec_safety`), `LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge` (`!at_close()`).
-  - Phase 2 authoritative run: `verify-8tjpfsj5uwdwkvan` (`outcome: pass`, `entire_crate: true`, `verified: 57`, `errors: 0`, `rlimit: 20`, `12.1s`, `vir_audit.clean: true`, `cheat_detected: false`, `crate_vir_sha256: efa530af58d92f4f5050f37e393e614e1bd208dd882f50acee89e532b330cefc`).
-- `src/reflex_bridge.rs`: `StateMatch` (`view`, `Couple`, `Inv`), protected `Tracked<GLog<...>>` and `Tracked<IoRec<...>>` handles, declared I/O wrappers, permission-first instrumented wrappers over verified `unanime-kernel` exec paths, and top `theorem_crash_unanime` / `theorem_exec_unanime`.
-- Boundary call sites (`vir-audit.json`), exact run IDs, and negative controls are populated in Phase 7-8.
+## Code Audit Findings Discovered During Verification
+
+Five real edge-case/hardening findings were surfaced in `crates/unanime-kernel` while discharging the Verus proofs (zero production runtime changes were made during this proof; each is tracked below and captured in `host-contract.md`):
+
+1. **32-bit `usize` offset truncation in `LogWindow` (`log_window.rs:150`):**
+   - `let offset = (index - self.anchor.index - 1) as usize;` silently truncates if `index - anchor.index - 1 > usize::MAX` on 32-bit targets. Safe on 64-bit targets and whenever `index <= anchor.index + usize::MAX`; enforced as a Verus precondition and tracked in `host-contract.md` (`H9`).
+2. **Missing `from != state.cfg.self_id` guard in `handle_net_append_resp` (`machine.rs:6759`):**
+   - `NetMsg::AppendResp` does not explicitly reject `from == self_id`. Under normal operation verified nodes never send `AppendResp` to themselves and `cnet_ok` forbids forged self-packets, so Rule P2 still holds, but a misbehaving transport delivering a spoofed `from == self_id` packet could advance `match_index[self]` ahead of local WAL durability. Enforced as `from != self_id` precondition on `recv_append_resp`, documented in `host-contract.md` (`H2`), and recommended as a 1-line defense-in-depth guard in `machine.rs`.
+3. **`become_follower` resets `vol_log = persisted.log` without clamping `commit_index` (`machine.rs:2699`):**
+   - When stepping down with `commit_index > persisted.log.len()`, `commit_index` remains above `vol_log.len()` until the follower catches up. Proven **safe** by our proof (`committed_idx_at_or_before` + `lemma_leader_commit_le_len` guarantee any future leader owns all committed indices, and `apply_committed` caps delivery at `min(commit_index, persisted.log.last_index())`). Documented as a subtle verified invariant rather than a bug.
+4. **`emit_or_defer_wal_write` checks `state.persisted.term >= entry.term` rather than `>= state.volatile.staged_term` (`machine.rs:2207`):**
+   - Proven **safe** via `term_epoch` induction (an entry from an older term written while a higher term's HardState is still pending cannot violate Log Matching or Rule P1/P2 because `AppendResp` remains gated behind both `wal_pid` and `min_persisted_term`). Noted as a defense-in-depth hardening candidate.
+5. **`sync_persisted_log_to_wal` / `find_persisted_divergence` compares only `.term` (not `.entry_hash`) and discards `pers_log.push_new` `Result` (`machine.rs:8151, 8355`):**
+   - Safe under CFT Raft (`LogMatching` ensures `(index, term)` uniquely determines `entry_hash`, and `vol_log.len() <= MAX_LOG_WINDOW` guarantees `push_new` succeeds). Encoded as the CFT hash-uniqueness precondition on `recv_append_req` (`H10` in `host-contract.md`); recommended as a defense-in-depth check on `hash_of(i)` for Byzantine/bit-flip resilience.
+
+---
+
+## Negative Controls (Phase 8 — Pending Gate 3 Approval)
+
+To be populated after Human Review Gate 3 sign-off with 5 `--expect violation` runs (`assert(false)` vacuity, NC1 `VoteReq` before `PersistHardState`, NC6 `match_index[self]` before `PersistLeaderWal`, unrecorded/mutated wire send, weakened guard/uncertified segment).
