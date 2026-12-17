@@ -2,7 +2,7 @@
 # extraction and Kani CBMC can verify `unanime-kernel` directly with zero deps.
 [package]
 name = "unanime-kernel"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -12,7 +12,7 @@ documentation = "https://docs.rs/unanime-kernel"
 keywords = ["raft", "consensus", "replication", "no-std"]
 categories = ["algorithms", "no-std"]
 readme = "README.md"
-include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
+include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE", "/audit-surface.md", "/host-contract.md"]
 
 [features]
 default = []

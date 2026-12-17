@@ -1,14 +1,14 @@
 //! Pure `Copy` protocol messages, kernel inputs, outbound effects, and
 //! O(1) TLA+ trace records for `unanime-kernel`.
 
-#[cfg(verus_keep_ghost)]
-use vstd::prelude::*;
 #[cfg(feature = "trace")]
 use crate::types::Role;
 use crate::types::{
     ClientId, ClockInterval, Digest, EntryKind, EntryMeta, KeyId, LogIndex, MAX_STEP_EFFECTS,
     NodeId, PersistId, SeqNo, SnapshotAnchor, Term,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 /// CTRL repair response status for a single log slot.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]

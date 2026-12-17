@@ -115,6 +115,14 @@ Five real edge-case/hardening findings were surfaced in `crates/unanime-kernel` 
 
 ---
 
-## Negative Controls (Phase 8 — Pending Gate 3 Approval)
+## Negative Controls (Phase 8 — All 5 Verified as `outcome: "violation"`)
 
-To be populated after Human Review Gate 3 sign-off with 5 `--expect violation` runs (`assert(false)` vacuity, NC1 `VoteReq` before `PersistHardState`, NC6 `match_index[self]` before `PersistLeaderWal`, unrecorded/mutated wire send, weakened guard/uncertified segment).
+All 5 required negative controls were executed on isolated mutant copies via `runner verifier verus --profile reflex --expect violation --crate-manifest Cargo.toml --cpu 16 --threads 16 --memory 12Gi --rlimit 20`. Every single mutant compiled cleanly, produced `report.schema_ok: true` and `no_cheating: true`, and failed with `outcome: "violation"` (zero `spec_error`, zero `incomplete`).
+
+| # | Control | Mutation | Run ID | Outcome | Errors / Verified | Elapsed | Caught Obligation / Diagnostic |
+|---|---|---|---|---|---|---|---|
+| **NC1** | **Non-vacuity** | Insert `assert(false);` in `theorem_crash_unanime`, `theorem_exec_unanime`, and an inhabited `theorem_spec_safety` witness (`n = 1`, `trace = [unanime_dinit(cfg)]`) | `verify-4iuf8m6d1gb1w4t2` | `violation` (`as_expected: true`) | `3` / `596` | `47.5s` | All 3 top theorems have consistent, inhabited premises (`error: assertion failed` × 3) |
+| **NC2** | **Rule P1 (`etcd#551`)** | Set `unsynced_vote = true` in `machine.rs::start_real_election` (emit `VoteReq` directly onto wire before `PersistHardState`) | `verify-8e69l2kzjs6oapw7` | `violation` (`as_expected: true`) | `1` / `597` | `25.0s` | Rule P1 barrier caught (`error: invariant not satisfied before loop`) |
+| **NC3** | **Rule P2 (`etcd#12257`)** | Advance `state.volatile.peers[self_id - 1].match_index = new_idx` inside `machine.rs::handle_propose` before `PersistLeaderWal` | `verify-vmd6peehqgpigyys` | `violation` (`as_expected: true`) | `1` / `597` | `24.6s` | Rule P2 self-match barrier caught (`error: invariant not satisfied before loop`) |
+| **NC4** | **Unrecorded / mutated wire send (Obligations 2 & 3)** | Push a forged packet (`AppendReject { term: 999999 }`) onto `self.sent.borrow_mut().cross(...)` inside `reflex_bridge.rs::emit_wire_sends` | `verify-ik5hkjreoyuztiux` | `violation` (`as_expected: true`) | `1` / `597` | `48.4s` | IOMatch (`sends_recorded` / `sent_gains`) caught unrecorded wire emission (`error: assertion failed`) |
+| **NC5** | **Weakened promotion guard (Obligation 5)** | Set `unsynced = true` in `machine.rs::handle_net_vote_resp` (bypass `persisted.term == staged_term` before `become_leader`) | `verify-btoy0t6bvkhy4upk` | `violation` (`as_expected: true`) | `1` / `597` | `28.4s` | Guard violation caught (`error: postcondition not satisfied`) |

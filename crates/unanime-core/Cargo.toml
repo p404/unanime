@@ -1,6 +1,6 @@
 [package]
 name = "unanime-core"
-version = "0.1.2"
+version = "0.1.3"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -13,9 +13,9 @@ readme = "README.md"
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [dependencies]
-unanime-kernel = { version = "0.1.2", path = "../unanime-kernel" }
-unanime-storage = { version = "0.1.2", path = "../unanime-storage" }
-unanime-net = { version = "0.1.2", path = "../unanime-net" }
+unanime-kernel = { version = "0.1.3", path = "../unanime-kernel" }
+unanime-storage = { version = "0.1.3", path = "../unanime-storage" }
+unanime-net = { version = "0.1.3", path = "../unanime-net" }
 
 [target.'cfg(loom)'.dependencies]
 loom = "0.7"

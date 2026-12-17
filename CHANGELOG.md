@@ -2,6 +2,34 @@
 
 All notable changes to Unanime are documented in this file.
 
+## [0.1.3] - 2026-12-16
+
+### Added
+- **Unbounded ReFlex / Verus formal refinement proof for `unanime-kernel`:**
+  - Verified the Wave 1 core Raft consensus and deferred-persistence slice of
+    `crates/unanime-kernel` (`types.rs`, `messages.rs`, `log_window.rs`, and
+    `machine.rs`) in-place under `#[cfg(verus_keep_ghost)]` with zero runtime
+    logic changes and zero new dependencies.
+  - Added abstract distributed protocol specification and unbounded safety proofs
+    in `crates/unanime-kernel/src/reflex_spec.rs` proving Election Safety, Log
+    Matching, State Machine Safety, Leader Completeness, Deferred-Persistence
+    Safety (Rules P1–P2), and LeaseGuard Read Safety (`theorem_spec_safety`).
+  - Added ReFlex ghost-log refinement bridge in
+    `crates/unanime-kernel/src/reflex_bridge.rs` (`VerifiedKernelNode`,
+    `PersistBook` guarded resource, single-constructor `GLog::fresh`, exact
+    `accept_wire_recv` / `emit_wire_sends` `IoRec::cross` wrappers, all 11 Wave 1
+    entry points, `theorem_exec_unanime`, and `theorem_crash_unanime` with
+    `!at_close()`).
+  - Added `crates/unanime-kernel/audit-surface.md` (recording the clean-room
+    `vir-audit.json` audit, all 5 negative-control mutant verifications, and 5
+    code audit findings) and `crates/unanime-kernel/host-contract.md` (mapping
+    host premises `H1`–`H10` to Simulacro, Kani, Aeneas, Loom, and fuzz owners),
+    included in the published `unanime-kernel` crate tarball.
+  - Verified full-crate `unanime-kernel` `0.1.3` with Verus `0.2026.12.13`
+    (`verify-wgzq8g89qk8w51pp`: `598/598` verified, `0` errors, `rlimit: 20`,
+    clean-room `vir-audit.json` clean, `5/5` `--expect violation` negative
+    controls confirmed).
+
 ## [0.1.2] - 2026-12-15
 
 ### Fixed

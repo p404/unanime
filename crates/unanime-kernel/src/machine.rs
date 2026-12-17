@@ -2594,7 +2594,8 @@ fn leader_commit_for_peer(state: &NodeState, peer: NodeId) -> LogIndex {
 ))]
 fn replication_members(state: &NodeState) -> NodeSet {
     let log = &state.volatile.vol_log;
-    let r = log.membership_at(state.volatile.commit_index)
+    let r = log
+        .membership_at(state.volatile.commit_index)
         .all_members()
         .union(log.latest_membership().all_members());
     #[cfg(verus_keep_ghost)]
@@ -5122,21 +5123,21 @@ fn handle_net_append_heartbeat(
     }
     // D-14b: If heartbeat failed due to a `.faulty` slot <= prev_idx, report
     // lowest_faulty_index so leader backtracks to InstallSnapshot when compacted!
-    let (conflict_idx, conflict_term) =
-        if !prev_ok && state.persisted.log.has_faulty_upto(prev_idx) {
-            match state.persisted.log.lowest_faulty_index() {
-                Some(fi) if fi <= prev_idx => (fi, 0),
-                _ => (
-                    state.persisted.log.last_index(),
-                    state.persisted.log.last_term(),
-                ),
-            }
-        } else {
-            (
+    let (conflict_idx, conflict_term) = if !prev_ok && state.persisted.log.has_faulty_upto(prev_idx)
+    {
+        match state.persisted.log.lowest_faulty_index() {
+            Some(fi) if fi <= prev_idx => (fi, 0),
+            _ => (
                 state.persisted.log.last_index(),
                 state.persisted.log.last_term(),
-            )
-        };
+            ),
+        }
+    } else {
+        (
+            state.persisted.log.last_index(),
+            state.persisted.log.last_term(),
+        )
+    };
     let resp = NetMsg::AppendResp {
         term: state.volatile.staged_term,
         success: prev_ok,
@@ -5477,13 +5478,12 @@ fn handle_net_append_entry_stage_wal(
         !state.persisted.log.is_faulty(e.index),
         opt_u64_ne_val(state.persisted.log.term_of(e.index), e.term),
     );
-    let truncate_suffix = if !was_matching_duplicate
-        && e.index == state.volatile.vol_log.last_index()
-    {
-        bool_or(truncated_conflict, pers_conflict)
-    } else {
-        false
-    };
+    let truncate_suffix =
+        if !was_matching_duplicate && e.index == state.volatile.vol_log.last_index() {
+            bool_or(truncated_conflict, pers_conflict)
+        } else {
+            false
+        };
     let persist_id = stage_follower_wal_persist_id(
         state,
         e,
@@ -8070,10 +8070,7 @@ pub(crate) fn handle_persist_ack_hardstate(
     if term > state.persisted.term {
         state.persisted.term = term;
         state.persisted.voted_for = voted_for;
-    } else if term == state.persisted.term
-        && state.persisted.voted_for == 0
-        && voted_for != 0
-    {
+    } else if term == state.persisted.term && state.persisted.voted_for == 0 && voted_for != 0 {
         state.persisted.voted_for = voted_for;
     }
     // Bug 19 (Rule P5): Release deferred WAL writes now that `persisted.term` updated!
@@ -8115,8 +8112,7 @@ pub(crate) fn handle_persist_ack_hardstate(
     };
 
     // If Candidate already collected a quorum while HardState was syncing, lead now!
-    if state.volatile.role == Role::Candidate
-        && state.persisted.term == state.volatile.staged_term
+    if state.volatile.role == Role::Candidate && state.persisted.term == state.volatile.staged_term
     {
         let membership = state.volatile.vol_log.latest_membership();
         if membership.is_quorum(state.volatile.votes_granted) {
@@ -8188,15 +8184,15 @@ fn find_persisted_divergence(
         let pt = pers_log.term_of(scan);
         let vt = vol_log.term_of(scan);
         if !opt_u64_eq(pt, vt) {
-            let is_pending_compatible_repair = if pers_log.is_faulty(scan) && !vol_log.is_faulty(scan)
-            {
-                match vol_log.get(scan) {
-                    Some(ve) => pers_log.can_repair_faulty_slot(ve),
-                    None => false,
-                }
-            } else {
-                false
-            };
+            let is_pending_compatible_repair =
+                if pers_log.is_faulty(scan) && !vol_log.is_faulty(scan) {
+                    match vol_log.get(scan) {
+                        Some(ve) => pers_log.can_repair_faulty_slot(ve),
+                        None => false,
+                    }
+                } else {
+                    false
+                };
             #[cfg(verus_keep_ghost)]
             vstd::prelude::proof! {
                 assert(!is_pending_compatible_repair);
@@ -8367,7 +8363,8 @@ fn sync_persisted_log_to_wal(
     }
     // P0-#1 & P1-#3: Apply in-place CTRL `.faulty` slot repair BEFORE the D-8 divergence
     // scan so repairing a placeholder (`term=0`) slot NEVER truncates intact suffix entries!
-    let pre_repair_cand = if pers_log.is_faulty(durable_index) && !vol_log.is_faulty(durable_index) {
+    let pre_repair_cand = if pers_log.is_faulty(durable_index) && !vol_log.is_faulty(durable_index)
+    {
         vol_log.get(durable_index)
     } else {
         None
@@ -8753,9 +8750,7 @@ pub(crate) fn handle_persist_ack_wal(
             } else {
                 cap
             };
-            if new_c > state.volatile.commit_index
-                && !state.persisted.log.has_faulty_upto(new_c)
-            {
+            if new_c > state.volatile.commit_index && !state.persisted.log.has_faulty_upto(new_c) {
                 state.volatile.commit_index = new_c;
             }
         }

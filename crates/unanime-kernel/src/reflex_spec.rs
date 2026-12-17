@@ -9,21 +9,21 @@
 
 #![cfg(verus_keep_ghost)]
 
-use vstd::prelude::*;
-use reflex_ghost_log::ghost_log_core::{
-    Entry, LogProtocol, boundaries, close_label, is_close, is_mark, last_boundary,
-    lemma_boundaries_basic, replay_from, sends_between,
-};
-use reflex_ghost_log::ghost_log_local::{LocalInv, routed, wf};
 use reflex_ghost_log::ghost_log_compose::{
     ComposeProtocol, behavior_of, count, ds_at, lemma_boundaries_adjacent, lemma_seg_facts,
     node_cert_from, nsegs, seg_hi, seg_label, seg_lo, seg_post_from, seg_pre_from, seg_sent,
     seg_trig,
 };
-use reflex_ghost_log::ghost_log_run::RunProtocol;
+use reflex_ghost_log::ghost_log_core::{
+    Entry, LogProtocol, boundaries, close_label, is_close, is_mark, last_boundary,
+    lemma_boundaries_basic, replay_from, sends_between,
+};
 use reflex_ghost_log::ghost_log_exec::{
     ExecBridge, lemma_opener_pos, lemma_seg_containing, trig_pos,
 };
+use reflex_ghost_log::ghost_log_local::{LocalInv, routed, wf};
+use reflex_ghost_log::ghost_log_run::RunProtocol;
+use vstd::prelude::*;
 
 verus! {
 

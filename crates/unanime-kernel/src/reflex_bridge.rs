@@ -59,10 +59,9 @@ use reflex_ghost_log::ghost_log_compose::{
 use reflex_ghost_log::ghost_log_core::{
     Entry, LogProtocol, fully_closed, is_close, is_mark, is_opener, last_boundary,
     lemma_boundaries_basic, lemma_is_boundary_push, lemma_last_boundary_is_boundary,
-    lemma_log_grows_keeps, lemma_replay_from_push_passive, lemma_replay_from_push_set,
-    mark_entry, replay_from, sends_between,
+    lemma_log_grows_keeps, lemma_replay_from_push_passive, lemma_replay_from_push_set, mark_entry,
+    replay_from, sends_between,
 };
-use reflex_ghost_log::ghost_log_run::RunProtocol;
 use reflex_ghost_log::ghost_log_crash::{
     CrashRun, all_pos, cexec_ok, cfinals, cnode_ok, kept_ok, lemma_kept_all, theorem_crash_run,
 };
@@ -77,6 +76,7 @@ use reflex_ghost_log::ghost_log_local::{
     seg_dsts_ok, seg_sends,
 };
 use reflex_ghost_log::ghost_log_node::{Perm, next_send};
+use reflex_ghost_log::ghost_log_run::RunProtocol;
 
 // ===========================================================================
 // 0. Dedicated submodule for Obligation 1 (`guarded_resource!`)

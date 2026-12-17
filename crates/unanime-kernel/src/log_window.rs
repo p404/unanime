@@ -2,12 +2,12 @@
 //! TigerBeetle PR #1951 hash-chain continuity, LeaseGuard timestamp bounds,
 //! and append-time membership resolution.
 
-#[cfg(verus_keep_ghost)]
-use vstd::prelude::*;
 use crate::types::{
     ClockInterval, Digest, EntryKind, EntryMeta, KeyId, LogIndex, MAX_LIMBO_KEYS, MAX_LOG_WINDOW,
     Membership, NodeSet, SnapshotAnchor, Term,
 };
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 
 /// Result of attempting to apply an incoming `AppendReq` entry to the log window.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
