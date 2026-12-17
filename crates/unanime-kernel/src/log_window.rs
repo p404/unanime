@@ -2,12 +2,16 @@
 //! TigerBeetle PR #1951 hash-chain continuity, LeaseGuard timestamp bounds,
 //! and append-time membership resolution.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 use crate::types::{
     ClockInterval, Digest, EntryKind, EntryMeta, KeyId, LogIndex, MAX_LIMBO_KEYS, MAX_LOG_WINDOW,
     Membership, NodeSet, SnapshotAnchor, Term,
 };
 
 /// Result of attempting to apply an incoming `AppendReq` entry to the log window.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum AppendOutcome {
     /// Entry appended or repaired cleanly; caller must persist WAL before replying.
@@ -33,6 +37,8 @@ pub enum AppendOutcome {
 }
 
 /// Fixed-capacity hot log window backed by durable WAL + snapshot anchor.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct LogWindow {
     /// Durable snapshot & hash-chain anchor at the floor of this window.
@@ -52,8 +58,20 @@ pub struct LogWindow {
     pub max_compacted_local_ts: u64,
 }
 
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 impl LogWindow {
     /// Creates an empty log window anchored at `anchor`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires anchor.dedup_ring.spec_wf(),
+        ensures
+            r.spec_wf(),
+            r.spec_anchor() == anchor,
+            r.spec_len() == 0,
+            r.spec_faulty_bits() == 0u64,
+            r.spec_entries() == Seq::<EntryMeta>::empty(),
+            r.spec_abs_log() == Seq::<crate::reflex_spec::AbsEntry>::empty(),
+    ))]
     pub const fn new(anchor: SnapshotAnchor) -> Self {
         Self {
             anchor,
@@ -68,18 +86,31 @@ impl LogWindow {
 
     /// Number of entries currently stored above `anchor.index`.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r as int == self.spec_len()
+    ))]
     pub const fn window_len(&self) -> usize {
         self.len
     }
 
     /// Highest log index in the log (including `anchor.index`).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures r == self.spec_last_index(),
+    ))]
     pub const fn last_index(&self) -> LogIndex {
         self.anchor.index.saturating_add(self.len as u64)
     }
 
     /// Term of the highest entry in the log (`anchor.term` if window is empty).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures r == self.spec_last_term(),
+    ))]
     pub const fn last_term(&self) -> Term {
         if self.len == 0 {
             self.anchor.term
@@ -90,6 +121,11 @@ impl LogWindow {
 
     /// Hash-chain digest at `last_index()`.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures r == self.spec_last_hash(),
+    ))]
     pub const fn last_hash(&self) -> Digest {
         if self.len == 0 {
             self.anchor.entry_hash
@@ -100,6 +136,13 @@ impl LogWindow {
 
     /// Returns entry metadata at `index`, if present in the hot window.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures r == self.spec_get(index),
+    ))]
     pub const fn get(&self, index: LogIndex) -> Option<EntryMeta> {
         if index <= self.anchor.index {
             return None;
@@ -114,6 +157,13 @@ impl LogWindow {
 
     /// Returns local monotonic timestamp at `index` (LeaseGuard Mode B).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures r == self.spec_local_ts_of(index),
+    ))]
     pub const fn local_ts_of(&self, index: LogIndex) -> Option<u64> {
         if index == 0 {
             return None;
@@ -136,6 +186,13 @@ impl LogWindow {
     /// returns `None` for compacted indices strictly below `anchor.index`, including `0`
     /// whenever `anchor.index > 0`).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures r == self.spec_term_of(index),
+    ))]
     pub const fn term_of(&self, index: LogIndex) -> Option<Term> {
         if index == self.anchor.index {
             return Some(self.anchor.term);
@@ -153,6 +210,13 @@ impl LogWindow {
     /// returns `None` for compacted indices strictly below `anchor.index`, including `0`
     /// whenever `anchor.index > 0`).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures r == self.spec_hash_of(index),
+    ))]
     pub const fn hash_of(&self, index: LogIndex) -> Option<Digest> {
         if index == self.anchor.index {
             return Some(self.anchor.entry_hash);
@@ -168,6 +232,13 @@ impl LogWindow {
 
     /// Returns LeaseGuard timestamp interval at `index`.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures r == self.spec_ts_of(index),
+    ))]
     pub const fn ts_of(&self, index: LogIndex) -> Option<ClockInterval> {
         if index == 0 {
             return None;
@@ -183,12 +254,28 @@ impl LogWindow {
 
     /// True if `index` is currently marked CTRL `.faulty`.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            r == self.spec_is_faulty(index),
+            self.spec_faulty_bits() == 0u64 ==> !r,
+    ))]
     pub const fn is_faulty(&self, index: LogIndex) -> bool {
         if index <= self.anchor.index {
             return false;
         }
         let offset = (index - self.anchor.index - 1) as usize;
         if offset < self.len && offset < 64 {
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                let fb: u64 = self.faulty_bits;
+                let off: u64 = offset as u64;
+                assert(fb == 0u64 ==> (fb & (1u64 << off)) == 0u64) by (bit_vector)
+                    requires off < 64u64;
+            }
             (self.faulty_bits & (1u64 << offset)) != 0
         } else {
             false
@@ -196,6 +283,12 @@ impl LogWindow {
     }
 
     /// Marks `index` as CTRL `.faulty` (non-truncating, non-voting on uncommitted slots).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            (index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures final(self).spec_wf(),
+    ))]
     pub fn mark_faulty(&mut self, index: LogIndex) -> bool {
         if index <= self.anchor.index {
             return false;
@@ -210,6 +303,12 @@ impl LogWindow {
     }
 
     /// Clears the CTRL `.faulty` bit on `index` after hash-verified repair.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            (index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures final(self).spec_wf(),
+    ))]
     pub fn clear_faulty(&mut self, index: LogIndex) -> bool {
         if index <= self.anchor.index {
             return false;
@@ -224,10 +323,28 @@ impl LogWindow {
     }
 
     /// True if any slot strictly above `commit_index` is marked CTRL `.faulty`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_faulty_bits() == 0u64 ==> !r,
+    ))]
     pub fn has_faulty_above(&self, commit_index: LogIndex) -> bool {
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let idx = self.anchor.index.saturating_add(1).saturating_add(i as u64);
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                let fb: u64 = self.faulty_bits;
+                let iu: u64 = i as u64;
+                assert(fb == 0u64 ==> (fb & (1u64 << iu)) == 0u64) by (bit_vector)
+                    requires iu < 64u64;
+            }
             if idx > commit_index && ((self.faulty_bits & (1u64 << i)) != 0) {
                 return true;
             }
@@ -238,15 +355,36 @@ impl LogWindow {
 
     /// True if any slot in the window is `.faulty`.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r == (self.spec_faulty_bits() != 0u64)
+    ))]
     pub const fn has_any_faulty(&self) -> bool {
         self.faulty_bits != 0
     }
 
     /// True if any slot in `anchor.index + 1 ..= upto` is `.faulty`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_faulty_bits() == 0u64 ==> !r,
+    ))]
     pub fn has_faulty_upto(&self, upto: LogIndex) -> bool {
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let idx = self.anchor.index.saturating_add(1).saturating_add(i as u64);
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                let fb: u64 = self.faulty_bits;
+                let iu: u64 = i as u64;
+                assert(fb == 0u64 ==> (fb & (1u64 << iu)) == 0u64) by (bit_vector)
+                    requires iu < 64u64;
+            }
             if idx <= upto && ((self.faulty_bits & (1u64 << i)) != 0) {
                 return true;
             }
@@ -256,8 +394,17 @@ impl LogWindow {
     }
 
     /// Lowest `.faulty` log index currently present in the window.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn lowest_faulty_index(&self) -> Option<LogIndex> {
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             if (self.faulty_bits & (1u64 << i)) != 0 {
                 return Some(self.anchor.index.saturating_add(1).saturating_add(i as u64));
@@ -271,10 +418,19 @@ impl LogWindow {
     /// indicating whether the highest slot(s) at or above `from_index` have unknown
     /// (`term == 0`) lost headers with no intact higher-index entry bounding their term
     /// (Prevents CTRL NACK truncation of committed entries across cluster sizes.)
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn max_term_from(&self, from_index: LogIndex) -> (Term, bool) {
         let mut max_t: Term = 0;
         let mut unbounded_unknown = false;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.index >= from_index {
@@ -295,8 +451,17 @@ impl LogWindow {
     /// True if any `.faulty` slot in `anchor.index + 1 ..= upto` lacks known metadata
     /// (`term == 0 || entry_hash == 0`, e.g., lost-header placeholder from crash recovery).
     #[allow(clippy::needless_bool)]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn has_unknown_header_upto(&self, upto: LogIndex) -> bool {
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let idx = self.anchor.index.saturating_add(1).saturating_add(i as u64);
             if idx <= upto && ((self.faulty_bits & (1u64 << i)) != 0) {
@@ -312,12 +477,33 @@ impl LogWindow {
 
     /// Conservatively stamps all entries (and any compacted anchor floor) with
     /// `boot_monotonic_now` on crash-restart (Mode B reboot safety).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires old(self).spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            final(self).spec_len() == old(self).spec_len(),
+            final(self).spec_entries() == old(self).spec_entries(),
+            final(self).spec_faulty_bits() == old(self).spec_faulty_bits(),
+            final(self).spec_abs_log() == old(self).spec_abs_log(),
+            old(self).spec_wave1_clean() ==> final(self).spec_wave1_clean(),
+    ))]
     pub fn stamp_reboot_local_ts(&mut self, boot_monotonic_now: u64) {
         if self.anchor.index > 0 {
             self.max_compacted_local_ts = boot_monotonic_now;
             self.anchor_local_ts = None;
         }
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                self.anchor == old(self).anchor,
+                self.len == old(self).len,
+                self.entries == old(self).entries,
+                self.faulty_bits == old(self).faulty_bits,
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             self.local_ts[i] = boot_monotonic_now;
             i += 1;
@@ -330,6 +516,29 @@ impl LogWindow {
      * unless the immediate predecessor slot is marked CTRL `.faulty` (unknown predecessor
      * hash during crash recovery).
      */
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires old(self).spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            (old(self).spec_wave1_clean()
+                && old(self).spec_len() < MAX_LOG_WINDOW as int
+                && entry.index == (old(self).spec_last_index() as int + 1) as u64
+                && entry.parent_hash == old(self).spec_last_hash()) ==> r is Ok,
+            match r {
+                Ok(new_idx) =>
+                    old(self).spec_len() < MAX_LOG_WINDOW as int
+                    && new_idx == (old(self).spec_last_index() as int + 1) as u64
+                    && entry.index == new_idx
+                    && final(self).spec_len() == old(self).spec_len() + 1
+                    && final(self).spec_entries() == old(self).spec_entries().push(entry)
+                    && final(self).spec_abs_log() == old(self).spec_abs_log().push(Self::spec_abs_entry(entry))
+                    && (old(self).spec_faulty_bits() == 0u64 ==> final(self).spec_faulty_bits() == 0u64)
+                    && (old(self).spec_wave1_clean() && matches!(entry.kind, EntryKind::Data | EntryKind::NoOp) ==> final(self).spec_wave1_clean()),
+                Err(_) => *final(self) == *old(self),
+            }
+    ))]
     pub fn push_new(
         &mut self,
         entry: EntryMeta,
@@ -352,13 +561,46 @@ impl LogWindow {
         let slot = self.len;
         self.entries[slot] = entry;
         self.local_ts[slot] = local_now;
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            let fb: u64 = self.faulty_bits;
+            let sl: u64 = slot as u64;
+            assert(fb == 0u64 ==> (fb & !(1u64 << sl)) == 0u64) by (bit_vector)
+                requires sl < 64u64;
+        }
         self.faulty_bits &= !(1u64 << slot);
         self.len += 1;
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            assert(self.spec_entries() =~= old(self).spec_entries().push(entry));
+            assert(self.spec_abs_log() =~= old(self).spec_abs_log().push(Self::spec_abs_entry(entry)));
+        }
         Ok(expected_idx)
     }
 
     /// Truncates the final entry ONLY when proven torn at the tail (CTRL `@TruncateTorn`)
     /// or when testing the `NC2` negative-control mutant.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            (new_last_index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            new_last_index < old(self).spec_anchor().index ==>
+                final(self).spec_len() == 0
+                && final(self).spec_entries() == Seq::<EntryMeta>::empty()
+                && final(self).spec_abs_log() == Seq::<crate::reflex_spec::AbsEntry>::empty(),
+            old(self).spec_anchor().index <= new_last_index < old(self).spec_last_index() ==> {
+                let keep = (new_last_index - old(self).spec_anchor().index) as int;
+                final(self).spec_len() == keep
+                && final(self).spec_entries() == old(self).spec_entries().take(keep)
+                && final(self).spec_abs_log() == old(self).spec_abs_log().take(keep)
+            },
+            new_last_index >= old(self).spec_last_index() ==> *final(self) == *old(self),
+            old(self).spec_faulty_bits() == 0u64 ==> final(self).spec_faulty_bits() == 0u64,
+            old(self).spec_wave1_clean() ==> final(self).spec_wave1_clean(),
+    ))]
     pub fn truncate_tail_to(&mut self, new_last_index: LogIndex) {
         let new_len = if new_last_index < self.anchor.index {
             0usize
@@ -367,19 +609,68 @@ impl LogWindow {
         };
         if new_len < self.len {
             let mut i = new_len;
+            #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                invariant
+                    self.anchor == old(self).anchor,
+                    self.len == old(self).len,
+                    0 <= new_len <= i <= self.len <= MAX_LOG_WINDOW,
+                    self.anchor.index as int + self.len as int <= u64::MAX as int,
+                    self.anchor.dedup_ring.spec_wf(),
+                    forall|k: int| 0 <= k < new_len ==> self.entries[k] == old(self).entries[k],
+                    old(self).spec_faulty_bits() == 0u64 ==> self.faulty_bits == 0u64,
+                decreases self.len - i,
+            ))]
             while i < self.len {
                 self.entries[i] = EntryMeta::ZERO;
                 self.local_ts[i] = 0;
+                #[cfg(verus_keep_ghost)]
+                vstd::prelude::proof! {
+                    let fb: u64 = self.faulty_bits;
+                    let iu: u64 = i as u64;
+                    assert(fb == 0u64 ==> (fb & !(1u64 << iu)) == 0u64) by (bit_vector)
+                        requires iu < 64u64;
+                }
                 self.faulty_bits &= !(1u64 << i);
                 i += 1;
             }
             self.len = new_len;
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                assert(self.spec_entries() =~= old(self).spec_entries().take(new_len as int));
+                assert(self.spec_abs_log() =~= old(self).spec_abs_log().take(new_len as int));
+            }
         }
     }
 
     /// Applies an incoming `AppendReq` entry with Raft Fig. 2 Rule 3 protection:
     /// never truncates suffix entries on a matching duplicate/reordered `AppendReq`
     /// or a hash-chain-verified repair of a `.faulty` slot.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            old(self).spec_wf(),
+            (prev_idx as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            old(self).spec_wave1_clean() && matches!(entry.kind, EntryKind::Data | EntryKind::NoOp) ==> final(self).spec_wave1_clean(),
+            old(self).spec_wave1_clean() ==> match r {
+                AppendOutcome::Accepted { was_matching_duplicate, .. } =>
+                    entry.index == prev_idx + 1
+                    && (prev_idx == 0 || (prev_idx as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int - 1].term == prev_term))
+                    && (if was_matching_duplicate {
+                        entry.index as int <= old(self).spec_len()
+                        && old(self).spec_entries()[prev_idx as int].term == entry.term
+                        && old(self).spec_entries()[prev_idx as int].entry_hash == entry.entry_hash
+                        && final(self).spec_abs_log() == old(self).spec_abs_log()
+                    } else {
+                        !(entry.index as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int].term == entry.term)
+                        && final(self).spec_abs_log() == old(self).spec_abs_log().take(prev_idx as int).push(Self::spec_abs_entry(entry))
+                    }),
+                _ => *final(self) == *old(self),
+            }
+    ))]
     pub fn apply_append_entry(
         &mut self,
         prev_idx: LogIndex,
@@ -411,6 +702,32 @@ impl LogWindow {
     }
 
     /// Internal `AppendReq` entry handler supporting crate-private fault injection.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            old(self).spec_wf(),
+            (prev_idx as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            old(self).spec_wave1_clean() && matches!(entry.kind, EntryKind::Data | EntryKind::NoOp) ==> final(self).spec_wave1_clean(),
+            old(self).spec_wave1_clean() && !bug_truncate_on_matching ==> match r {
+                AppendOutcome::Accepted { was_matching_duplicate, .. } =>
+                    entry.index == prev_idx + 1
+                    && (prev_idx == 0 || (prev_idx as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int - 1].term == prev_term))
+                    && (if was_matching_duplicate {
+                        entry.index as int <= old(self).spec_len()
+                        && old(self).spec_entries()[prev_idx as int].term == entry.term
+                        && old(self).spec_entries()[prev_idx as int].entry_hash == entry.entry_hash
+                        && final(self).spec_abs_log() == old(self).spec_abs_log()
+                    } else {
+                        !(entry.index as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int].term == entry.term)
+                        && final(self).spec_abs_log() == old(self).spec_abs_log().take(prev_idx as int).push(Self::spec_abs_entry(entry))
+                    }),
+                _ => *final(self) == *old(self),
+            }
+    ))]
     pub(crate) fn apply_append_entry_inner(
         &mut self,
         prev_idx: LogIndex,
@@ -513,6 +830,20 @@ impl LogWindow {
             }
         }
 
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            if old(self).spec_wave1_clean() && !bug_truncate_on_matching {
+                if !truncated_conflict {
+                    assert(self.spec_abs_log() =~= old(self).spec_abs_log().take(prev_idx as int));
+                }
+                if prev_idx == 0 {
+                    assert(self.spec_last_hash() == entry.parent_hash);
+                } else {
+                    assert(self.spec_entries()[prev_idx as int - 1] == old(self).spec_entries()[prev_idx as int - 1]);
+                    assert(self.spec_last_hash() == entry.parent_hash);
+                }
+            }
+        }
         match self.push_new(entry, local_now) {
             Ok(last) => AppendOutcome::Accepted {
                 last_index: last,
@@ -526,6 +857,15 @@ impl LogWindow {
     /// Pure predicate checking whether `entry` validly repairs the `.faulty` slot at
     /// `entry.index` without breaking known metadata, predecessor chain, or intact successor.
     #[allow(clippy::needless_bool)]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (entry.index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            r ==> entry.index > self.spec_anchor().index && (entry.index - self.spec_anchor().index - 1) < self.spec_len(),
+            self.spec_faulty_bits() == 0u64 ==> !r,
+    ))]
     pub fn can_repair_faulty_slot(&self, entry: EntryMeta) -> bool {
         if !self.is_faulty(entry.index) {
             return false;
@@ -561,6 +901,12 @@ impl LogWindow {
         }
         let mut pred_ok = true;
         let mut pred_off = 0usize;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                pred_off <= offset < self.len,
+            decreases offset - pred_off,
+        ))]
         while pred_off < offset {
             let pred = self.entries[pred_off];
             if pred.term != 0 && entry.term < pred.term {
@@ -587,6 +933,12 @@ impl LogWindow {
         }
         let mut succ_ok = true;
         let mut scan_off = next_offset;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                next_offset <= scan_off <= self.len,
+            decreases self.len - scan_off,
+        ))]
         while scan_off < self.len {
             let succ = self.entries[scan_off];
             if succ.term != 0 && succ.term < entry.term {
@@ -600,6 +952,18 @@ impl LogWindow {
     /// Repairs a single `.faulty` slot from a peer's intact entry after verifying
     /// known term/hash match, predecessor hash-chain link, and intact
     /// successor `parent_hash` link.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            old(self).spec_wf(),
+            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            r ==> entry.index > old(self).spec_anchor().index
+                && (entry.index - old(self).spec_anchor().index - 1) < final(self).spec_len(),
+            old(self).spec_faulty_bits() == 0u64 ==> !r && *final(self) == *old(self),
+    ))]
     pub fn repair_faulty_slot(&mut self, entry: EntryMeta) -> bool {
         if !self.can_repair_faulty_slot(entry) {
             return false;
@@ -607,11 +971,30 @@ impl LogWindow {
         let offset = (entry.index - self.anchor.index - 1) as usize;
         self.entries[offset] = entry;
         self.faulty_bits &= !(1u64 << offset);
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            assert forall|i: int| 0 <= i < self.spec_len() implies
+                (#[trigger] self.spec_entries()[i]).index == (self.anchor.index as int + 1 + i) as u64 by {
+                if i != offset as int {
+                    assert(self.spec_entries()[i] == old(self).spec_entries()[i]);
+                }
+            }
+        }
         true
     }
 
     /// Repairs a `.faulty` slot and refreshes its local monotonic timestamp (Mode B
     /// LeaseGuard safety so repaired prior-term slots never retain a stale reboot timestamp).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            old(self).spec_wf(),
+            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            old(self).spec_faulty_bits() == 0u64 ==> !r && *final(self) == *old(self),
+    ))]
     pub fn repair_faulty_slot_with_ts(&mut self, entry: EntryMeta, local_now: u64) -> bool {
         if !self.repair_faulty_slot(entry) {
             return false;
@@ -630,6 +1013,13 @@ impl LogWindow {
     /// conflict at `new_anchor.index + 1`). Never treats a `.faulty` slot at `new_anchor.index`
     /// as an automatic mismatch!
     #[allow(clippy::if_same_then_else, clippy::needless_bool)]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires
+            self.spec_wf(),
+            (new_anchor.index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int) - 1,
+        ensures r ==> new_anchor.index > self.spec_anchor().index && (new_anchor.index - self.spec_anchor().index - 1) < self.spec_len(),
+    ))]
     pub fn snapshot_compatible_with_suffix(&self, new_anchor: &SnapshotAnchor) -> bool {
         match self.get(new_anchor.index) {
             None => false,
@@ -705,6 +1095,12 @@ impl LogWindow {
                 // `new_anchor` (preserving `LogTermsSorted` and LeaseGuard invariants).
                 let mut succ_ok = true;
                 let mut scan_off = (new_anchor.index - self.anchor.index) as usize;
+                #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                    invariant
+                        self.spec_wf(),
+                        scan_off <= self.len,
+                    decreases self.len - scan_off,
+                ))]
                 while scan_off < self.len {
                     let succ = self.entries[scan_off];
                     if succ.term != 0 && succ.term < new_anchor.term {
@@ -728,11 +1124,27 @@ impl LogWindow {
      * slots canonically, and never mixes remote `ts.latest` into `max_compacted_local_ts`.
      */
     #[allow(rustdoc::broken_intra_doc_links)]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            new_anchor.dedup_ring.spec_wf(),
+            new_anchor.index <= u64::MAX - (MAX_LOG_WINDOW as u64),
+            (new_anchor.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int) - 1,
+        ensures final(self).spec_wf(),
+    ))]
     pub fn install_snapshot(&mut self, new_anchor: SnapshotAnchor, local_now: u64) {
         self.install_snapshot_inner(new_anchor, false, local_now);
     }
 
     /// Internal snapshot installer supporting crate-private fault injection.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            new_anchor.dedup_ring.spec_wf(),
+            new_anchor.index <= u64::MAX - (MAX_LOG_WINDOW as u64),
+            (new_anchor.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int) - 1,
+        ensures final(self).spec_wf(),
+    ))]
     pub(crate) fn install_snapshot_inner(
         &mut self,
         new_anchor: SnapshotAnchor,
@@ -749,6 +1161,12 @@ impl LogWindow {
             compacted_local = local_now;
         }
         let mut scan = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                scan <= self.len,
+            decreases self.len - scan,
+        ))]
         while scan < self.len {
             let idx = self
                 .anchor
@@ -776,6 +1194,26 @@ impl LogWindow {
             let keep = self.len.saturating_sub(shift);
             let mut new_faulty: u64 = 0;
             let mut i = 0;
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                assert forall|s: int| shift as int <= s < self.len implies (#[trigger] self.entries[s]).index == (self.anchor.index as int + 1 + s) as u64 by {
+                    assert(self.entries[s] == self.spec_entries()[s]);
+                }
+            }
+            #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                invariant
+                    self.anchor == old(self).anchor,
+                    self.len == old(self).len,
+                    self.len <= MAX_LOG_WINDOW,
+                    new_anchor.index > self.anchor.index,
+                    shift as int == new_anchor.index as int - self.anchor.index as int,
+                    keep == if self.len >= shift { self.len - shift } else { 0 },
+                    keep <= self.len <= MAX_LOG_WINDOW,
+                    i <= keep,
+                    forall|k: int| 0 <= k < i ==> (#[trigger] self.entries[k]).index == (new_anchor.index as int + 1 + k) as u64,
+                    forall|s: int| shift as int + i <= s < self.len ==> (#[trigger] self.entries[s]).index == (self.anchor.index as int + 1 + s) as u64,
+                decreases keep - i,
+            ))]
             while i < keep {
                 let src = shift + i;
                 if src < self.len {
@@ -788,6 +1226,12 @@ impl LogWindow {
                 i += 1;
             }
             let mut z = keep;
+            #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                invariant
+                    keep <= z <= self.len <= MAX_LOG_WINDOW,
+                    forall|k: int| 0 <= k < keep ==> self.entries[k].index == (new_anchor.index as int + 1 + k) as u64,
+                decreases self.len - z,
+            ))]
             while z < self.len {
                 self.entries[z] = EntryMeta::ZERO;
                 self.local_ts[z] = 0;
@@ -800,6 +1244,11 @@ impl LogWindow {
         } else {
             // HashiCorp Bug #3 fix: discard entire conflicting/stale local log in-place
             let mut z = 0;
+            #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                invariant
+                    z <= self.len <= MAX_LOG_WINDOW,
+                decreases self.len - z,
+            ))]
             while z < self.len {
                 self.entries[z] = EntryMeta::ZERO;
                 self.local_ts[z] = 0;
@@ -815,12 +1264,21 @@ impl LogWindow {
     /// Maximum `ts.latest` over ALL entries with `term < current_term`
     /// (including compacted entries via `anchor.max_compacted_ts_latest`).
     /// Returns `None` if no prior-term entries exist.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn max_prior_term_ts_latest(&self, current_term: Term) -> Option<u64> {
         let mut best: Option<u64> = None;
         if self.anchor.index > 0 && self.anchor.term < current_term {
             best = Some(self.anchor.max_compacted_ts_latest);
         }
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.term < current_term {
@@ -835,12 +1293,21 @@ impl LogWindow {
     }
 
     /// Maximum `local_ts` over all entries with `term < current_term` (LeaseGuard Mode B).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn max_prior_term_local_ts(&self, current_term: Term) -> Option<u64> {
         let mut best: Option<u64> = None;
         if self.anchor.index > 0 && self.anchor.term < current_term {
             best = Some(self.max_compacted_local_ts);
         }
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             if self.entries[i].term < current_term {
                 let t = self.local_ts[i];
@@ -855,6 +1322,9 @@ impl LogWindow {
     }
 
     /// Highest log index whose term is strictly less than `current_term`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn last_prior_term_index(&self, current_term: Term) -> LogIndex {
         let mut last = if self.anchor.index > 0 && self.anchor.term < current_term {
             self.anchor.index
@@ -862,6 +1332,12 @@ impl LogWindow {
             0
         };
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             if self.entries[i].term < current_term {
                 last = self.entries[i].index;
@@ -873,6 +1349,11 @@ impl LogWindow {
 
     /// Collects keys touched in the LeaseGuard limbo region `(commit_index, last_prior_term_index]`.
     /// Returns `(keys, count, overflowed)` where `overflowed == true` conservatively blocks all limbo reads.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures r.1 <= MAX_LIMBO_KEYS,
+    ))]
     pub fn limbo_keys(
         &self,
         commit_index: LogIndex,
@@ -883,6 +1364,13 @@ impl LogWindow {
         let mut overflowed = false;
         let last_prior = self.last_prior_term_index(current_term);
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+                count <= MAX_LIMBO_KEYS,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.index > commit_index && e.index <= last_prior {
@@ -892,6 +1380,11 @@ impl LogWindow {
                 } else {
                     let mut seen = false;
                     let mut j = 0;
+                    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+                        invariant
+                            j <= count <= MAX_LIMBO_KEYS,
+                        decreases count - j,
+                    ))]
                     while j < count {
                         if keys[j] == e.key_hint {
                             seen = true;
@@ -915,8 +1408,17 @@ impl LogWindow {
 
     /// Scans the ENTIRE log suffix strictly above `after_index` for any config entry
     /// (closes `etcd-io/raft#558` — never trusts volatile `commit_index` alone!).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn has_conf_change_after(&self, after_index: LogIndex) -> bool {
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.index > after_index
@@ -930,9 +1432,18 @@ impl LogWindow {
     }
 
     /// Highest index of any config entry in the log (`anchor.index` if none in window).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn last_conf_change_index(&self) -> LogIndex {
         let mut last = self.anchor.index;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if matches!(e.kind, EntryKind::EnterJoint(_) | EntryKind::LeaveJoint(_)) {
@@ -944,11 +1455,29 @@ impl LogWindow {
     }
 
     /// Active membership at `upto_index` (exact snapshot membership at compaction point).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_wave1_clean() ==> r == self.spec_anchor().membership,
+    ))]
     pub fn membership_at(&self, upto_index: LogIndex) -> Membership {
         let mut m = self.anchor.membership;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+                self.spec_wave1_clean() ==> m == self.anchor.membership,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                if self.spec_wave1_clean() {
+                    assert(e == self.spec_entries()[i as int]);
+                }
+            }
             if e.index <= upto_index {
                 m = entry_membership_or(e.kind, m);
             }
@@ -962,6 +1491,9 @@ impl LogWindow {
     /// (preventing brand-new late joiners replaying unrelated historical `LeaveJoint` entries from
     /// prematurely closing `RemovalLatch`).
     #[allow(clippy::needless_bool)]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn committed_removal_transitioned_out(
         &self,
         upto_index: LogIndex,
@@ -971,6 +1503,9 @@ impl LogWindow {
     }
 
     /// Returns the latest committed removal boundary and the replicas it removed.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub(crate) fn committed_departures(&self, upto_index: LogIndex) -> (LogIndex, NodeSet) {
         let mut prev_before_joint = self.anchor.membership;
         let mut prev_cfg = self.anchor.membership;
@@ -978,6 +1513,12 @@ impl LogWindow {
         let mut prev_was_enter_joint = false;
         let mut leave_index = 0;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.index <= upto_index {
@@ -1014,9 +1555,18 @@ impl LogWindow {
     }
 
     /// Maximum `ts.latest` over all entries with `index <= upto_index` (including prior anchor).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn max_ts_latest_upto(&self, upto_index: LogIndex) -> u64 {
         let mut best = self.anchor.max_compacted_ts_latest;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
             if e.index <= upto_index && e.ts.latest > best {
@@ -1028,11 +1578,29 @@ impl LogWindow {
     }
 
     /// Append-time active membership (Raft §6): latest config entry in the log, or `anchor.membership`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_wave1_clean() ==> r == self.spec_anchor().membership,
+    ))]
     pub fn latest_membership(&self) -> Membership {
         let mut m = self.anchor.membership;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+                self.spec_wave1_clean() ==> m == self.anchor.membership,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             let e = self.entries[i];
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                if self.spec_wave1_clean() {
+                    assert(e == self.spec_entries()[i as int]);
+                }
+            }
             m = entry_membership_or(e.kind, m);
             i += 1;
         }
@@ -1040,9 +1608,18 @@ impl LogWindow {
     }
 
     /// Sum of `payload_bytes` strictly above `commit_index` (2-of-3 quorum-paced admission).
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
     pub fn uncommitted_payload_bytes(&self, commit_index: LogIndex) -> u64 {
         let mut total = 0u64;
         let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
         while i < self.len {
             if self.entries[i].index > commit_index {
                 total = total.saturating_add(self.entries[i].payload_bytes as u64);
@@ -1054,9 +1631,171 @@ impl LogWindow {
 }
 
 #[inline]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    r => ensures matches!(kind, EntryKind::Data | EntryKind::NoOp | EntryKind::EndLease) ==> r == fallback
+))]
 const fn entry_membership_or(kind: EntryKind, fallback: Membership) -> Membership {
     match kind {
         EntryKind::EnterJoint(cfg) | EntryKind::LeaveJoint(cfg) => cfg,
         EntryKind::Data | EntryKind::NoOp | EntryKind::EndLease => fallback,
+    }
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl LogWindow {
+        pub closed spec fn spec_anchor(&self) -> SnapshotAnchor {
+            self.anchor
+        }
+
+        pub closed spec fn spec_len(&self) -> int {
+            self.len as int
+        }
+
+        pub closed spec fn spec_entries(&self) -> Seq<EntryMeta> {
+            Seq::new(self.len as nat, |i: int| self.entries[i])
+        }
+
+        pub closed spec fn spec_local_ts(&self) -> Seq<u64> {
+            Seq::new(self.len as nat, |i: int| self.local_ts[i])
+        }
+
+        pub closed spec fn spec_faulty_bits(&self) -> u64 {
+            self.faulty_bits
+        }
+
+        pub closed spec fn spec_anchor_local_ts(&self) -> Option<u64> {
+            self.anchor_local_ts
+        }
+
+        pub open spec fn spec_wf(&self) -> bool {
+            0 <= self.spec_len() <= MAX_LOG_WINDOW as int
+            && self.spec_anchor().index as int + self.spec_len() <= u64::MAX as int
+            && self.spec_anchor().dedup_ring.spec_wf()
+            && (forall|i: int| 0 <= i < self.spec_len() ==>
+                (#[trigger] self.spec_entries()[i]).index == (self.spec_anchor().index as int + 1 + i) as u64)
+        }
+
+        pub open spec fn spec_wave1_clean(&self) -> bool {
+            &&& self.spec_wf()
+            &&& self.spec_anchor().index == 0
+            &&& self.spec_anchor().term == 0
+            &&& self.spec_faulty_bits() == 0u64
+            &&& (forall|i: int| 0 <= i < self.spec_len() ==> {
+                let k = (#[trigger] self.spec_entries()[i]).kind;
+                k is Data || k is NoOp
+            })
+        }
+
+        pub open spec fn spec_last_index(&self) -> LogIndex {
+            (self.spec_anchor().index as int + self.spec_len()) as u64
+        }
+
+        pub open spec fn spec_last_term(&self) -> Term {
+            if self.spec_len() == 0 {
+                self.spec_anchor().term
+            } else {
+                self.spec_entries()[self.spec_len() - 1].term
+            }
+        }
+
+        pub open spec fn spec_last_hash(&self) -> Digest {
+            if self.spec_len() == 0 {
+                self.spec_anchor().entry_hash
+            } else {
+                self.spec_entries()[self.spec_len() - 1].entry_hash
+            }
+        }
+
+        pub open spec fn spec_get(&self, index: LogIndex) -> Option<EntryMeta> {
+            if index <= self.spec_anchor().index {
+                None
+            } else {
+                let off = (index - self.spec_anchor().index - 1) as int;
+                if off < self.spec_len() {
+                    Some(self.spec_entries()[off])
+                } else {
+                    None
+                }
+            }
+        }
+
+        pub open spec fn spec_local_ts_of(&self, index: LogIndex) -> Option<u64> {
+            if index == 0 {
+                None
+            } else if index == self.spec_anchor().index {
+                self.spec_anchor_local_ts()
+            } else if index < self.spec_anchor().index {
+                None
+            } else {
+                let off = (index - self.spec_anchor().index - 1) as int;
+                if off < self.spec_len() {
+                    Some(self.spec_local_ts()[off])
+                } else {
+                    None
+                }
+            }
+        }
+
+        pub open spec fn spec_term_of(&self, index: LogIndex) -> Option<Term> {
+            if index == self.spec_anchor().index {
+                Some(self.spec_anchor().term)
+            } else if index < self.spec_anchor().index {
+                None
+            } else {
+                match self.spec_get(index) {
+                    Some(e) => Some(e.term),
+                    None => None,
+                }
+            }
+        }
+
+        pub open spec fn spec_hash_of(&self, index: LogIndex) -> Option<Digest> {
+            if index == self.spec_anchor().index {
+                Some(self.spec_anchor().entry_hash)
+            } else if index < self.spec_anchor().index {
+                None
+            } else {
+                match self.spec_get(index) {
+                    Some(e) => Some(e.entry_hash),
+                    None => None,
+                }
+            }
+        }
+
+        pub open spec fn spec_ts_of(&self, index: LogIndex) -> Option<ClockInterval> {
+            if index == 0 {
+                None
+            } else if index == self.spec_anchor().index {
+                Some(self.spec_anchor().last_included_ts)
+            } else {
+                match self.spec_get(index) {
+                    Some(e) => Some(e.ts),
+                    None => None,
+                }
+            }
+        }
+
+        pub open spec fn spec_is_faulty(&self, index: LogIndex) -> bool {
+            if index <= self.spec_anchor().index {
+                false
+            } else {
+                let off = (index - self.spec_anchor().index - 1) as int;
+                off < self.spec_len() && off < 64 && (self.spec_faulty_bits() & (1u64 << (off as u64))) != 0u64
+            }
+        }
+
+        pub open spec fn spec_abs_entry(e: EntryMeta) -> crate::reflex_spec::AbsEntry {
+            crate::reflex_spec::AbsEntry {
+                term: e.term as nat,
+                key: e.key_hint as nat,
+                val: e.entry_hash as nat,
+                ts: e.ts.earliest as nat,
+            }
+        }
+
+        pub open spec fn spec_abs_log(&self) -> Seq<crate::reflex_spec::AbsEntry> {
+            Seq::new(self.spec_len() as nat, |i: int| Self::spec_abs_entry(self.spec_entries()[i]))
+        }
     }
 }

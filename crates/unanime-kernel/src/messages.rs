@@ -1,6 +1,8 @@
 //! Pure `Copy` protocol messages, kernel inputs, outbound effects, and
 //! O(1) TLA+ trace records for `unanime-kernel`.
 
+#[cfg(verus_keep_ghost)]
+use vstd::prelude::*;
 #[cfg(feature = "trace")]
 use crate::types::Role;
 use crate::types::{
@@ -9,6 +11,8 @@ use crate::types::{
 };
 
 /// CTRL repair response status for a single log slot.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum CtrlSlotStatus {
     /// Peer holds an intact, hash-verified copy of the entry.
@@ -22,6 +26,8 @@ pub enum CtrlSlotStatus {
 }
 
 /// Wire protocol messages exchanged between replicas (zero `protoc`, fixed-size `Copy`).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[allow(clippy::large_enum_variant)]
 #[derive(Copy, Debug, PartialEq, Eq, Hash)]
 pub enum NetMsg {
@@ -137,6 +143,8 @@ impl Clone for NetMsg {
 }
 
 /// Persistence acknowledgement kind matching `Effect::Persist*`.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum PersistAckKind {
     /// 5-copy superblock `HardState` persisted and verified (4/5 quorum).
@@ -161,6 +169,8 @@ pub enum PersistAckKind {
 }
 
 /// Reason the kernel demands an explicit safe halt (never silent corruption).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum SafeHaltReason {
     /// Uncommitted/committed slot corrupted on enough replicas that neither
@@ -177,6 +187,8 @@ pub enum SafeHaltReason {
 }
 
 /// Proposal admission rejection reason (backpressure / not leader / config guard).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum ProposeError {
     /// Replica is not currently Leader (or lacks durable term).
@@ -216,6 +228,8 @@ impl core::fmt::Display for ProposeError {
 impl core::error::Error for ProposeError {}
 
 /// All external events entering `unanime-kernel::step` (zero hidden nondeterminism!).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Input {
@@ -301,6 +315,8 @@ pub enum Input {
 }
 
 /// Deterministic outbound effects emitted by `unanime-kernel::step`.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[allow(clippy::large_enum_variant)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Effect {
@@ -398,9 +414,12 @@ pub struct TraceRecord {
     pub commit_index: LogIndex,
 }
 
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 const EMPTY_EFFECT: Effect = Effect::TruncateWal { upto_index: 0 };
 
 /// Fixed-capacity effect buffer returned by `step()` (zero heap allocation!).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
+#[cfg_attr(verus_keep_ghost, derive(vstd::prelude::Structural))]
 #[derive(Copy, Debug, PartialEq, Eq)]
 pub struct StepEffects {
     effects: [Effect; MAX_STEP_EFFECTS],
@@ -411,8 +430,12 @@ pub struct StepEffects {
     traces_len: usize,
 }
 
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_verify)]
 impl StepEffects {
     /// Empty effect list.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r.spec_wf(), r.spec_effects() == Seq::<Effect>::empty()
+    ))]
     pub const fn new() -> Self {
         Self {
             effects: [EMPTY_EFFECT; MAX_STEP_EFFECTS],
@@ -426,11 +449,23 @@ impl StepEffects {
 
     /// True if `push` can accept at least one more effect without dropping.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r == (self.spec_len() < MAX_STEP_EFFECTS as int)
+    ))]
     pub const fn has_room(&self) -> bool {
         self.len < MAX_STEP_EFFECTS
     }
 
     /// Appends an effect if within `MAX_STEP_EFFECTS`.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires old(self).spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            r == (old(self).spec_len() < MAX_STEP_EFFECTS as int),
+            r ==> final(self).spec_effects() == old(self).spec_effects().push(effect),
+            !r ==> final(self).spec_effects() == old(self).spec_effects(),
+    ))]
     pub fn push(&mut self, effect: Effect) -> bool {
         if self.len < MAX_STEP_EFFECTS {
             self.effects[self.len] = effect;
@@ -470,18 +505,31 @@ impl StepEffects {
 
     /// Number of emitted effects.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r as int == self.spec_len()
+    ))]
     pub const fn len(&self) -> usize {
         self.len
     }
 
     /// True if no effects were emitted.
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r => ensures r == (self.spec_len() == 0)
+    ))]
     pub const fn is_empty(&self) -> bool {
         self.len == 0
     }
 
     /// Indexed access without slice-iterator axioms (Aeneas/Kani-friendly).
     #[inline]
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures
+            (idx as int) < self.spec_len() ==> r == Some(self.spec_effects()[idx as int]),
+            (idx as int) >= self.spec_len() ==> r is None,
+    ))]
     pub const fn get(&self, idx: usize) -> Option<Effect> {
         if idx < self.len {
             Some(self.effects[idx])
@@ -501,5 +549,22 @@ impl Clone for StepEffects {
 impl Default for StepEffects {
     fn default() -> Self {
         Self::new()
+    }
+}
+
+#[cfg(verus_keep_ghost)]
+verus! {
+    impl StepEffects {
+        pub closed spec fn spec_len(&self) -> int {
+            self.len as int
+        }
+
+        pub closed spec fn spec_effects(&self) -> Seq<Effect> {
+            Seq::new(self.len as nat, |i: int| self.effects[i])
+        }
+
+        pub open spec fn spec_wf(&self) -> bool {
+            0 <= self.spec_len() <= MAX_STEP_EFFECTS as int
+        }
     }
 }
