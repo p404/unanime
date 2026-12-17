@@ -171,7 +171,9 @@ pub struct NodeSet {
 impl NodeSet {
     /// Empty node set.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        ensures Self::EMPTY.spec_bits() == 0u16
+        ensures
+            Self::EMPTY.spec_bits() == 0u16,
+            Self::EMPTY == Self::spec_empty(),
     ))]
     pub const EMPTY: Self = Self { bits: 0 };
 
@@ -210,7 +212,9 @@ impl NodeSet {
     /// Inserts `id` into the set (no-op if out of range).
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        r => ensures r.spec_bits() == if 1 <= id && id <= 7 { self.spec_bits() | (1u16 << ((id - 1) as u16)) } else { self.spec_bits() }
+        r => ensures
+            r.spec_bits() == if 1 <= id && id <= 7 { self.spec_bits() | (1u16 << ((id - 1) as u16)) } else { self.spec_bits() },
+            r == self.spec_insert(id),
     ))]
     pub const fn insert(self, id: NodeId) -> Self {
         if Self::valid_id(id) {
@@ -404,7 +408,9 @@ impl Membership {
     /// All voting replicas (`C_old \cup C_new`).
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        r => ensures r.spec_bits() == (self.voters_old.spec_bits() | self.voters_new.spec_bits())
+        r => ensures
+            r.spec_bits() == (self.voters_old.spec_bits() | self.voters_new.spec_bits()),
+            r == self.spec_all_voters(),
     ))]
     pub const fn all_voters(self) -> NodeSet {
         self.voters_old.union(self.voters_new)
@@ -413,7 +419,9 @@ impl Membership {
     /// All known members (`voters \cup learners`).
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        r => ensures r.spec_bits() == ((self.voters_old.spec_bits() | self.voters_new.spec_bits()) | self.learners.spec_bits())
+        r => ensures
+            r.spec_bits() == ((self.voters_old.spec_bits() | self.voters_new.spec_bits()) | self.learners.spec_bits()),
+            r == self.spec_all_members(),
     ))]
     pub const fn all_members(self) -> NodeSet {
         self.all_voters().union(self.learners)
@@ -944,6 +952,36 @@ verus! {
             self.bits
         }
 
+        pub closed spec fn spec_from_bits(bits: u16) -> NodeSet {
+            NodeSet { bits }
+        }
+
+        pub closed spec fn spec_empty() -> NodeSet {
+            NodeSet { bits: 0u16 }
+        }
+
+        pub broadcast proof fn lemma_spec_from_bits(bits: u16)
+            ensures (#[trigger] Self::spec_from_bits(bits)).spec_bits() == bits,
+        {
+        }
+
+        pub broadcast proof fn lemma_spec_empty()
+            ensures (#[trigger] Self::spec_empty()).spec_bits() == 0u16,
+        {
+        }
+
+        pub open spec fn spec_valid_id(id: NodeId) -> bool {
+            1 <= id && id <= MAX_PEERS as u16
+        }
+
+        pub open spec fn spec_insert(self, id: NodeId) -> NodeSet {
+            Self::spec_from_bits(if Self::spec_valid_id(id) {
+                self.spec_bits() | (1u16 << ((id - 1) as u16))
+            } else {
+                self.spec_bits()
+            })
+        }
+
         pub open spec fn spec_contains(self, id: NodeId) -> bool {
             1 <= id && id <= 7 && (self.spec_bits() & (1u16 << ((id - 1) as u16))) != 0u16
         }
@@ -1204,9 +1242,86 @@ verus! {
                 }
             }
         }
+
+        pub proof fn lemma_empty_set(n: int)
+            requires 0 <= n <= 7,
+            ensures Self::spec_empty().spec_set(n) == Set::<int>::empty(),
+        {
+            assert(Self::spec_empty().spec_set(n) =~= Set::<int>::empty()) by {
+                assert forall|i: int| !Self::spec_empty().spec_set(n).contains(i) by {
+                    Self::spec_empty().lemma_prefix_set_contains(n, i);
+                    if 0 <= i < n {
+                        let sh = i as u16;
+                        assert((0u16 & (1u16 << sh)) == 0u16) by (bit_vector)
+                            requires sh < 7u16;
+                    }
+                }
+            }
+        }
+
+        pub proof fn lemma_eq_by_bits(a: NodeSet, b: NodeSet)
+            requires a.spec_bits() == b.spec_bits(),
+            ensures a == b,
+        {
+        }
+
+        pub proof fn lemma_empty_contains(id: NodeId)
+            ensures !Self::spec_empty().spec_contains(id),
+        {
+            if Self::spec_valid_id(id) {
+                let sh = (id - 1) as u16;
+                assert((0u16 & (1u16 << sh)) == 0u16) by (bit_vector)
+                    requires sh < 7u16;
+            }
+        }
+
+        pub proof fn lemma_insert_contains(self, id: NodeId, nid: NodeId)
+            requires Self::spec_valid_id(id),
+            ensures self.spec_insert(id).spec_contains(nid) <==> (nid == id || self.spec_contains(nid)),
+        {
+            if Self::spec_valid_id(nid) {
+                let b = self.spec_bits();
+                let s1 = (id - 1) as u16;
+                let s2 = (nid - 1) as u16;
+                assert((((b | (1u16 << s1)) & (1u16 << s2)) != 0u16)
+                    <==> (s1 == s2 || ((b & (1u16 << s2)) != 0u16))) by (bit_vector)
+                    requires s1 < 7u16, s2 < 7u16;
+            }
+        }
+
+        pub proof fn lemma_insert_set(self, id: NodeId, n: int)
+            requires 1 <= n <= 7, 1 <= id <= n,
+            ensures self.spec_insert(id).spec_set(n) == self.spec_set(n).insert((id - 1) as int),
+        {
+            let inserted = self.spec_insert(id);
+            assert(inserted.spec_set(n) =~= self.spec_set(n).insert((id - 1) as int)) by {
+                assert forall|i: int|
+                    inserted.spec_set(n).contains(i) <==> self.spec_set(n).insert((id - 1) as int).contains(i)
+                by {
+                    inserted.lemma_prefix_set_contains(n, i);
+                    self.lemma_prefix_set_contains(n, i);
+                    if 0 <= i < n {
+                        let b = self.spec_bits();
+                        let s1 = (id - 1) as u16;
+                        let s2 = i as u16;
+                        assert((((b | (1u16 << s1)) & (1u16 << s2)) != 0u16)
+                            <==> (s1 == s2 || ((b & (1u16 << s2)) != 0u16))) by (bit_vector)
+                            requires s1 < 7u16, s2 < 7u16;
+                    }
+                }
+            }
+        }
     }
 
     impl Membership {
+        pub open spec fn spec_all_voters(self) -> NodeSet {
+            NodeSet::spec_from_bits(self.voters_old.spec_bits() | self.voters_new.spec_bits())
+        }
+
+        pub open spec fn spec_all_members(self) -> NodeSet {
+            NodeSet::spec_from_bits((self.voters_old.spec_bits() | self.voters_new.spec_bits()) | self.learners.spec_bits())
+        }
+
         pub open spec fn spec_is_quorum(self, set: NodeSet) -> bool {
             if self.voters_new.spec_bits() == 0u16 {
                 set.spec_is_majority_of(self.voters_old)

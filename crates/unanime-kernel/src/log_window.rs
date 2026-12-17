@@ -45,15 +45,15 @@ pub struct LogWindow {
     pub anchor: SnapshotAnchor,
     /// Entries stored contiguously at `entries[0..len]`, corresponding to
     /// log indices `anchor.index + 1 ..= anchor.index + len`.
-    entries: [EntryMeta; MAX_LOG_WINDOW],
+    pub(crate) entries: [EntryMeta; MAX_LOG_WINDOW],
     /// Local monotonic receipt/creation timestamps for LeaseGuard Mode B.
-    local_ts: [u64; MAX_LOG_WINDOW],
+    pub(crate) local_ts: [u64; MAX_LOG_WINDOW],
     /// Number of valid entries currently in `entries[0..len]`.
-    len: usize,
+    pub(crate) len: usize,
     /// Bitmask of CTRL `.faulty` slots within `0..len` (bit `i` = slot `anchor.index + 1 + i`).
-    faulty_bits: u64,
+    pub(crate) faulty_bits: u64,
     /// Local monotonic timestamp of `anchor.index` when compacted locally (Mode B lease continuity).
-    anchor_local_ts: Option<u64>,
+    pub(crate) anchor_local_ts: Option<u64>,
     /// Maximum local monotonic timestamp over compacted entries (Mode B clock safety).
     pub max_compacted_local_ts: u64,
 }
@@ -395,7 +395,9 @@ impl LogWindow {
 
     /// Lowest `.faulty` log index currently present in the window.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
         requires self.spec_wf(),
+        ensures self.spec_faulty_bits() == 0u64 ==> r is None,
     ))]
     pub fn lowest_faulty_index(&self) -> Option<LogIndex> {
         let mut i = 0;
@@ -406,6 +408,13 @@ impl LogWindow {
             decreases self.len - i,
         ))]
         while i < self.len {
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                let fb: u64 = self.faulty_bits;
+                let ii: u64 = i as u64;
+                assert(fb == 0u64 ==> (fb & (1u64 << ii)) == 0u64) by (bit_vector)
+                    requires ii < 64u64;
+            }
             if (self.faulty_bits & (1u64 << i)) != 0 {
                 return Some(self.anchor.index.saturating_add(1).saturating_add(i as u64));
             }
@@ -706,8 +715,6 @@ impl LogWindow {
         r =>
         requires
             old(self).spec_wf(),
-            (prev_idx as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
-            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
         ensures
             final(self).spec_wf(),
             final(self).spec_anchor() == old(self).spec_anchor(),
@@ -720,12 +727,25 @@ impl LogWindow {
                         entry.index as int <= old(self).spec_len()
                         && old(self).spec_entries()[prev_idx as int].term == entry.term
                         && old(self).spec_entries()[prev_idx as int].entry_hash == entry.entry_hash
-                        && final(self).spec_abs_log() == old(self).spec_abs_log()
+                        && *final(self) == *old(self)
                     } else {
                         !(entry.index as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int].term == entry.term)
+                        && final(self).spec_entries() == old(self).spec_entries().take(prev_idx as int).push(entry)
                         && final(self).spec_abs_log() == old(self).spec_abs_log().take(prev_idx as int).push(Self::spec_abs_entry(entry))
                     }),
-                _ => *final(self) == *old(self),
+                AppendOutcome::WindowFull =>
+                    *final(self) == *old(self)
+                    && entry.index == prev_idx + 1
+                    && (prev_idx == 0 || (prev_idx as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int - 1].term == prev_term))
+                    && prev_idx as int >= MAX_LOG_WINDOW as int,
+                AppendOutcome::PrevMismatch { .. } =>
+                    *final(self) == *old(self)
+                    && !(entry.index == prev_idx + 1
+                        && entry.term >= prev_term
+                        && (prev_idx == 0 && prev_term == 0
+                            || (prev_idx > 0 && prev_idx as int <= old(self).spec_len() && old(self).spec_entries()[prev_idx as int - 1].term == prev_term))),
+                AppendOutcome::HashChainBroken =>
+                    *final(self) == *old(self),
             }
     ))]
     pub(crate) fn apply_append_entry_inner(
@@ -834,6 +854,7 @@ impl LogWindow {
         vstd::prelude::proof! {
             if old(self).spec_wave1_clean() && !bug_truncate_on_matching {
                 if !truncated_conflict {
+                    assert(self.spec_entries() =~= old(self).spec_entries().take(prev_idx as int));
                     assert(self.spec_abs_log() =~= old(self).spec_abs_log().take(prev_idx as int));
                 }
                 if prev_idx == 0 {
@@ -1265,7 +1286,14 @@ impl LogWindow {
     /// (including compacted entries via `anchor.max_compacted_ts_latest`).
     /// Returns `None` if no prior-term entries exist.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
         requires self.spec_wf(),
+        ensures
+            self.spec_anchor().index == 0 ==> (
+                (r is None ==> forall|k: int| 0 <= k < self.spec_len() ==> self.spec_entries()[k].term >= current_term)
+                && (forall|k: int| 0 <= k < self.spec_len() && self.spec_entries()[k].term < current_term ==>
+                    r is Some && r.unwrap() >= self.spec_entries()[k].ts.latest)
+            ),
     ))]
     pub fn max_prior_term_ts_latest(&self, current_term: Term) -> Option<u64> {
         let mut best: Option<u64> = None;
@@ -1277,6 +1305,11 @@ impl LogWindow {
             invariant
                 self.spec_wf(),
                 i <= self.len,
+                self.spec_anchor().index == 0 ==> (
+                    (best is None ==> forall|k: int| 0 <= k < i ==> self.spec_entries()[k].term >= current_term)
+                    && (forall|k: int| 0 <= k < i && self.spec_entries()[k].term < current_term ==>
+                        best is Some && best.unwrap() >= self.spec_entries()[k].ts.latest)
+                ),
             decreases self.len - i,
         ))]
         while i < self.len {
@@ -1294,7 +1327,14 @@ impl LogWindow {
 
     /// Maximum `local_ts` over all entries with `term < current_term` (LeaseGuard Mode B).
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
         requires self.spec_wf(),
+        ensures
+            self.spec_anchor().index == 0 ==> (
+                (r is None ==> forall|k: int| 0 <= k < self.spec_len() ==> self.spec_entries()[k].term >= current_term)
+                && (forall|k: int| 0 <= k < self.spec_len() && self.spec_entries()[k].term < current_term ==>
+                    r is Some && r.unwrap() >= self.spec_local_ts()[k])
+            ),
     ))]
     pub fn max_prior_term_local_ts(&self, current_term: Term) -> Option<u64> {
         let mut best: Option<u64> = None;
@@ -1306,6 +1346,11 @@ impl LogWindow {
             invariant
                 self.spec_wf(),
                 i <= self.len,
+                self.spec_anchor().index == 0 ==> (
+                    (best is None ==> forall|k: int| 0 <= k < i ==> self.spec_entries()[k].term >= current_term)
+                    && (forall|k: int| 0 <= k < i && self.spec_entries()[k].term < current_term ==>
+                        best is Some && best.unwrap() >= self.spec_local_ts()[k])
+                ),
             decreases self.len - i,
         ))]
         while i < self.len {
@@ -1323,7 +1368,13 @@ impl LogWindow {
 
     /// Highest log index whose term is strictly less than `current_term`.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
         requires self.spec_wf(),
+        ensures
+            self.spec_anchor().index == 0 ==> (
+                forall|k: int| 0 <= k < self.spec_len() && self.spec_entries()[k].term < current_term ==>
+                    self.spec_entries()[k].index <= r
+            ),
     ))]
     pub fn last_prior_term_index(&self, current_term: Term) -> LogIndex {
         let mut last = if self.anchor.index > 0 && self.anchor.term < current_term {
@@ -1336,10 +1387,24 @@ impl LogWindow {
             invariant
                 self.spec_wf(),
                 i <= self.len,
+                self.spec_anchor().index == 0 ==> (
+                    forall|k: int| 0 <= k < i && self.spec_entries()[k].term < current_term ==>
+                        self.spec_entries()[k].index <= last
+                ),
             decreases self.len - i,
         ))]
         while i < self.len {
             if self.entries[i].term < current_term {
+                #[cfg(verus_keep_ghost)]
+                vstd::prelude::proof! {
+                    if self.spec_anchor().index == 0 {
+                        assert(self.spec_entries()[i as int].index == (i + 1) as u64);
+                        assert forall|k: int| 0 <= k < i as int && self.spec_entries()[k].term < current_term
+                        implies self.spec_entries()[k].index <= self.spec_entries()[i as int].index by {
+                            assert(self.spec_entries()[k].index == (k + 1) as u64);
+                        }
+                    }
+                }
                 last = self.entries[i].index;
             }
             i += 1;
@@ -1352,7 +1417,15 @@ impl LogWindow {
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
         requires self.spec_wf(),
-        ensures r.1 <= MAX_LIMBO_KEYS,
+        ensures
+            r.1 <= MAX_LIMBO_KEYS,
+            self.spec_anchor().index == 0 && !r.2 ==> (
+                forall|k: int| 0 <= k < self.spec_len()
+                    && self.spec_entries()[k].index > commit_index
+                    && self.spec_entries()[k].term < current_term ==>
+                        self.spec_entries()[k].key_hint != 0
+                        && Self::spec_limbo_has_key(r.0, r.1, self.spec_entries()[k].key_hint)
+            ),
     ))]
     pub fn limbo_keys(
         &self,
@@ -1369,6 +1442,14 @@ impl LogWindow {
                 self.spec_wf(),
                 i <= self.len,
                 count <= MAX_LIMBO_KEYS,
+                count as nat == self.spec_limbo_prefix(commit_index, last_prior, i as int).0.len(),
+                overflowed == self.spec_limbo_prefix(commit_index, last_prior, i as int).1,
+                forall|m: int| 0 <= m < count as int ==>
+                    keys[m] == self.spec_limbo_prefix(commit_index, last_prior, i as int).0[m],
+                self.spec_anchor().index == 0 ==> (
+                    forall|k: int| 0 <= k < self.spec_len() && self.spec_entries()[k].term < current_term ==>
+                        self.spec_entries()[k].index <= last_prior
+                ),
             decreases self.len - i,
         ))]
         while i < self.len {
@@ -1383,6 +1464,10 @@ impl LogWindow {
                     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
                         invariant
                             j <= count <= MAX_LIMBO_KEYS,
+                            count as nat == self.spec_limbo_prefix(commit_index, last_prior, i as int).0.len(),
+                            forall|m: int| 0 <= m < count as int ==>
+                                keys[m] == self.spec_limbo_prefix(commit_index, last_prior, i as int).0[m],
+                            seen <==> exists|m: int| 0 <= m < j as int && keys[m] == e.key_hint,
                         decreases count - j,
                     ))]
                     while j < count {
@@ -1391,17 +1476,72 @@ impl LogWindow {
                         }
                         j += 1;
                     }
+                    #[cfg(verus_keep_ghost)]
+                    vstd::prelude::proof! {
+                        let prev = self.spec_limbo_prefix(commit_index, last_prior, i as int).0;
+                        if seen {
+                            let m = choose|m: int| 0 <= m < count as int && keys[m] == e.key_hint;
+                            assert(prev[m] == e.key_hint);
+                            assert(prev.contains(e.key_hint));
+                        } else {
+                            if prev.contains(e.key_hint) {
+                                let m = choose|m: int| 0 <= m < prev.len() && prev[m] == e.key_hint;
+                                assert(keys[m] == e.key_hint);
+                                assert(false);
+                            }
+                        }
+                    }
                     if !seen {
                         if count < MAX_LIMBO_KEYS {
                             keys[count] = e.key_hint;
                             count += 1;
+                            #[cfg(verus_keep_ghost)]
+                            vstd::prelude::proof! {
+                                let prev = self.spec_limbo_prefix(commit_index, last_prior, i as int).0;
+                                let next = self.spec_limbo_prefix(commit_index, last_prior, (i + 1) as int).0;
+                                assert(self.spec_entries()[i as int] == e);
+                                assert(next == prev.push(e.key_hint));
+                                assert forall|m: int| 0 <= m < count as int implies keys[m] == next[m] by {
+                                    if m == (count - 1) as int {
+                                        assert(keys[m] == e.key_hint);
+                                    } else {
+                                        assert(keys[m] == prev[m]);
+                                    }
+                                }
+                            }
                         } else {
                             overflowed = true;
                         }
                     }
                 }
             }
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                assert(self.spec_entries()[i as int] == e);
+            }
             i += 1;
+        }
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            if self.spec_anchor().index == 0 && !overflowed {
+                self.lemma_spec_limbo_prefix_complete(
+                    commit_index,
+                    current_term,
+                    last_prior,
+                    self.spec_len(),
+                );
+                let pkeys = self.spec_limbo_prefix(commit_index, last_prior, self.spec_len()).0;
+                assert forall|k: int| 0 <= k < self.spec_len()
+                    && self.spec_entries()[k].index > commit_index
+                    && self.spec_entries()[k].term < current_term
+                implies self.spec_entries()[k].key_hint != 0
+                    && Self::spec_limbo_has_key(keys, count, self.spec_entries()[k].key_hint) by {
+                    let key = self.spec_entries()[k].key_hint;
+                    assert(pkeys.contains(key));
+                    let j = choose|j: int| 0 <= j < pkeys.len() && pkeys[j] == key;
+                    assert(keys[j] == pkeys[j]);
+                }
+            }
         }
         (keys, count, overflowed)
     }
@@ -1644,7 +1784,7 @@ const fn entry_membership_or(kind: EntryKind, fallback: Membership) -> Membershi
 #[cfg(verus_keep_ghost)]
 verus! {
     impl LogWindow {
-        pub closed spec fn spec_anchor(&self) -> SnapshotAnchor {
+        pub open(crate) spec fn spec_anchor(&self) -> SnapshotAnchor {
             self.anchor
         }
 
@@ -1670,10 +1810,21 @@ verus! {
 
         pub open spec fn spec_wf(&self) -> bool {
             0 <= self.spec_len() <= MAX_LOG_WINDOW as int
+            && self.spec_entries().len() == self.spec_len()
+            && self.spec_local_ts().len() == self.spec_len()
             && self.spec_anchor().index as int + self.spec_len() <= u64::MAX as int
             && self.spec_anchor().dedup_ring.spec_wf()
             && (forall|i: int| 0 <= i < self.spec_len() ==>
                 (#[trigger] self.spec_entries()[i]).index == (self.spec_anchor().index as int + 1 + i) as u64)
+        }
+
+        pub open spec fn spec_hash_chain_wf(&self) -> bool {
+            forall|i: int| 0 <= i < self.spec_len() ==>
+                (#[trigger] self.spec_entries()[i]).parent_hash == (if i == 0 {
+                    self.spec_anchor().entry_hash
+                } else {
+                    self.spec_entries()[i - 1].entry_hash
+                })
         }
 
         pub open spec fn spec_wave1_clean(&self) -> bool {
@@ -1681,6 +1832,7 @@ verus! {
             &&& self.spec_anchor().index == 0
             &&& self.spec_anchor().term == 0
             &&& self.spec_faulty_bits() == 0u64
+            &&& self.spec_hash_chain_wf()
             &&& (forall|i: int| 0 <= i < self.spec_len() ==> {
                 let k = (#[trigger] self.spec_entries()[i]).kind;
                 k is Data || k is NoOp
@@ -1796,6 +1948,101 @@ verus! {
 
         pub open spec fn spec_abs_log(&self) -> Seq<crate::reflex_spec::AbsEntry> {
             Seq::new(self.spec_len() as nat, |i: int| Self::spec_abs_entry(self.spec_entries()[i]))
+        }
+
+        pub open spec fn spec_limbo_has_key(
+            keys: [KeyId; MAX_LIMBO_KEYS],
+            count: usize,
+            key: KeyId,
+        ) -> bool {
+            exists|j: int| 0 <= j < count as int && keys[j] == key
+        }
+
+        pub open spec fn spec_limbo_prefix(
+            &self,
+            commit_index: LogIndex,
+            last_prior: LogIndex,
+            i: int,
+        ) -> (Seq<KeyId>, bool)
+            decreases (if i > 0 { i } else { 0 }),
+        {
+            if i <= 0 {
+                (Seq::empty(), false)
+            } else {
+                let (prev_keys, prev_ov) = self.spec_limbo_prefix(commit_index, last_prior, i - 1);
+                let e = self.spec_entries()[i - 1];
+                if e.index > commit_index && e.index <= last_prior {
+                    if e.key_hint == 0 {
+                        (prev_keys, true)
+                    } else if prev_keys.contains(e.key_hint) {
+                        (prev_keys, prev_ov)
+                    } else if prev_keys.len() < MAX_LIMBO_KEYS as nat {
+                        (prev_keys.push(e.key_hint), prev_ov)
+                    } else {
+                        (prev_keys, true)
+                    }
+                } else {
+                    (prev_keys, prev_ov)
+                }
+            }
+        }
+
+        pub proof fn lemma_spec_limbo_prefix_complete(
+            &self,
+            commit_index: LogIndex,
+            current_term: Term,
+            last_prior: LogIndex,
+            i: int,
+        )
+            requires
+                self.spec_wf(),
+                0 <= i <= self.spec_len(),
+                self.spec_anchor().index == 0,
+                forall|k: int| 0 <= k < self.spec_len() && self.spec_entries()[k].term < current_term ==>
+                    self.spec_entries()[k].index <= last_prior,
+            ensures
+                self.spec_limbo_prefix(commit_index, last_prior, i).0.len() <= MAX_LIMBO_KEYS as nat,
+                !self.spec_limbo_prefix(commit_index, last_prior, i).1 ==> (
+                    forall|k: int| 0 <= k < i
+                        && self.spec_entries()[k].index > commit_index
+                        && self.spec_entries()[k].term < current_term ==>
+                            self.spec_entries()[k].key_hint != 0
+                            && self.spec_limbo_prefix(commit_index, last_prior, i).0.contains(self.spec_entries()[k].key_hint)
+                ),
+            decreases i,
+        {
+            if i > 0 {
+                self.lemma_spec_limbo_prefix_complete(commit_index, current_term, last_prior, i - 1);
+                let (prev_keys, prev_ov) = self.spec_limbo_prefix(commit_index, last_prior, i - 1);
+                let (cur_keys, cur_ov) = self.spec_limbo_prefix(commit_index, last_prior, i);
+                if !cur_ov {
+                    assert(!prev_ov);
+                    let e = self.spec_entries()[i - 1];
+                    assert forall|k: int| 0 <= k < i
+                        && self.spec_entries()[k].index > commit_index
+                        && self.spec_entries()[k].term < current_term
+                    implies self.spec_entries()[k].key_hint != 0
+                        && cur_keys.contains(self.spec_entries()[k].key_hint) by {
+                        if k == i - 1 {
+                            assert(e.index <= last_prior);
+                            assert(e.key_hint != 0);
+                            if prev_keys.contains(e.key_hint) {
+                                assert(cur_keys == prev_keys);
+                            } else {
+                                assert(cur_keys == prev_keys.push(e.key_hint));
+                                assert(cur_keys[cur_keys.len() - 1] == e.key_hint);
+                            }
+                        } else {
+                            let key = self.spec_entries()[k].key_hint;
+                            assert(prev_keys.contains(key));
+                            if cur_keys != prev_keys {
+                                let j = choose|j: int| 0 <= j < prev_keys.len() && prev_keys[j] == key;
+                                assert(cur_keys[j] == prev_keys[j]);
+                            }
+                        }
+                    }
+                }
+            }
         }
     }
 }

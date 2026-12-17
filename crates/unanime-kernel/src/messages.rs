@@ -434,7 +434,7 @@ pub struct StepEffects {
 impl StepEffects {
     /// Empty effect list.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        r => ensures r.spec_wf(), r.spec_effects() == Seq::<Effect>::empty()
+        r => ensures r.spec_wf(), r.spec_len() == 0, r.spec_effects() == Seq::<Effect>::empty()
     ))]
     pub const fn new() -> Self {
         Self {
@@ -463,6 +463,8 @@ impl StepEffects {
         ensures
             final(self).spec_wf(),
             r == (old(self).spec_len() < MAX_STEP_EFFECTS as int),
+            r ==> final(self).spec_len() == old(self).spec_len() + 1,
+            !r ==> final(self).spec_len() == old(self).spec_len(),
             r ==> final(self).spec_effects() == old(self).spec_effects().push(effect),
             !r ==> final(self).spec_effects() == old(self).spec_effects(),
     ))]
@@ -565,6 +567,7 @@ verus! {
 
         pub open spec fn spec_wf(&self) -> bool {
             0 <= self.spec_len() <= MAX_STEP_EFFECTS as int
+            && self.spec_effects().len() == self.spec_len()
         }
     }
 }
