@@ -592,6 +592,32 @@ pub proof fn lemma_follower_wal_pers_log_refines(
     }
 }
 
+/// Under `log_refines_term_logs`, term agreement on `0..k` implies exact prefix equality.
+pub proof fn lemma_logs_agree_upto_eq(
+    a: Seq<AbsEntry>,
+    b: Seq<AbsEntry>,
+    k: nat,
+    term_log: Map<nat, Seq<AbsEntry>>,
+)
+    requires
+        k <= a.len(),
+        k <= b.len(),
+        logs_agree_upto(a, b, k),
+        log_refines_term_logs(a, term_log),
+        log_refines_term_logs(b, term_log),
+    ensures
+        a.take(k as int) =~= b.take(k as int),
+{
+    assert forall|j: int| 0 <= j < k implies a[j] == b[j] by {
+        assert(a[j].term == b[j].term);
+        let et = a[j].term;
+        assert(a.take(j + 1) =~= term_log[et].take(j + 1));
+        assert(b.take(j + 1) =~= term_log[et].take(j + 1));
+        assert(a.take(j + 1)[j] == term_log[et].take(j + 1)[j]);
+        assert(b.take(j + 1)[j] == term_log[et].take(j + 1)[j]);
+    }
+}
+
 /// Every message emitted during `PersistHardState` is either a held message in `pending_hs_sends`
 /// whose term is now durable (`s_after.pers_term >= msg_term(m)`) or (when promoting to Leader)
 /// an initial `Heartbeat` from `become_leader`.
@@ -618,18 +644,13 @@ pub open spec fn hs_flush_valid(
             &&& msg_src(m) == id
             &&& s_after.pers_term >= msg_term(m)
             &&& match m {
-                AbsMsg::VoteReq { from, term, last_log_term, last_log_idx } =>
+                AbsMsg::VoteReq { from, term, .. } =>
                     from == id
-                    && (s_after.pers_term > term || s_after.pers_voted_for == id)
-                    && last_log_term == log_last_term(s_after.pers_log)
-                    && last_log_idx == log_last_idx(s_after.pers_log),
+                    && (s_after.pers_term > term || s_after.pers_voted_for == id),
                 AbsMsg::VoteResp { from, to, term, granted } =>
                     from == id
                     && (granted ==> (s_after.pers_term > term || s_after.pers_voted_for == to)),
-                AbsMsg::AppendResp { from, to: _, term, match_idx } =>
-                    from == id
-                    && term == s_after.vol_term
-                    && 1 <= match_idx <= s_after.pers_log.len(),
+                AbsMsg::AppendResp { from, .. } => from == id,
                 AbsMsg::AppendReject { from, .. } => from == id,
                 _ => false,
             }
@@ -638,13 +659,15 @@ pub open spec fn hs_flush_valid(
 }
 
 /// A WAL-bound `AppendResp` whose `match_idx` is now durably present in `s_after.pers_log`.
+#[verifier::opaque]
 pub open spec fn wal_msg_durable(id: int, s_after: AbsNodeState, m: AbsMsg) -> bool {
     match m {
         AbsMsg::AppendResp { from, to: _, term, match_idx } =>
             from == id
             && term == s_after.vol_term
             && 1 <= match_idx <= s_after.pers_log.len()
-            && s_after.pers_log.take(match_idx as int) =~= s_after.vol_log.take(match_idx as int),
+            && match_idx <= s_after.vol_log.len()
+            && logs_agree_upto(s_after.pers_log, s_after.vol_log, match_idx),
         _ => false,
     }
 }
@@ -3852,6 +3875,7 @@ proof fn lemma_empty_pkts_from_empty_sent(i: int, new_pkts: Set<AbsPkt>, sent: S
     }
 }
 
+#[verifier::spinoff_prover]
 proof fn lemma_step_start_election(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -8384,10 +8408,18 @@ proof fn lemma_persist_fwal_pending_hs_sends(
             assert(s.pending_wal_sends.contains(m) && wal_msg_durable(i, s_, m));
             match m {
                 AbsMsg::AppendResp { term: mt, match_idx, .. } => {
-                    assert(s_.pers_log.take(match_idx as int) =~= s.vol_log.take(match_idx as int));
+                    assert(1 <= match_idx <= s_.pers_log.len()
+                        && match_idx <= s.vol_log.len()
+                        && s_.pers_log.take(match_idx as int) =~= s.vol_log.take(match_idx as int)) by {
+                        reveal(wal_msg_durable);
+                        assert(log_refines_term_logs(s_.pers_log, ds.term_log));
+                        lemma_logs_agree_upto_eq(s_.pers_log, s.vol_log, match_idx, ds.term_log);
+                    }
                     assert(s.vol_log.take(match_idx as int) =~= ds.term_log[mt].take(match_idx as int));
                 }
-                _ => { assert(false); }
+                _ => {
+                    assert(false) by { reveal(wal_msg_durable); }
+                }
             }
         }
     }
@@ -8816,7 +8848,10 @@ proof fn lemma_persist_fwal_inv_acked(
             assert(p == i && t_c == s.pers_term && t_c == s.vol_term);
             let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == ap.msg;
             assert(s.pending_wal_sends.contains(ap.msg));
+            reveal(wal_msg_durable);
             assert(1 <= m <= s_.pers_log.len());
+            assert(log_refines_term_logs(s_.pers_log, ds.term_log));
+            lemma_logs_agree_upto_eq(s_.pers_log, s_.vol_log, m, ds.term_log);
             assert(s_.pers_log.take(m as int) =~= s_.vol_log.take(m as int));
             assert(a_idx <= m <= s.vol_log.len());
             assert(s.vol_log.take(m as int) =~= ds.term_log[t_c].take(m as int));
@@ -9208,6 +9243,109 @@ proof fn lemma_step_recv_append_reject(
 }
 
 #[verifier::spinoff_prover]
+proof fn lemma_advance_commit_inv_net_pkts(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    t: nat,
+    new_commit: nat,
+    quorum: Set<int>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        ds_.net == ds.net,
+        ds_.term_log == ds.term_log,
+        ds_.term_leader == ds.term_leader,
+        ds_.voted_hist == ds.voted_hist,
+        ds_.vote_cand_log == ds.vote_cand_log,
+        ds_.cand_req_log == ds.cand_req_log,
+        ds_.nodes.len() == cfg.n,
+        forall|j: int| 0 <= j < cfg.n ==> ds_.nodes[j].pers_term == ds.nodes[j].pers_term,
+        ds.committed.subset_of(ds_.committed),
+        ds_.commit_quorums == ds.commit_quorums.insert((t, new_commit), quorum),
+    ensures
+        inv_net_pkts(cfg, ds_),
+{
+    reveal(inv_net_pkts);
+    assert forall|p: AbsPkt| #[trigger] ds_.net.contains(p) implies ({
+        &&& 0 <= p.src < cfg.n
+        &&& 0 <= p.dst < cfg.n
+        &&& match p.msg {
+            AbsMsg::VoteReq { from, term: mt, last_log_term, last_log_idx } =>
+                from == p.src && mt >= 1
+                && ds_.nodes[from].pers_term >= mt
+                && ds_.voted_hist.contains_key((from, mt))
+                && ds_.voted_hist[(from, mt)] == from
+                && ds_.cand_req_log.contains_key((from, mt))
+                && last_log_term == log_last_term(ds_.cand_req_log[(from, mt)])
+                && last_log_idx == log_last_idx(ds_.cand_req_log[(from, mt)]),
+            AbsMsg::VoteResp { from, to, term: mt, granted } =>
+                from == p.src && to == p.dst
+                && ds_.nodes[from].pers_term >= mt
+                && (granted ==> mt >= 1
+                    && ds_.voted_hist.contains_key((from, mt))
+                    && ds_.voted_hist[(from, mt)] == to
+                    && ds_.vote_cand_log.contains_key((from, mt))
+                    && ds_.cand_req_log.contains_key((to, mt))
+                    && ds_.vote_cand_log[(from, mt)] == (
+                        log_last_term(ds_.cand_req_log[(to, mt)]),
+                        log_last_idx(ds_.cand_req_log[(to, mt)]),
+                    )),
+            AbsMsg::AppendReq { from, term: mt, prev_idx, prev_term, idx, entry, leader_commit } =>
+                from == p.src && mt >= 1
+                && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
+                && ds_.term_log.contains_key(mt)
+                && idx == prev_idx + 1
+                && 1 <= idx <= ds_.term_log[mt].len()
+                && ds_.term_log[mt][(idx - 1) as int] == entry
+                && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
+                && leader_commit <= ds_.term_log[mt].len()
+                && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
+                    ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                    && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
+            AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } =>
+                from == p.src && mt >= 1
+                && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
+                && ds_.term_log.contains_key(mt)
+                && prev_idx <= ds_.term_log[mt].len()
+                && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
+                && leader_commit <= ds_.term_log[mt].len()
+                && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
+                    ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                    && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
+            AbsMsg::AppendResp { from, to, term: mt, match_idx } =>
+                from == p.src && to == p.dst && mt >= 1
+                && ds_.nodes[from].pers_term >= mt
+                && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
+                && ds_.term_log.contains_key(mt)
+                && 1 <= match_idx <= ds_.term_log[mt].len(),
+            AbsMsg::AppendReject { from, to, term: mt } =>
+                from == p.src && to == p.dst
+                && ds_.nodes[from].pers_term >= mt,
+        }
+    }) by {
+        assert(ds.net.contains(p));
+        match p.msg {
+            AbsMsg::AppendReq { term: mt, leader_commit, .. }
+            | AbsMsg::Heartbeat { term: mt, leader_commit, .. } => {
+                assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
+                implies ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                    && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
+                    assert(ds.committed.contains(((j + 1) as nat, ds.term_log[mt][j])));
+                    lemma_committed_at_or_before_mono(
+                        ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                        mt, mt, (j + 1) as nat, ds.term_log[mt][j],
+                    );
+                }
+            }
+            _ => {}
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
 proof fn lemma_step_advance_commit(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -9295,83 +9433,7 @@ proof fn lemma_step_advance_commit(
     assert(ds_.next_epoch == ds.next_epoch);
     assert(inv_voted_hist(cfg, ds_)) by { reveal(inv_voted_hist); }
     assert(inv_term_logs(cfg, ds_)) by { reveal(inv_term_logs); }
-    assert(inv_net_pkts(cfg, ds_)) by {
-        reveal(inv_net_pkts);
-        assert forall|p: AbsPkt| #[trigger] ds_.net.contains(p) implies ({
-            &&& 0 <= p.src < cfg.n
-            &&& 0 <= p.dst < cfg.n
-            &&& match p.msg {
-                AbsMsg::VoteReq { from, term: mt, last_log_term, last_log_idx } =>
-                    from == p.src && mt >= 1
-                    && ds_.nodes[from].pers_term >= mt
-                    && ds_.voted_hist.contains_key((from, mt))
-                    && ds_.voted_hist[(from, mt)] == from
-                    && ds_.cand_req_log.contains_key((from, mt))
-                    && last_log_term == log_last_term(ds_.cand_req_log[(from, mt)])
-                    && last_log_idx == log_last_idx(ds_.cand_req_log[(from, mt)]),
-                AbsMsg::VoteResp { from, to, term: mt, granted } =>
-                    from == p.src && to == p.dst
-                    && ds_.nodes[from].pers_term >= mt
-                    && (granted ==> mt >= 1
-                        && ds_.voted_hist.contains_key((from, mt))
-                        && ds_.voted_hist[(from, mt)] == to
-                        && ds_.vote_cand_log.contains_key((from, mt))
-                        && ds_.cand_req_log.contains_key((to, mt))
-                        && ds_.vote_cand_log[(from, mt)] == (
-                            log_last_term(ds_.cand_req_log[(to, mt)]),
-                            log_last_idx(ds_.cand_req_log[(to, mt)]),
-                        )),
-                AbsMsg::AppendReq { from, term: mt, prev_idx, prev_term, idx, entry, leader_commit } =>
-                    from == p.src && mt >= 1
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
-                    && ds_.term_log.contains_key(mt)
-                    && idx == prev_idx + 1
-                    && 1 <= idx <= ds_.term_log[mt].len()
-                    && ds_.term_log[mt][(idx - 1) as int] == entry
-                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
-                    && leader_commit <= ds_.term_log[mt].len()
-                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
-                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
-                AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } =>
-                    from == p.src && mt >= 1
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
-                    && ds_.term_log.contains_key(mt)
-                    && prev_idx <= ds_.term_log[mt].len()
-                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
-                    && leader_commit <= ds_.term_log[mt].len()
-                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
-                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
-                AbsMsg::AppendResp { from, to, term: mt, match_idx } =>
-                    from == p.src && to == p.dst && mt >= 1
-                    && ds_.nodes[from].pers_term >= mt
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
-                    && ds_.term_log.contains_key(mt)
-                    && 1 <= match_idx <= ds_.term_log[mt].len(),
-                AbsMsg::AppendReject { from, to, term: mt } =>
-                    from == p.src && to == p.dst
-                    && ds_.nodes[from].pers_term >= mt,
-            }
-        }) by {
-            assert(ds_.nodes[p.src].pers_term == ds.nodes[p.src].pers_term);
-            assert(ds_.nodes[p.dst].pers_term == ds.nodes[p.dst].pers_term);
-            match p.msg {
-                AbsMsg::AppendReq { term: mt, leader_commit, .. }
-                | AbsMsg::Heartbeat { term: mt, leader_commit, .. } => {
-                    assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
-                    implies ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
-                        lemma_committed_at_or_before_mono(
-                            ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                            mt, mt, (j + 1) as nat, ds.term_log[mt][j],
-                        );
-                    }
-                }
-                _ => {}
-            }
-        }
-    }
+    lemma_advance_commit_inv_net_pkts(cfg, ds, ds_, i, t, new_commit, quorum);
     assert(inv_cand_req_logs(cfg, ds_)) by { reveal(inv_cand_req_logs); }
     assert(inv_acked_persistence(cfg, ds_)) by { reveal(inv_acked_persistence); }
     assert(inv_vote_preserves_acked(cfg, ds_)) by { reveal(inv_vote_preserves_acked); }

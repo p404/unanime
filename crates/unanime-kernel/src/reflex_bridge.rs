@@ -30,17 +30,22 @@
 use vstd::prelude::*;
 
 use crate::log_window::LogWindow;
-use crate::machine::{NodeState, PendingSend, PersistedState, crash_recover};
+use crate::machine::{
+    NodeState, PendingSend, PersistedState, crash_recover, handle_propose, handle_tick,
+    next_owned_term, start_real_election,
+};
 use crate::messages::{Effect, NetMsg, StepEffects};
 use crate::reflex_spec::{
     AbsEntry, AbsMsg, AbsNodeState, AbsPkt, AbsRole, UnanimeBridge, UnanimeCfg, UnanimeConsts,
     UnanimeField, UnanimeLabel, UnanimeMark, UnanimeProto, UnanimeValue, init_node_state,
-    msg_dst_matches, msg_term, servers, theorem_spec_safety, unanime_action_holds, unanime_dinv,
+    is_quorum, lease_read_allowed, log_last_idx, log_last_term, msg_dst_matches, msg_term,
+    prior_term_deferral_met, servers, theorem_spec_safety, unanime_action_holds, unanime_dinv,
     unanime_safety,
 };
 use crate::types::{
-    ClockInterval, ClockMode, EntryMeta, KernelConfig, MAX_LOG_WINDOW, MAX_PEERS,
-    MAX_PENDING_SENDS, MAX_PENDING_WAL, Membership, NodeId, NodeSet, PersistId, Role,
+    ClientId, ClockInterval, ClockMode, EntryKind, EntryMeta, KernelConfig, KeyId,
+    MAX_LOG_WINDOW, MAX_PEERS, MAX_PENDING_SENDS, MAX_PENDING_WAL, Membership, NodeId, NodeSet,
+    PersistId, ReadAuth, Role, SeqNo, Term,
 };
 
 use reflex_ghost_log::ghost_log_compose::{
@@ -85,8 +90,8 @@ pub mod persist_book {
             pub hs_reqs: Set<(nat, int)>,
             /// Active HardState `PersistId -> (term, voted_for)` mapping.
             pub hs_pids: Map<PersistId, (nat, int)>,
-            /// Active WAL `PersistId` set (strictly disjoint from `hs_pids.dom()`).
-            pub wal_pids: Set<PersistId>,
+            /// Active WAL `PersistId -> (entry.index, entry.term)` mapping (strictly disjoint from `hs_pids.dom()`).
+            pub wal_pids: Map<PersistId, (nat, nat)>,
         }
 
         impl PersistBookState {
@@ -94,19 +99,21 @@ pub mod persist_book {
                 PersistBookState {
                     hs_reqs: Set::empty(),
                     hs_pids: Map::empty(),
-                    wal_pids: Set::empty(),
+                    wal_pids: Map::empty(),
                 }
             }
         }
 
         /// Invariant on `PersistBookState`: HardState and WAL persist IDs are non-zero,
-        /// strictly disjoint, and every tracked HS pid corresponds to a recorded HS request.
+        /// strictly disjoint, every tracked HS pid corresponds to a recorded HS request,
+        /// and every WAL pid maps to a positive log index `>= 1`.
         pub open spec fn book_ok(b: PersistBookState) -> bool {
             &&& !b.hs_pids.contains_key(0u64)
-            &&& !b.wal_pids.contains(0u64)
-            &&& forall|p: PersistId| b.hs_pids.contains_key(p) ==> !b.wal_pids.contains(p)
-            &&& forall|p: PersistId| b.wal_pids.contains(p) ==> !b.hs_pids.contains_key(p)
+            &&& !b.wal_pids.contains_key(0u64)
+            &&& forall|p: PersistId| b.hs_pids.contains_key(p) ==> !b.wal_pids.contains_key(p)
+            &&& forall|p: PersistId| b.wal_pids.contains_key(p) ==> !b.hs_pids.contains_key(p)
             &&& forall|p: PersistId| b.hs_pids.contains_key(p) ==> b.hs_reqs.contains(b.hs_pids[p])
+            &&& forall|p: PersistId| b.wal_pids.contains_key(p) ==> b.wal_pids[p].0 >= 1
         }
 
         /// Allowed transitions of `PersistBookState` (enforces `book_ok` pre & post and
@@ -121,7 +128,7 @@ pub mod persist_book {
             &&& book_ok(post)
             &&& pre.hs_reqs.subset_of(post.hs_reqs)
             &&& forall|p: PersistId| post.hs_pids.contains_key(p) ==> (p as int) < (next_pid as int)
-            &&& forall|p: PersistId| post.wal_pids.contains(p) ==> (p as int) < (next_pid as int)
+            &&& forall|p: PersistId| post.wal_pids.contains_key(p) ==> (p as int) < (next_pid as int)
         }
 
         /// Rollback is disabled (only trivial identity checkpoint allowed).
@@ -806,20 +813,57 @@ impl VerifiedKernelNode {
             && j < st.volatile.vol_log.spec_len()
             && st.persisted.log.spec_entries()[j].term == st.volatile.vol_log.spec_entries()[j].term
             ==> st.persisted.log.spec_entries()[j].entry_hash == st.volatile.vol_log.spec_entries()[j].entry_hash)
+        &&& st.persisted.term <= st.volatile.staged_term
+        &&& (st.persisted.term == st.volatile.staged_term && st.persisted.voted_for != 0 ==>
+            st.persisted.voted_for == st.volatile.staged_voted_for)
+        &&& st.volatile.commit_index <= MAX_LOG_WINDOW as u64
+        &&& (st.volatile.role == Role::Leader ==> (
+            st.persisted.term == st.volatile.staged_term
+            && st.persisted.log.spec_len() <= st.volatile.vol_log.spec_len()
+            && (forall|j: int| 0 <= j < st.persisted.log.spec_len() ==>
+                st.persisted.log.spec_entries()[j] == st.volatile.vol_log.spec_entries()[j])
+            && st.volatile.peers[(st.cfg.self_id - 1) as int].match_index == st.persisted.log.spec_last_index()
+            && st.volatile.spec_pending_wal_writes_len() == 0
+        ))
+        &&& (st.volatile.role != Role::Follower ==> (
+            forall|k: int| 0 <= k < st.volatile.spec_pending_sends_len() ==>
+                !bk.wal_pids.contains_key(#[trigger] st.volatile.spec_pending_sends()[k].persist_id)
+        ))
         &&& (forall|j: int| 0 <= j < st.persisted.log.spec_len() ==>
             st.persisted.log.spec_entries()[j].ts.earliest <= st.persisted.log.spec_entries()[j].ts.latest)
         &&& (forall|j: int| 0 <= j < st.volatile.vol_log.spec_len() ==>
             st.volatile.vol_log.spec_entries()[j].ts.earliest <= st.volatile.vol_log.spec_entries()[j].ts.latest)
         &&& book_ok(bk)
-        &&& (forall|p: PersistId| bk.hs_pids.contains_key(p) ==> p < st.volatile.next_persist_id)
-        &&& (forall|p: PersistId| bk.wal_pids.contains(p) ==> p < st.volatile.next_persist_id)
+        &&& (forall|t: nat, v: int| bk.hs_reqs.contains((t, v)) ==> t <= st.volatile.staged_term as nat)
+        &&& (forall|p: PersistId| bk.hs_pids.contains_key(p) ==>
+            p < st.volatile.next_persist_id && bk.hs_pids[p].0 <= st.volatile.staged_term as nat)
+        &&& (forall|p: PersistId| bk.wal_pids.contains_key(p) ==> p < st.volatile.next_persist_id)
         &&& (forall|k: int| 0 <= k < st.volatile.spec_pending_sends_len() ==> {
             let ps = #[trigger] st.volatile.spec_pending_sends()[k];
             &&& 1 <= ps.to as int <= n
             &&& ps.to != st.cfg.self_id
             &&& view_net_msg(st.cfg.self_id, ps.to, ps.msg) is Some
             &&& ps.min_persisted_term as nat == msg_term(view_net_msg(st.cfg.self_id, ps.to, ps.msg).unwrap())
-            &&& (ps.persist_id == 0 || bk.hs_pids.contains_key(ps.persist_id) || bk.wal_pids.contains(ps.persist_id))
+            &&& (ps.persist_id == 0 || bk.hs_pids.contains_key(ps.persist_id) || bk.wal_pids.contains_key(ps.persist_id))
+            &&& match ps.msg {
+                NetMsg::VoteReq { term, .. } =>
+                    bk.hs_pids.contains_key(ps.persist_id)
+                    && term == st.volatile.staged_term
+                    && bk.hs_pids[ps.persist_id] == (term as nat, (st.cfg.self_id - 1) as int)
+                    && st.volatile.staged_voted_for == st.cfg.self_id,
+                NetMsg::VoteResp { term, granted, .. } =>
+                    bk.hs_pids.contains_key(ps.persist_id)
+                    && term == st.volatile.staged_term
+                    && (granted ==> bk.hs_pids[ps.persist_id] == (term as nat, (ps.to - 1) as int)
+                        && st.volatile.staged_voted_for == ps.to),
+                NetMsg::AppendResp { term, success: true, match_idx, .. } if match_idx >= 1 =>
+                    term == st.volatile.staged_term
+                    && (bk.wal_pids.contains_key(ps.persist_id) ==> bk.wal_pids[ps.persist_id].0 == match_idx as nat),
+                NetMsg::AppendResp { term, .. } =>
+                    !bk.wal_pids.contains_key(ps.persist_id)
+                    && term == st.volatile.staged_term,
+                _ => false,
+            }
         })
     }
 
@@ -1744,6 +1788,1149 @@ pub proof fn lemma_recvs_read_after_segment(
             let t = choose|t: int| 0 <= t < recvd.len() && recvd[t] == pkt;
             assert(UnanimeBridge.reads(cfg, id, l_new[q], recvd[t]));
         }
+    }
+}
+
+// ===========================================================================
+// 4b. Reusable StateMatch & Quorum Helpers for Wave 1 Exec Methods
+// ===========================================================================
+
+/// Concrete `Membership::spec_is_quorum` on static Wave 1 voters implies `reflex_spec::is_quorum`.
+#[verifier::spinoff_prover]
+pub proof fn lemma_nodeset_quorum(voters: NodeSet, rep: NodeSet, n: int)
+    requires
+        1 <= n <= 7,
+        voters.spec_bits() == spec_static_voters_bits(n),
+        spec_static_membership(voters).spec_is_quorum(rep),
+    ensures
+        is_quorum(rep.spec_set(n), n),
+        forall|p: int| rep.spec_set(n).contains(p) ==> 0 <= p < n && rep.spec_contains((p + 1) as NodeId),
+{
+    NodeSet::lemma_empty_bits();
+    assert(spec_static_membership(voters).voters_new.spec_bits() == 0u16);
+    assert(rep.spec_is_majority_of(voters));
+    rep.lemma_static_quorum_iff(voters, n);
+    assert forall|p: int| rep.spec_set(n).contains(p) implies 0 <= p < n && rep.spec_contains((p + 1) as NodeId) by {
+        rep.lemma_prefix_set_contains(n, p);
+        let id = (p + 1) as NodeId;
+        assert(1 <= id && id <= 7);
+    }
+}
+
+/// If two `NodeState`s agree on `peers[0..n].match_index`, their `view_match_index` maps are equal.
+pub(crate) proof fn lemma_view_match_index_eq(st1: &NodeState, st2: &NodeState, n: int)
+    requires
+        0 <= n <= MAX_PEERS as int,
+        forall|p: int| 0 <= p < n ==> st1.volatile.peers[p].match_index == st2.volatile.peers[p].match_index,
+    ensures
+        view_match_index(st1, n) == view_match_index(st2, n),
+{
+    lemma_view_match_index_upto_props(st1, n);
+    lemma_view_match_index_upto_props(st2, n);
+    assert(view_match_index(st1, n) =~= view_match_index(st2, n));
+}
+
+/// If `st2`'s pending sends are a subset of `st1`'s pending sends and `hp1`/`hp2` classify
+/// every retained `persist_id` identically, then `view_pending_sends` on `st2` is a subset of `st1`.
+pub(crate) proof fn lemma_view_pending_sends_subset(
+    st1: &NodeState,
+    st2: &NodeState,
+    hp1: Map<PersistId, (nat, int)>,
+    hp2: Map<PersistId, (nat, int)>,
+    hs: bool,
+)
+    requires
+        st1.cfg.self_id == st2.cfg.self_id,
+        st1.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        st2.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        forall|k: int| 0 <= k < st2.volatile.spec_pending_sends_len() ==>
+            st1.volatile.spec_pending_sends().contains(#[trigger] st2.volatile.spec_pending_sends()[k]),
+        forall|k: int| 0 <= k < st2.volatile.spec_pending_sends_len() ==> {
+            let pid = (#[trigger] st2.volatile.spec_pending_sends()[k]).persist_id;
+            hp2.contains_key(pid) <==> hp1.contains_key(pid)
+        },
+    ensures
+        view_pending_sends_upto(st2, hp2, st2.volatile.spec_pending_sends_len(), hs)
+            .subset_of(view_pending_sends_upto(st1, hp1, st1.volatile.spec_pending_sends_len(), hs)),
+{
+    lemma_view_pending_sends_upto_mem(st1, hp1, st1.volatile.spec_pending_sends_len(), hs);
+    lemma_view_pending_sends_upto_mem(st2, hp2, st2.volatile.spec_pending_sends_len(), hs);
+    let s1 = view_pending_sends_upto(st1, hp1, st1.volatile.spec_pending_sends_len(), hs);
+    let s2 = view_pending_sends_upto(st2, hp2, st2.volatile.spec_pending_sends_len(), hs);
+    assert forall|m: AbsMsg| s2.contains(m) implies s1.contains(m) by {
+        let j2 = choose|j: int| 0 <= j < st2.volatile.spec_pending_sends_len() && {
+            let ps = #[trigger] st2.volatile.spec_pending_sends()[j];
+            let keep = if hs {
+                ps.persist_id == 0 || hp2.contains_key(ps.persist_id)
+            } else {
+                ps.persist_id != 0 && !hp2.contains_key(ps.persist_id)
+            };
+            keep && view_net_msg(st2.cfg.self_id, ps.to, ps.msg) == Some(m)
+        };
+        let ps = st2.volatile.spec_pending_sends()[j2];
+        assert(st1.volatile.spec_pending_sends().contains(ps));
+        let j1 = choose|j: int| 0 <= j < st1.volatile.spec_pending_sends_len()
+            && st1.volatile.spec_pending_sends()[j] == ps;
+        assert(st1.volatile.spec_pending_sends()[j1] == ps);
+    }
+}
+
+/// If `st1` and `st2` have identical pending sends and identical `hp` classification on them,
+/// their `view_pending_sends` sets are equal.
+pub(crate) proof fn lemma_view_pending_sends_eq(
+    st1: &NodeState,
+    st2: &NodeState,
+    hp1: Map<PersistId, (nat, int)>,
+    hp2: Map<PersistId, (nat, int)>,
+    hs: bool,
+)
+    requires
+        st1.cfg.self_id == st2.cfg.self_id,
+        st1.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        st2.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        st1.volatile.spec_pending_sends_len() == st2.volatile.spec_pending_sends_len(),
+        st1.volatile.spec_pending_sends() == st2.volatile.spec_pending_sends(),
+        forall|k: int| 0 <= k < st1.volatile.spec_pending_sends_len() ==> {
+            let pid = (#[trigger] st1.volatile.spec_pending_sends()[k]).persist_id;
+            hp1.contains_key(pid) <==> hp2.contains_key(pid)
+        },
+    ensures
+        view_pending_sends_upto(st1, hp1, st1.volatile.spec_pending_sends_len(), hs)
+            == view_pending_sends_upto(st2, hp2, st2.volatile.spec_pending_sends_len(), hs),
+{
+    assert forall|k: int| 0 <= k < st2.volatile.spec_pending_sends_len() implies
+        st1.volatile.spec_pending_sends().contains(#[trigger] st2.volatile.spec_pending_sends()[k]) by {
+        assert(st1.volatile.spec_pending_sends()[k] == st2.volatile.spec_pending_sends()[k]);
+    }
+    assert forall|k: int| 0 <= k < st1.volatile.spec_pending_sends_len() implies
+        st2.volatile.spec_pending_sends().contains(#[trigger] st1.volatile.spec_pending_sends()[k]) by {
+        assert(st2.volatile.spec_pending_sends()[k] == st1.volatile.spec_pending_sends()[k]);
+    }
+    lemma_view_pending_sends_subset(st1, st2, hp1, hp2, hs);
+    lemma_view_pending_sends_subset(st2, st1, hp2, hp1, hs);
+    assert(view_pending_sends_upto(st1, hp1, st1.volatile.spec_pending_sends_len(), hs)
+        =~= view_pending_sends_upto(st2, hp2, st2.volatile.spec_pending_sends_len(), hs));
+}
+
+/// Convenience wrapper around [`record_action_segment`] for zero-send actions (`sent == Seq::empty()`).
+#[verifier::spinoff_prover]
+pub proof fn record_zero_send_segment(
+    tracked glog: &mut GLog<UnanimeProto>,
+    opener: Entry<UnanimeProto>,
+    label: UnanimeLabel,
+    s_: AbsNodeState,
+    pre_marks: Seq<UnanimeMark>,
+    post_marks: Seq<UnanimeMark>,
+)
+    requires
+        fully_closed::<UnanimeProto>(old(glog)@),
+        old(glog).perm() is None,
+        old(glog).start() == init_node_state(),
+        routed::<UnanimeProto>(old(glog)@),
+        is_opener::<UnanimeProto>(opener),
+        UnanimeProto::node_scope(
+            UnanimeCfg { n: old(glog).consts().n, lease_delta: old(glog).consts().lease_delta },
+            old(glog).consts().id,
+            old(glog)@,
+        ),
+        unanime_action_holds(
+            label,
+            replay_from::<UnanimeProto>(init_node_state(), old(glog)@),
+            s_,
+            old(glog).consts(),
+            Seq::<AbsMsg>::empty(),
+        ),
+        UnanimeProto::label_compatible(label, Some(opener)),
+    ensures
+        fully_closed::<UnanimeProto>(final(glog)@),
+        final(glog).perm() is None,
+        final(glog).start() == init_node_state(),
+        final(glog).consts() == old(glog).consts(),
+        routed::<UnanimeProto>(final(glog)@),
+        replay_from::<UnanimeProto>(init_node_state(), final(glog)@) == s_,
+        grows(old(glog)@, final(glog)@),
+        UnanimeProto::node_scope(
+            UnanimeCfg { n: final(glog).consts().n, lease_delta: final(glog).consts().lease_delta },
+            final(glog).consts().id,
+            final(glog)@,
+        ),
+        forall|p: AbsPkt|
+            #[trigger] UnanimeBridge.recorded(
+                UnanimeCfg { n: old(glog).consts().n, lease_delta: old(glog).consts().lease_delta },
+                old(glog).consts().id,
+                old(glog)@,
+                p,
+            ) ==> UnanimeBridge.recorded(
+                UnanimeCfg { n: final(glog).consts().n, lease_delta: final(glog).consts().lease_delta },
+                final(glog).consts().id,
+                final(glog)@,
+                p,
+            ),
+        forall|q: int| old(glog)@.len() <= q < final(glog)@.len() && UnanimeBridge.is_rcv(#[trigger] final(glog)@[q]) ==>
+            final(glog)@[q] == opener,
+{
+    let empty_s = Seq::<(int, AbsMsg)>::empty();
+    assert(Seq::new(empty_s.len(), |k: int| empty_s[k].1) =~= Seq::<AbsMsg>::empty());
+    record_action_segment(glog, opener, label, s_, empty_s, pre_marks, post_marks);
+}
+
+/// Helper: records `pkts[idx..]` as individual `UnanimeLabel::ReplicateExisting` segments on a Leader,
+/// keeping `AbsNodeState` unchanged while certifying every packet as `UnanimeBridge.recorded`.
+#[verifier::spinoff_prover]
+proof fn record_leader_replications_rec(
+    tracked glog: &mut GLog<UnanimeProto>,
+    pkts: Seq<AbsPkt>,
+    idx: int,
+)
+    requires
+        0 <= idx <= pkts.len(),
+        fully_closed::<UnanimeProto>(old(glog)@),
+        old(glog).perm() is None,
+        old(glog).start() == init_node_state(),
+        routed::<UnanimeProto>(old(glog)@),
+        UnanimeProto::node_scope(
+            UnanimeCfg { n: old(glog).consts().n, lease_delta: old(glog).consts().lease_delta },
+            old(glog).consts().id,
+            old(glog)@,
+        ),
+        ({
+            let s = replay_from::<UnanimeProto>(init_node_state(), old(glog)@);
+            let c = old(glog).consts();
+            &&& s.role == AbsRole::Leader
+            &&& s.pers_term == s.vol_term
+            &&& forall|k: int| idx <= k < pkts.len() ==> {
+                let p = #[trigger] pkts[k];
+                &&& p.src == c.id
+                &&& 0 <= p.dst < c.n
+                &&& p.dst != c.id
+                &&& match p.msg {
+                    AbsMsg::Heartbeat { from, term, prev_idx, prev_term, leader_commit } =>
+                        from == c.id
+                        && term == s.vol_term
+                        && prev_idx == s.vol_log.len()
+                        && prev_term == log_last_term(s.vol_log)
+                        && leader_commit == s.commit_index,
+                    AbsMsg::AppendReq { from, term, prev_idx, prev_term, idx: e_idx, entry, leader_commit } =>
+                        from == c.id
+                        && term == s.vol_term
+                        && 1 <= e_idx <= s.vol_log.len()
+                        && prev_idx == (e_idx - 1) as nat
+                        && prev_term == (if prev_idx == 0 { 0nat } else { s.vol_log[(prev_idx - 1) as int].term })
+                        && entry == s.vol_log[(e_idx - 1) as int]
+                        && leader_commit == s.commit_index,
+                    _ => false,
+                }
+            }
+        }),
+    ensures
+        fully_closed::<UnanimeProto>(final(glog)@),
+        final(glog).perm() is None,
+        final(glog).start() == init_node_state(),
+        final(glog).consts() == old(glog).consts(),
+        routed::<UnanimeProto>(final(glog)@),
+        replay_from::<UnanimeProto>(init_node_state(), final(glog)@)
+            == replay_from::<UnanimeProto>(init_node_state(), old(glog)@),
+        grows(old(glog)@, final(glog)@),
+        UnanimeProto::node_scope(
+            UnanimeCfg { n: final(glog).consts().n, lease_delta: final(glog).consts().lease_delta },
+            final(glog).consts().id,
+            final(glog)@,
+        ),
+        forall|p: AbsPkt|
+            #[trigger] UnanimeBridge.recorded(
+                UnanimeCfg { n: old(glog).consts().n, lease_delta: old(glog).consts().lease_delta },
+                old(glog).consts().id,
+                old(glog)@,
+                p,
+            ) ==> UnanimeBridge.recorded(
+                UnanimeCfg { n: final(glog).consts().n, lease_delta: final(glog).consts().lease_delta },
+                final(glog).consts().id,
+                final(glog)@,
+                p,
+            ),
+        forall|k: int| idx <= k < pkts.len() ==>
+            UnanimeBridge.recorded(
+                UnanimeCfg { n: final(glog).consts().n, lease_delta: final(glog).consts().lease_delta },
+                final(glog).consts().id,
+                final(glog)@,
+                #[trigger] pkts[k],
+            ),
+        forall|q: int| old(glog)@.len() <= q < final(glog)@.len() ==> !UnanimeBridge.is_rcv(#[trigger] final(glog)@[q]),
+    decreases pkts.len() - idx,
+{
+    if idx == pkts.len() {
+        lemma_grows_refl(glog@);
+    } else {
+        let l0 = glog@;
+        let c = glog.consts();
+        let cfg = UnanimeCfg { n: c.n, lease_delta: c.lease_delta };
+        let s = replay_from::<UnanimeProto>(init_node_state(), l0);
+        let p = pkts[idx];
+        let rep_idx: nat = match p.msg {
+            AbsMsg::Heartbeat { .. } => 0nat,
+            AbsMsg::AppendReq { idx: e_idx, .. } => e_idx,
+            _ => 0nat,
+        };
+        let label = UnanimeLabel::ReplicateExisting { idx: rep_idx, dst: p.dst };
+        let sends = seq![(p.dst, p.msg)];
+        assert(Seq::new(sends.len(), |k: int| sends[k].1) =~= seq![p.msg]);
+        assert(unanime_action_holds(label, s, s, c, Seq::new(sends.len(), |k: int| sends[k].1)));
+        record_action_segment(
+            glog,
+            Entry::<UnanimeProto>::Tick,
+            label,
+            s,
+            sends,
+            Seq::empty(),
+            Seq::empty(),
+        );
+        let l1 = glog@;
+        assert(UnanimeBridge.recorded(cfg, c.id, l1, p)) by {
+            assert(sends[0] == (p.dst, p.msg));
+            assert(AbsPkt { src: c.id, dst: sends[0].0, msg: sends[0].1 } == p);
+        }
+        record_leader_replications_rec(glog, pkts, idx + 1);
+        let l2 = glog@;
+        lemma_grows_trans(l0, l1, l2);
+        assert forall|k: int| idx <= k < pkts.len() implies
+            UnanimeBridge.recorded(cfg, c.id, l2, #[trigger] pkts[k]) by {
+            if k == idx {
+                assert(pkts[k] == p);
+                assert(UnanimeBridge.recorded(cfg, c.id, l1, p));
+            }
+        }
+        assert forall|q: int| l0.len() <= q < l2.len() implies !UnanimeBridge.is_rcv(#[trigger] l2[q]) by {
+            if q < l1.len() {
+                assert(l2.take(l1.len() as int) == l1);
+                assert(l2[q] == l1[q]);
+            }
+        }
+    }
+}
+
+/// Helper: proves `sends_recorded` is preserved whenever every previously recorded packet
+/// remains recorded in the extended log `l_new`.
+pub proof fn lemma_sends_recorded_mono(
+    cfg: UnanimeCfg,
+    id: int,
+    l_old: Seq<Entry<UnanimeProto>>,
+    l_new: Seq<Entry<UnanimeProto>>,
+    sent: Seq<AbsPkt>,
+)
+    requires
+        sends_recorded::<UnanimeProto, UnanimeBridge>(UnanimeBridge, cfg, id, l_old, sent),
+        forall|p: AbsPkt|
+            #[trigger] UnanimeBridge.recorded(cfg, id, l_old, p)
+                ==> UnanimeBridge.recorded(cfg, id, l_new, p),
+    ensures
+        sends_recorded::<UnanimeProto, UnanimeBridge>(UnanimeBridge, cfg, id, l_new, sent),
+{
+    assert forall|u: int| 0 <= u < sent.len() implies
+        UnanimeBridge.recorded(cfg, id, l_new, #[trigger] sent[u]) by {
+        assert(UnanimeBridge.recorded(cfg, id, l_old, sent[u]));
+    }
+}
+
+// ===========================================================================
+// 4c. Verified Wave 1 Exec Entry Points on `VerifiedKernelNode` (Batch 1)
+// ===========================================================================
+
+impl VerifiedKernelNode {
+    /// **Wave 1 Entry Point 1 (`StartElection` — Rule P1 barrier):**
+    /// Advances to this node's next disjoint owned term, stages self-vote and `VoteReq`s
+    /// strictly behind `Effect::PersistHardState` (zero wire sends emitted!).
+    #[verifier::spinoff_prover]
+    pub fn start_election(&mut self, force_transfer: bool) -> (out: StepEffects)
+        requires
+            old(self).node_inv(),
+            (old(self).spec_state().volatile.spec_staged_term() as int) + (MAX_PEERS as int) <= u64::MAX as int,
+            old(self).spec_state().volatile.spec_next_persist_id() < u64::MAX,
+        ensures
+            final(self).node_inv(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_same(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+            out.spec_wf(),
+            view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects()) == Seq::<AbsPkt>::empty(),
+    {
+        let ghost old_st = self.state;
+        let ghost old_bk = self.book@@;
+        let ghost old_view = self.view_state();
+        let ghost old_log = self.glog@@;
+        let ghost n = self.n@;
+        let ghost voters = self.voters@;
+        let ghost id = self.node_id();
+        let ghost old_pid = self.state.volatile.next_persist_id;
+
+        let target_term = next_owned_term(self.state.cfg.self_id, self.state.volatile.staged_term, 0);
+        let mut out = StepEffects::new();
+        proof {
+            lemma_static_voters_props(voters, n);
+        }
+        start_real_election(&mut self.state, target_term, force_transfer, &mut out);
+
+        proof {
+            lemma_static_voters_props(voters, n);
+            let new_bk = PersistBookState {
+                hs_reqs: old_bk.hs_reqs.insert((target_term as nat, id)),
+                hs_pids: old_bk.hs_pids.insert(old_pid, (target_term as nat, id)),
+                wal_pids: old_bk.wal_pids,
+            };
+            assert(book_step(old_bk, new_bk, self.state.volatile.next_persist_id));
+            self.book.borrow_mut().update(new_bk, self.state.volatile.next_persist_id);
+
+            NodeSet::lemma_empty_set(n);
+            NodeSet::lemma_insert_set(NodeSet::spec_empty(), old_st.cfg.self_id, n);
+            lemma_view_match_index_eq(&old_st, &self.state, n);
+
+            let vreq = AbsMsg::VoteReq {
+                from: id,
+                term: target_term as nat,
+                last_log_term: log_last_term(old_view.pers_log),
+                last_log_idx: log_last_idx(old_view.pers_log),
+            };
+            lemma_view_pending_sends_upto_mem(&self.state, new_bk.hs_pids, self.state.volatile.spec_pending_sends_len(), true);
+            lemma_view_pending_sends_upto_mem(&self.state, new_bk.hs_pids, self.state.volatile.spec_pending_sends_len(), false);
+            assert(view_pending_hs_sends(&self.state, new_bk.hs_pids).subset_of(Set::empty().insert(vreq))) by {
+                assert forall|m: AbsMsg| view_pending_hs_sends(&self.state, new_bk.hs_pids).contains(m) implies
+                    Set::empty().insert(vreq).contains(m) by {
+                    let j = choose|j: int| 0 <= j < self.state.volatile.spec_pending_sends_len() && {
+                        let ps = #[trigger] self.state.volatile.spec_pending_sends()[j];
+                        (ps.persist_id == 0 || new_bk.hs_pids.contains_key(ps.persist_id))
+                            && view_net_msg(self.state.cfg.self_id, ps.to, ps.msg) == Some(m)
+                    };
+                    let ps = self.state.volatile.spec_pending_sends()[j];
+                    assert(ps.msg == (NetMsg::VoteReq {
+                        term: target_term,
+                        last_log_term: old_st.persisted.log.spec_last_term(),
+                        last_log_idx: old_st.persisted.log.spec_last_index(),
+                        force_transfer,
+                    }));
+                    assert(m == vreq);
+                }
+            }
+            assert(view_pending_wal_sends(&self.state, new_bk.hs_pids) =~= Set::<AbsMsg>::empty()) by {
+                assert forall|m: AbsMsg| !view_pending_wal_sends(&self.state, new_bk.hs_pids).contains(m) by {
+                    if view_pending_wal_sends(&self.state, new_bk.hs_pids).contains(m) {
+                        let j = choose|j: int| 0 <= j < self.state.volatile.spec_pending_sends_len() && {
+                            let ps = #[trigger] self.state.volatile.spec_pending_sends()[j];
+                            ps.persist_id != 0 && !new_bk.hs_pids.contains_key(ps.persist_id)
+                                && view_net_msg(self.state.cfg.self_id, ps.to, ps.msg) == Some(m)
+                        };
+                        let ps = self.state.volatile.spec_pending_sends()[j];
+                        assert(ps.persist_id == old_pid);
+                        assert(new_bk.hs_pids.contains_key(old_pid));
+                    }
+                }
+            }
+            let s_ = self.view_state();
+            let label = UnanimeLabel::StartElection { next_term: target_term as nat };
+            assert(unanime_action_holds(label, old_view, s_, self.consts(), Seq::empty()));
+            record_zero_send_segment(
+                self.glog.borrow_mut(),
+                Entry::<UnanimeProto>::Tick,
+                label,
+                s_,
+                Seq::empty(),
+                seq![UnanimeMark::ExposeHardState(target_term as nat, id)],
+            );
+            lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+            lemma_recvs_read_after_segment(
+                self.cfg(),
+                id,
+                old_log,
+                self.glog@@,
+                Entry::<UnanimeProto>::Tick,
+                self.recvd@@,
+            );
+            lemma_view_effects_pkts_empty(old_st.cfg.self_id, out.spec_effects());
+        }
+        out
+    }
+
+    /// **Wave 1 Entry Point 2 (`ProposeAndForward` — Rule P2 forward-before-leader-sync):**
+    /// Appends a leader entry to `vol_log`, emits `PersistWalEntry` and concurrent peer
+    /// `AppendReq`s WITHOUT advancing `match_index[self]`, records `ProposeAndForward`,
+    /// and crosses all emitted wire packets through `emit_wire_sends`.
+    #[allow(clippy::too_many_arguments)]
+    #[verifier::spinoff_prover]
+    pub fn propose(
+        &mut self,
+        client_id: ClientId,
+        seq_no: SeqNo,
+        key_hint: KeyId,
+        payload_digest: u128,
+        payload_bytes: u32,
+        kind: EntryKind,
+        now: ClockInterval,
+    ) -> (out: StepEffects)
+        requires
+            old(self).node_inv(),
+            matches!(kind, EntryKind::Data | EntryKind::NoOp),
+            now.earliest <= now.latest,
+            old(self).spec_state().volatile.spec_next_persist_id() < u64::MAX,
+        ensures
+            final(self).node_inv(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_gains(
+                old(self).sent_seq(),
+                final(self).sent_seq(),
+                view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects()),
+            ),
+            grows(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+            out.spec_wf(),
+    {
+        let ghost old_st = self.state;
+        let ghost old_bk = self.book@@;
+        let ghost old_view = self.view_state();
+        let ghost old_log = self.glog@@;
+        let ghost n = self.n@;
+        let ghost voters = self.voters@;
+        let ghost id = self.node_id();
+        let ghost old_pid = self.state.volatile.next_persist_id;
+        let old_wlen = self.state.volatile.vol_log.window_len();
+
+        let mut out = StepEffects::new();
+        handle_propose(
+            &mut self.state,
+            client_id,
+            seq_no,
+            key_hint,
+            payload_digest,
+            payload_bytes,
+            kind,
+            now,
+            &mut out,
+        );
+
+        let new_wlen = self.state.volatile.vol_log.window_len();
+        if new_wlen != old_wlen {
+            proof {
+                lemma_static_voters_props(voters, n);
+                let old_len = old_st.volatile.vol_log.spec_len();
+                let e = self.state.volatile.vol_log.spec_entries()[old_len];
+                let new_bk = PersistBookState {
+                    hs_reqs: old_bk.hs_reqs,
+                    hs_pids: old_bk.hs_pids,
+                    wal_pids: old_bk.wal_pids.insert(old_pid, (e.index as nat, e.term as nat)),
+                };
+                assert(book_step(old_bk, new_bk, self.state.volatile.next_persist_id));
+                self.book.borrow_mut().update(new_bk, self.state.volatile.next_persist_id);
+
+                lemma_view_match_index_eq(&old_st, &self.state, n);
+                lemma_view_pending_sends_eq(&old_st, &self.state, old_bk.hs_pids, new_bk.hs_pids, true);
+                lemma_view_pending_sends_eq(&old_st, &self.state, old_bk.hs_pids, new_bk.hs_pids, false);
+
+                let pkts = view_effects_pkts(old_st.cfg.self_id, out.spec_effects());
+                let sends = pkts_to_sends(pkts);
+                let req = AbsMsg::AppendReq {
+                    from: id,
+                    term: old_view.vol_term,
+                    prev_idx: old_view.vol_log.len(),
+                    prev_term: log_last_term(old_view.vol_log),
+                    idx: old_view.vol_log.len() + 1,
+                    entry: view_entry_meta(e),
+                    leader_commit: old_view.commit_index,
+                };
+                lemma_view_effects_pkts_from_mem(old_st.cfg.self_id, out.spec_effects(), 0);
+                assert forall|k: int| 0 <= k < sends.len() implies ({
+                    let (dst, m) = #[trigger] sends[k];
+                    0 <= dst < n && msg_dst_matches(dst, m) && m == req && pkts[k].src == id
+                }) by {
+                    let p = pkts[k];
+                    let i = choose|i: int| 0 <= i < out.spec_effects().len()
+                        && view_effect_pkt(old_st.cfg.self_id, out.spec_effects()[i]) == Some(p);
+                    match out.spec_effects()[i] {
+                        Effect::NetSendData { to, msg } => {
+                            assert(voters.spec_contains(to));
+                            assert(1 <= to as int <= n);
+                            assert(p.src == id && p.dst == (to - 1) as int && p.msg == req);
+                        }
+                        _ => { assert(false); }
+                    }
+                }
+                let s_ = self.view_state();
+                let label = UnanimeLabel::ProposeAndForward { entry: view_entry_meta(e) };
+                assert(unanime_action_holds(
+                    label,
+                    old_view,
+                    s_,
+                    self.consts(),
+                    Seq::new(sends.len(), |k: int| sends[k].1),
+                ));
+                record_action_segment(
+                    self.glog.borrow_mut(),
+                    Entry::<UnanimeProto>::Tick,
+                    label,
+                    s_,
+                    sends,
+                    seq![UnanimeMark::ExposeWal(e.index as nat)],
+                    Seq::empty(),
+                );
+                lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+                lemma_recvs_read_after_segment(
+                    self.cfg(),
+                    id,
+                    old_log,
+                    self.glog@@,
+                    Entry::<UnanimeProto>::Tick,
+                    self.recvd@@,
+                );
+                assert forall|k: int| 0 <= k < pkts.len() implies
+                    UnanimeBridge.recorded(self.cfg(), id, self.glog@@, #[trigger] pkts[k]) by {
+                    assert(AbsPkt { src: id, dst: sends[k].0, msg: sends[k].1 } == pkts[k]);
+                }
+            }
+            self.emit_wire_sends(&out);
+        } else {
+            proof {
+                lemma_view_effects_pkts_empty(old_st.cfg.self_id, out.spec_effects());
+                lemma_grows_refl(self.glog@@);
+                lemma_grows_refl(self.sent@@);
+                assert(self.sent@@ + Seq::<AbsPkt>::empty() =~= self.sent@@);
+            }
+        }
+        out
+    }
+
+    /// **Wave 1 Entry Point 3 (`LeaseGuardRead` — Mode A & Mode B linearizable local read):**
+    /// Invokes concrete `machine::authorize_read` and records `LeaseGuardRead` whenever
+    /// `ReadAuth::LocalImmediate` is returned (zero wire I/O).
+    #[verifier::spinoff_prover]
+    pub fn authorize_read(&mut self, key: KeyId, now: ClockInterval) -> (auth: ReadAuth)
+        requires
+            old(self).node_inv(),
+        ensures
+            final(self).node_inv(),
+            final(self).spec_state() == old(self).spec_state(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_same(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+            matches!(auth, ReadAuth::LocalImmediate { .. }) ==> exists|mode_b: bool|
+                lease_read_allowed(
+                    old(self).view_state(),
+                    old(self).cluster_lease_delta(),
+                    key as nat,
+                    now.latest as nat,
+                    mode_b,
+                ),
+    {
+        let ghost old_log = self.glog@@;
+        let ghost id = self.node_id();
+        let auth = crate::machine::authorize_read(&self.state, key, now);
+        proof {
+            if matches!(auth, ReadAuth::LocalImmediate { .. }) {
+                let s = self.view_state();
+                let ci = self.state.volatile.commit_index as int;
+                let mode_b = self.state.volatile.vol_log.spec_entries()[ci - 1].term
+                    == self.state.volatile.staged_term;
+                assert(lease_read_allowed(s, self.lease_delta@, key as nat, now.latest as nat, mode_b));
+                let label = UnanimeLabel::LeaseGuardRead {
+                    key: key as nat,
+                    now: now.latest as nat,
+                    mode_b,
+                };
+                assert(unanime_action_holds(label, s, s, self.consts(), Seq::empty()));
+                record_zero_send_segment(
+                    self.glog.borrow_mut(),
+                    Entry::<UnanimeProto>::Tick,
+                    label,
+                    s,
+                    Seq::empty(),
+                    Seq::empty(),
+                );
+                lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+                lemma_recvs_read_after_segment(
+                    self.cfg(),
+                    id,
+                    old_log,
+                    self.glog@@,
+                    Entry::<UnanimeProto>::Tick,
+                    self.recvd@@,
+                );
+            } else {
+                lemma_grows_refl(self.glog@@);
+            }
+        }
+        auth
+    }
+
+    /// **Wave 1 Entry Point 4 (`CrashAndRestart`):**
+    /// Reconstructs volatile replica state purely from durable `PersistedState` via
+    /// `crash_recover`, resets `PersistBook`, and records `CrashAndRestart` (zero wire I/O).
+    #[verifier::spinoff_prover]
+    pub fn crash_and_restart(&mut self, boot_now: ClockInterval)
+        requires
+            old(self).node_inv(),
+        ensures
+            final(self).node_inv(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_same(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+    {
+        let ghost old_view = self.view_state();
+        let ghost old_log = self.glog@@;
+        let ghost n = self.n@;
+        let ghost voters = self.voters@;
+        let ghost id = self.node_id();
+        let cfg = self.state.cfg;
+        let persisted = self.state.persisted;
+        self.state = crash_recover(cfg, persisted, boot_now);
+
+        proof {
+            lemma_static_voters_props(voters, n);
+            self.book.borrow_mut().reset(PersistBookState::empty());
+            NodeSet::lemma_empty_set(n);
+            assert forall|k: int| 0 <= k < MAX_PEERS as int implies self.state.volatile.pending_departed_commit[k] == 0u64 by {
+                assert(self.state.volatile.spec_pending_departed_commit()[k] == self.state.volatile.pending_departed_commit[k]);
+            }
+            assert(view_match_index(&self.state, n) =~= Map::<int, nat>::empty()) by {
+                lemma_view_match_index_upto_props(&self.state, n);
+                assert forall|p: int| 0 <= p < n implies self.state.volatile.peers[p].match_index == 0u64 by {
+                    assert(self.state.volatile.spec_peers()[p] == self.state.volatile.peers[p]);
+                }
+            }
+            assert(view_pending_hs_sends(&self.state, self.book@@.hs_pids) == Set::<AbsMsg>::empty());
+            assert(view_pending_wal_sends(&self.state, self.book@@.hs_pids) == Set::<AbsMsg>::empty());
+            assert(!self.state.volatile.removal_latch);
+
+            let s_ = self.view_state();
+            assert(unanime_action_holds(UnanimeLabel::CrashAndRestart, old_view, s_, self.consts(), Seq::empty()));
+            record_zero_send_segment(
+                self.glog.borrow_mut(),
+                Entry::<UnanimeProto>::Tick,
+                UnanimeLabel::CrashAndRestart,
+                s_,
+                Seq::empty(),
+                Seq::empty(),
+            );
+            lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+            lemma_recvs_read_after_segment(
+                self.cfg(),
+                id,
+                old_log,
+                self.glog@@,
+                Entry::<UnanimeProto>::Tick,
+                self.recvd@@,
+            );
+        }
+    }
+
+    /// Proof helper for [`Self::tick_leader`]: CheckQuorum failure -> `CheckQuorumStepDown`.
+    #[verifier::spinoff_prover]
+    proof fn lemma_tick_leader_step_down(
+        tracked &mut self,
+        old_st: NodeState,
+        old_view: AbsNodeState,
+        out: &StepEffects,
+    )
+        requires
+            old(self).node_wave1_wf(),
+            old(self).glog_handle().start() == init_node_state(),
+            old(self).glog_handle().consts() == old(self).consts(),
+            fully_closed::<UnanimeProto>(old(self).glog_seq()),
+            old(self).glog_handle().perm() is None,
+            routed::<UnanimeProto>(old(self).glog_seq()),
+            UnanimeProto::node_scope(old(self).cfg(), old(self).node_id(), old(self).glog_seq()),
+            sends_recorded::<UnanimeProto, UnanimeBridge>(
+                UnanimeBridge,
+                old(self).cfg(),
+                old(self).node_id(),
+                old(self).glog_seq(),
+                old(self).sent_seq(),
+            ),
+            recvs_read::<UnanimeProto, UnanimeBridge>(
+                UnanimeBridge,
+                old(self).cfg(),
+                old(self).node_id(),
+                old(self).glog_seq(),
+                old(self).recvd_seq(),
+            ),
+            old_view == replay_from::<UnanimeProto>(init_node_state(), old(self).glog_seq()),
+            old_view == view_node_state(&old_st, old(self).book_state(), old(self).cluster_n()),
+            old_st.cfg == old(self).spec_state().cfg,
+            old_st.persisted == old(self).spec_state().persisted,
+            old_st.volatile.role == Role::Leader,
+            old_st.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+            forall|k: int| 0 <= k < old_st.volatile.spec_pending_sends_len() ==>
+                !old(self).book_state().wal_pids.contains_key(#[trigger] old_st.volatile.spec_pending_sends()[k].persist_id),
+            old(self).spec_state().volatile.role == Role::Follower,
+            old(self).spec_state().volatile.vol_log == old_st.persisted.log,
+            old(self).spec_state().volatile.staged_term == old_st.volatile.staged_term,
+            old(self).spec_state().volatile.staged_voted_for == old_st.volatile.staged_voted_for,
+            old(self).spec_state().volatile.commit_index == old_st.volatile.commit_index,
+            old(self).spec_state().volatile.spec_staged_leader_commit() == old_st.volatile.commit_index,
+            old(self).spec_state().volatile.votes_granted == NodeSet::spec_empty(),
+            old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
+            forall|k: int| 0 <= k < MAX_PEERS as int ==>
+                old(self).spec_state().volatile.peers[k].match_index == old_st.volatile.peers[k].match_index,
+            forall|k: int| 0 <= k < old(self).spec_state().volatile.spec_pending_sends_len() ==>
+                old_st.volatile.spec_pending_sends().contains(old(self).spec_state().volatile.spec_pending_sends()[k]),
+            out.spec_wf(),
+            forall|k: int| 0 <= k < out.spec_effects().len() ==>
+                (#[trigger] out.spec_effects()[k]) is PersistWalEntry
+                || out.spec_effects()[k] is ApplyCommitted,
+        ensures
+            final(self).node_inv(),
+            final(self).spec_state() == old(self).spec_state(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            final(self).sent_seq() == old(self).sent_seq(),
+            final(self).recvd_seq() == old(self).recvd_seq(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects()) == Seq::<AbsPkt>::empty(),
+    {
+        let n = self.n@;
+        let id = self.node_id();
+        let bk = self.book@@;
+        let old_log = self.glog@@;
+        lemma_view_match_index_eq(&old_st, &self.state, n);
+        NodeSet::lemma_empty_set(n);
+        lemma_view_pending_sends_subset(&old_st, &self.state, bk.hs_pids, bk.hs_pids, true);
+        lemma_view_pending_sends_upto_mem(&self.state, bk.hs_pids, self.state.volatile.spec_pending_sends_len(), false);
+        assert(view_pending_wal_sends(&self.state, bk.hs_pids) =~= Set::<AbsMsg>::empty()) by {
+            assert forall|m: AbsMsg| !view_pending_wal_sends(&self.state, bk.hs_pids).contains(m) by {
+                if view_pending_wal_sends(&self.state, bk.hs_pids).contains(m) {
+                    let j = choose|j: int| 0 <= j < self.state.volatile.spec_pending_sends_len() && {
+                        let ps = #[trigger] self.state.volatile.spec_pending_sends()[j];
+                        ps.persist_id != 0 && !bk.hs_pids.contains_key(ps.persist_id)
+                            && view_net_msg(self.state.cfg.self_id, ps.to, ps.msg) == Some(m)
+                    };
+                    let ps = self.state.volatile.spec_pending_sends()[j];
+                    assert(old_st.volatile.spec_pending_sends().contains(ps));
+                    let j0 = choose|j0: int| 0 <= j0 < old_st.volatile.spec_pending_sends_len()
+                        && old_st.volatile.spec_pending_sends()[j0] == ps;
+                    assert(!bk.wal_pids.contains_key(old_st.volatile.spec_pending_sends()[j0].persist_id));
+                }
+            }
+        }
+        let s_ = self.view_state();
+        assert(unanime_action_holds(
+            UnanimeLabel::CheckQuorumStepDown,
+            old_view,
+            s_,
+            self.consts(),
+            Seq::empty(),
+        ));
+        record_zero_send_segment(
+            self.glog.borrow_mut(),
+            Entry::<UnanimeProto>::Tick,
+            UnanimeLabel::CheckQuorumStepDown,
+            s_,
+            Seq::empty(),
+            Seq::empty(),
+        );
+        lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+        lemma_recvs_read_after_segment(
+            self.cfg(),
+            id,
+            old_log,
+            self.glog@@,
+            Entry::<UnanimeProto>::Tick,
+            self.recvd@@,
+        );
+        lemma_view_effects_pkts_empty(old_st.cfg.self_id, out.spec_effects());
+    }
+
+    /// Proof helper for [`Self::tick_leader`]: Leader stays Leader -> optional `AdvanceCommit` + `ReplicateExisting`s.
+    #[verifier::spinoff_prover]
+    proof fn lemma_tick_leader_commit_and_rep(
+        tracked &mut self,
+        old_st: NodeState,
+        old_view: AbsNodeState,
+        now: ClockInterval,
+        out: &StepEffects,
+    )
+        requires
+            old(self).node_wave1_wf(),
+            old(self).glog_handle().start() == init_node_state(),
+            old(self).glog_handle().consts() == old(self).consts(),
+            fully_closed::<UnanimeProto>(old(self).glog_seq()),
+            old(self).glog_handle().perm() is None,
+            routed::<UnanimeProto>(old(self).glog_seq()),
+            UnanimeProto::node_scope(old(self).cfg(), old(self).node_id(), old(self).glog_seq()),
+            sends_recorded::<UnanimeProto, UnanimeBridge>(
+                UnanimeBridge,
+                old(self).cfg(),
+                old(self).node_id(),
+                old(self).glog_seq(),
+                old(self).sent_seq(),
+            ),
+            recvs_read::<UnanimeProto, UnanimeBridge>(
+                UnanimeBridge,
+                old(self).cfg(),
+                old(self).node_id(),
+                old(self).glog_seq(),
+                old(self).recvd_seq(),
+            ),
+            old_view == replay_from::<UnanimeProto>(init_node_state(), old(self).glog_seq()),
+            old_view == view_node_state(&old_st, old(self).book_state(), old(self).cluster_n()),
+            old_st.cfg == old(self).spec_state().cfg,
+            old_st.persisted == old(self).spec_state().persisted,
+            old_st.volatile.role == Role::Leader,
+            old_st.volatile.vol_log == old(self).spec_state().volatile.vol_log,
+            old_st.volatile.staged_term == old(self).spec_state().volatile.staged_term,
+            old_st.volatile.staged_voted_for == old(self).spec_state().volatile.staged_voted_for,
+            old_st.volatile.spec_staged_leader_commit() == old(self).spec_state().volatile.spec_staged_leader_commit(),
+            old_st.volatile.votes_granted == old(self).spec_state().volatile.votes_granted,
+            old_st.volatile.observed_max_clock == old(self).spec_state().volatile.observed_max_clock,
+            old_st.volatile.spec_pending_sends() == old(self).spec_state().volatile.spec_pending_sends(),
+            old_st.volatile.spec_pending_sends_len() == old(self).spec_state().volatile.spec_pending_sends_len(),
+            forall|k: int| 0 <= k < MAX_PEERS as int ==>
+                old(self).spec_state().volatile.peers[k].match_index == old_st.volatile.peers[k].match_index,
+            old(self).spec_state().volatile.role == Role::Leader,
+            old(self).spec_state().volatile.commit_index >= old_st.volatile.commit_index,
+            old(self).spec_state().volatile.commit_index > old_st.volatile.commit_index ==> ({
+                let nc = old(self).spec_state().volatile.commit_index;
+                let voters = old(self).cluster_voters();
+                &&& 1 <= nc as int <= old_st.volatile.vol_log.spec_len()
+                &&& old_st.volatile.vol_log.spec_entries()[nc as int - 1].term == old_st.volatile.staged_term
+                &&& (exists|rep: NodeSet|
+                    old_st.volatile.vol_log.spec_anchor().membership.spec_is_quorum(rep)
+                    && (forall|pid: NodeId| #[trigger] rep.spec_contains(pid) ==>
+                        voters.spec_contains(pid) && old_st.volatile.peers[(pid - 1) as int].match_index >= nc))
+                &&& (forall|k: int| 0 <= k < old_st.volatile.vol_log.spec_len()
+                    && old_st.volatile.vol_log.spec_entries()[k].term < old_st.volatile.staged_term ==>
+                        (old_st.volatile.vol_log.spec_entries()[k].ts.latest as int) + (old_st.cfg.lease_delta as int) < now.earliest as int)
+            }),
+            out.spec_wf(),
+            forall|k: int| 0 <= k < out.spec_effects().len() ==> match #[trigger] out.spec_effects()[k] {
+                Effect::PersistWalEntry { .. } | Effect::ApplyCommitted { .. } => true,
+                Effect::NetSendData { to, msg } =>
+                    to != old_st.cfg.self_id
+                    && old_st.volatile.vol_log.spec_anchor().membership.spec_all_members().spec_contains(to)
+                    && match msg {
+                        NetMsg::AppendReq { term, prev_idx, prev_term, prev_hash, entry: Some(e), leader_commit } =>
+                            term == old_st.volatile.staged_term
+                            && 1 <= e.index as int <= old_st.volatile.vol_log.spec_len()
+                            && e == old_st.volatile.vol_log.spec_entries()[e.index as int - 1]
+                            && prev_idx == (e.index - 1) as u64
+                            && old_st.volatile.vol_log.spec_term_of(prev_idx) == Some(prev_term)
+                            && old_st.volatile.vol_log.spec_hash_of(prev_idx) == Some(prev_hash)
+                            && leader_commit == old(self).spec_state().volatile.commit_index,
+                        _ => false,
+                    },
+                Effect::NetSendControl { to, msg } =>
+                    to != old_st.cfg.self_id
+                    && old_st.volatile.vol_log.spec_anchor().membership.spec_all_members().spec_contains(to)
+                    && msg == (NetMsg::AppendReq {
+                        term: old_st.volatile.staged_term,
+                        prev_idx: old_st.volatile.vol_log.spec_last_index(),
+                        prev_term: old_st.volatile.vol_log.spec_last_term(),
+                        prev_hash: old_st.volatile.vol_log.spec_last_hash(),
+                        entry: None,
+                        leader_commit: old(self).spec_state().volatile.commit_index,
+                    }),
+                _ => false,
+            },
+        ensures
+            final(self).node_inv(),
+            final(self).spec_state() == old(self).spec_state(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            final(self).sent_seq() == old(self).sent_seq(),
+            final(self).recvd_seq() == old(self).recvd_seq(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            forall|k: int| 0 <= k < view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects()).len() ==>
+                UnanimeBridge.recorded(
+                    final(self).cfg(),
+                    final(self).node_id(),
+                    final(self).glog_seq(),
+                    #[trigger] view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects())[k],
+                ),
+    {
+        let n = self.n@;
+        let voters = self.voters@;
+        let id = self.node_id();
+        let bk = self.book@@;
+        let old_log = self.glog@@;
+        lemma_static_voters_props(voters, n);
+        lemma_view_match_index_eq(&old_st, &self.state, n);
+        lemma_view_pending_sends_eq(&old_st, &self.state, bk.hs_pids, bk.hs_pids, true);
+        lemma_view_pending_sends_eq(&old_st, &self.state, bk.hs_pids, bk.hs_pids, false);
+        let s_ = self.view_state();
+
+        if self.state.volatile.commit_index > old_st.volatile.commit_index {
+            let nc = self.state.volatile.commit_index;
+            let rep = choose|rep: NodeSet|
+                old_st.volatile.vol_log.spec_anchor().membership.spec_is_quorum(rep)
+                && (forall|pid: NodeId| #[trigger] rep.spec_contains(pid) ==>
+                    voters.spec_contains(pid) && old_st.volatile.peers[(pid - 1) as int].match_index >= nc);
+            lemma_nodeset_quorum(voters, rep, n);
+            let quorum = rep.spec_set(n);
+            assert forall|p: int| quorum.contains(p) implies
+                crate::reflex_spec::match_of(old_view.match_index, p) >= nc as nat by {
+                lemma_view_match_of(&old_st, n, p);
+                assert(rep.spec_contains((p + 1) as NodeId));
+            }
+            assert(prior_term_deferral_met(
+                old_view.vol_log,
+                old_view.vol_term,
+                self.lease_delta@,
+                now.earliest as nat,
+            )) by {
+                assert forall|j: int| 0 <= j < old_view.vol_log.len()
+                    && old_view.vol_log[j].term < old_view.vol_term implies
+                    old_view.vol_log[j].ts + self.lease_delta@ < now.earliest as nat by {
+                    assert(old_st.volatile.vol_log.spec_entries()[j].ts.earliest
+                        <= old_st.volatile.vol_log.spec_entries()[j].ts.latest);
+                }
+            }
+            let label = UnanimeLabel::AdvanceCommit {
+                new_commit: nc as nat,
+                quorum,
+                now: now.earliest as nat,
+            };
+            assert(unanime_action_holds(label, old_view, s_, self.consts(), Seq::empty()));
+            record_zero_send_segment(
+                self.glog.borrow_mut(),
+                Entry::<UnanimeProto>::Tick,
+                label,
+                s_,
+                Seq::empty(),
+                Seq::empty(),
+            );
+            lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+            lemma_recvs_read_after_segment(
+                self.cfg(),
+                id,
+                old_log,
+                self.glog@@,
+                Entry::<UnanimeProto>::Tick,
+                self.recvd@@,
+            );
+        } else {
+            assert(s_ == old_view);
+            lemma_grows_refl(self.glog@@);
+        }
+
+        let l_mid = self.glog@@;
+        let pkts = view_effects_pkts(old_st.cfg.self_id, out.spec_effects());
+        lemma_view_effects_pkts_from_mem(old_st.cfg.self_id, out.spec_effects(), 0);
+        assert forall|k: int| 0 <= k < pkts.len() implies ({
+            let p = #[trigger] pkts[k];
+            &&& p.src == id
+            &&& 0 <= p.dst < n
+            &&& p.dst != id
+            &&& match p.msg {
+                AbsMsg::Heartbeat { from, term, prev_idx, prev_term, leader_commit } =>
+                    from == id
+                    && term == s_.vol_term
+                    && prev_idx == s_.vol_log.len()
+                    && prev_term == log_last_term(s_.vol_log)
+                    && leader_commit == s_.commit_index,
+                AbsMsg::AppendReq { from, term, prev_idx, prev_term, idx: e_idx, entry, leader_commit } =>
+                    from == id
+                    && term == s_.vol_term
+                    && 1 <= e_idx <= s_.vol_log.len()
+                    && prev_idx == (e_idx - 1) as nat
+                    && prev_term == (if prev_idx == 0 { 0nat } else { s_.vol_log[(prev_idx - 1) as int].term })
+                    && entry == s_.vol_log[(e_idx - 1) as int]
+                    && leader_commit == s_.commit_index,
+                _ => false,
+            }
+        }) by {
+            let p = pkts[k];
+            let i = choose|i: int| 0 <= i < out.spec_effects().len()
+                && view_effect_pkt(old_st.cfg.self_id, out.spec_effects()[i]) == Some(p);
+            match out.spec_effects()[i] {
+                Effect::NetSendData { to, msg } => {
+                    assert(voters.spec_contains(to));
+                    assert(1 <= to as int <= n);
+                    assert(p.src == id && p.dst == (to - 1) as int && p.dst != id);
+                    match msg {
+                        NetMsg::AppendReq { prev_idx, prev_term, entry: Some(_e), .. } => {
+                            assert(old_st.volatile.vol_log.spec_term_of(prev_idx) == Some(prev_term));
+                            if prev_idx == 0 {
+                                assert(prev_term == 0);
+                            } else {
+                                assert(prev_term == old_st.volatile.vol_log.spec_entries()[prev_idx as int - 1].term);
+                            }
+                        }
+                        _ => { assert(false); }
+                    }
+                }
+                Effect::NetSendControl { to, msg } => {
+                    assert(voters.spec_contains(to));
+                    assert(1 <= to as int <= n);
+                    assert(p.src == id && p.dst == (to - 1) as int && p.dst != id);
+                }
+                _ => { assert(false); }
+            }
+        }
+        record_leader_replications_rec(self.glog.borrow_mut(), pkts, 0);
+        lemma_grows_trans(old_log, l_mid, self.glog@@);
+        lemma_sends_recorded_mono(self.cfg(), id, l_mid, self.glog@@, self.sent@@);
+        lemma_recvs_read_after_segment(
+            self.cfg(),
+            id,
+            l_mid,
+            self.glog@@,
+            Entry::<UnanimeProto>::Tick,
+            self.recvd@@,
+        );
+    }
+
+    /// **Wave 1 Entry Point 5 (`tick_leader` — `CheckQuorumStepDown` / `AdvanceCommit` / `ReplicateExisting`):**
+    /// Runs `handle_tick` on a Leader, records either `CheckQuorumStepDown` (on CheckQuorum failure)
+    /// or optional `AdvanceCommit` followed by per-packet `ReplicateExisting` segments, and crosses
+    /// all outbound wire packets through `emit_wire_sends`.
+    #[verifier::spinoff_prover]
+    pub fn tick_leader(&mut self, now: ClockInterval, retry_jitter: u64) -> (out: StepEffects)
+        requires
+            old(self).node_inv(),
+            old(self).spec_state().volatile.spec_role() == Role::Leader,
+        ensures
+            final(self).node_inv(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_gains(
+                old(self).sent_seq(),
+                final(self).sent_seq(),
+                view_effects_pkts(old(self).spec_state().cfg.self_id, out.spec_effects()),
+            ),
+            grows(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+            out.spec_wf(),
+    {
+        let ghost old_st = self.state;
+        let ghost old_view = self.view_state();
+        let ghost n = self.n@;
+        let ghost voters = self.voters@;
+
+        let mut out = StepEffects::new();
+        proof {
+            lemma_static_voters_props(voters, n);
+            NodeSet::lemma_empty_bits();
+        }
+        handle_tick(&mut self.state, now, retry_jitter, &mut out);
+
+        proof {
+            if self.state.volatile.role == Role::Follower {
+                self.lemma_tick_leader_step_down(old_st, old_view, &out);
+            } else {
+                self.lemma_tick_leader_commit_and_rep(old_st, old_view, now, &out);
+            }
+        }
+        self.emit_wire_sends(&out);
+        out
     }
 }
 

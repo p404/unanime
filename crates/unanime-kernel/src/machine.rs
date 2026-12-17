@@ -2433,6 +2433,10 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
                 old(state).volatile.spec_pending_wal_writes()[w].persist_id == 0
                 || old(state).volatile.spec_pending_wal_writes()[w].persist_id != ps.persist_id)
             ==> final(state).volatile.spec_pending_sends().contains(ps),
+        old(state).volatile.spec_pending_wal_writes_len() == 0 ==> (
+            *final(state) == *old(state)
+            && final(out).spec_effects() == old(out).spec_effects()
+        ),
 ))]
 fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
     let old_len = state.volatile.pending_wal_writes_len;
@@ -2847,6 +2851,8 @@ fn start_pre_vote(
                 u64::MAX
             })
             && final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock
+            && final(state).volatile.peers == old(state).volatile.peers
+            && final(state).volatile.dedup == old(state).volatile.dedup
             && final(state).volatile.halted == old(state).volatile.halted
             && final(state).volatile.removal_latch == old(state).volatile.removal_latch
             && final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term
@@ -2952,6 +2958,8 @@ pub(crate) fn start_real_election(
                 u64::MAX
             }),
             state.volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+            state.volatile.peers == old(state).volatile.peers,
+            state.volatile.dedup == old(state).volatile.dedup,
             state.volatile.halted == old(state).volatile.halted,
             state.volatile.removal_latch == old(state).volatile.removal_latch,
             state.volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
@@ -3392,6 +3400,8 @@ const fn can_grant_vote(voted_for: NodeId, cand: NodeId) -> bool {
         final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for,
         final(state).volatile.spec_staged_leader_commit() == old(state).volatile.spec_staged_leader_commit()
             || (final(state).volatile.role == Role::Follower && final(state).volatile.spec_staged_leader_commit() == old(state).volatile.commit_index),
+        final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.halted == old(state).volatile.halted,
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
@@ -3407,13 +3417,15 @@ const fn can_grant_vote(voted_for: NodeId, cand: NodeId) -> bool {
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
         final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
-            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
+            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
+            && old(state).volatile.spec_pending_wal_writes().contains(final(state).volatile.spec_pending_wal_writes()[k]),
         forall|k: int| 0 <= k < MAX_PEERS as int ==>
             final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
         final(state).volatile.role == Role::Leader || final(state).volatile.role == Role::Follower,
         final(state).volatile.role == Role::Follower ==> (
             final(state).volatile.vol_log == old(state).persisted.log
             && final(state).volatile.commit_index == old(state).volatile.commit_index
+            && final(state).volatile.spec_staged_leader_commit() == old(state).volatile.commit_index
             && final(state).volatile.votes_granted == NodeSet::spec_empty()
             && (forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
                 old(state).volatile.spec_pending_sends().contains(final(state).volatile.spec_pending_sends()[k]))
@@ -3424,10 +3436,16 @@ const fn can_grant_vote(voted_for: NodeId, cand: NodeId) -> bool {
         ),
         final(state).volatile.role == Role::Leader ==> (
             final(state).volatile.vol_log == old(state).volatile.vol_log
+            && final(state).volatile.spec_staged_leader_commit() == old(state).volatile.spec_staged_leader_commit()
             && final(state).volatile.votes_granted == old(state).volatile.votes_granted
             && final(state).volatile.commit_index >= old(state).volatile.commit_index
             && (forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
                 old(state).volatile.spec_pending_sends().contains(final(state).volatile.spec_pending_sends()[k]))
+            && (old(state).volatile.spec_pending_wal_writes_len() == 0 ==> (
+                final(state).volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends()
+                && final(state).volatile.spec_pending_sends_len() == old(state).volatile.spec_pending_sends_len()
+                && final(state).volatile.spec_pending_wal_writes_len() == 0
+            ))
             && (final(state).volatile.commit_index > old(state).volatile.commit_index ==> ({
                 let nc = final(state).volatile.commit_index;
                 let voters = old(state).volatile.vol_log.spec_anchor().membership.voters_old;
@@ -3630,6 +3648,8 @@ pub(crate) fn handle_tick(
                     state.volatile.staged_term == old(state).volatile.staged_term,
                     state.volatile.staged_voted_for == old(state).volatile.staged_voted_for,
                     state.volatile.spec_staged_leader_commit() == old(state).volatile.spec_staged_leader_commit(),
+                    state.volatile.next_persist_id == old(state).volatile.next_persist_id,
+                    state.volatile.observed_max_clock == old(state).volatile.observed_max_clock,
                     state.volatile.votes_granted == old(state).volatile.votes_granted,
                     state.volatile.halted == old(state).volatile.halted,
                     state.volatile.removal_latch == old(state).volatile.removal_latch,
@@ -3644,9 +3664,15 @@ pub(crate) fn handle_tick(
                     state.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
                     forall|k: int| 0 <= k < state.volatile.spec_pending_sends_len() ==>
                         old(state).volatile.spec_pending_sends().contains(state.volatile.spec_pending_sends()[k]),
+                    old(state).volatile.spec_pending_wal_writes_len() == 0 ==> (
+                        state.volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends()
+                        && state.volatile.spec_pending_sends_len() == old(state).volatile.spec_pending_sends_len()
+                        && state.volatile.spec_pending_wal_writes_len() == 0
+                    ),
                     state.volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
                     forall|k: int| 0 <= k < state.volatile.spec_pending_wal_writes_len() ==>
-                        state.volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
+                        state.volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
+                        && old(state).volatile.spec_pending_wal_writes().contains(state.volatile.spec_pending_wal_writes()[k]),
                     forall|k: int| 0 <= k < MAX_PEERS as int ==>
                         state.volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
                     live_members == old(state).volatile.vol_log.spec_anchor().membership.spec_all_members(),
@@ -3949,6 +3975,19 @@ pub(crate) fn handle_tick(
         final(state).volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends(),
         final(state).volatile.spec_pending_sends_len() == old(state).volatile.spec_pending_sends_len(),
         final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        old(out).spec_len() < MAX_STEP_EFFECTS as int ==> (
+            final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+            && final(state).volatile.spec_pending_wal_writes_len() == old(state).volatile.spec_pending_wal_writes_len()
+        ),
+        final(state).volatile.next_persist_id == (if final(state).volatile.vol_log.spec_len() != old(state).volatile.vol_log.spec_len() {
+            if old(state).volatile.next_persist_id < u64::MAX {
+                (old(state).volatile.next_persist_id + 1) as u64
+            } else {
+                u64::MAX
+            }
+        } else {
+            old(state).volatile.next_persist_id
+        }),
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.dedup == old(state).volatile.dedup,
         final(state).volatile.halted == old(state).volatile.halted,
@@ -4191,6 +4230,15 @@ pub(crate) fn handle_propose(
             state.volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends(),
             state.volatile.spec_pending_sends_len() == old(state).volatile.spec_pending_sends_len(),
             state.volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+            old(out).spec_len() < MAX_STEP_EFFECTS as int ==> (
+                state.volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+                && state.volatile.spec_pending_wal_writes_len() == old(state).volatile.spec_pending_wal_writes_len()
+            ),
+            state.volatile.next_persist_id == (if old(state).volatile.next_persist_id < u64::MAX {
+                (old(state).volatile.next_persist_id + 1) as u64
+            } else {
+                u64::MAX
+            }),
             state.volatile.observed_max_clock == old(state).volatile.observed_max_clock,
             state.volatile.halted == old(state).volatile.halted,
             state.volatile.removal_latch == old(state).volatile.removal_latch,
