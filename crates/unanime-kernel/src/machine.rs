@@ -57,6 +57,7 @@ impl PersistedState {
                 learners: NodeSet::spec_empty(),
                 outgoing_learners: NodeSet::spec_empty(),
             }),
+            r.log.spec_anchor().dedup_ring.spec_wf(),
             r.dedup.spec_wf(),
     ))]
     pub const fn bootstrap(initial_voters: NodeSet) -> Self {
@@ -79,6 +80,7 @@ impl PersistedState {
                 learners: initial_learners,
                 outgoing_learners: NodeSet::spec_empty(),
             }),
+            r.log.spec_anchor().dedup_ring.spec_wf(),
             r.dedup.spec_wf(),
     ))]
     pub const fn bootstrap_with_learners(
@@ -612,6 +614,8 @@ const fn opt_u64_lt(opt: Option<u64>, limit: u64) -> bool {
             && r.volatile.spec_ctrl_query().target_index == 0
         ),
         persisted.log.spec_wave1_clean() && persisted.log.spec_anchor().membership.spec_all_members().spec_contains(cfg.self_id) ==> !r.volatile.spec_removal_latch(),
+        persisted.log.spec_anchor().dedup_ring.spec_wf() ==> r.volatile.spec_dedup().spec_wf(),
+        forall|k: int| 0 <= k < MAX_PEERS as int ==> r.volatile.spec_peers()[k].match_index == 0u64,
         forall|k: int| 0 <= k < MAX_PEERS as int ==> r.volatile.spec_pending_departed_commit()[k] == 0,
 ))]
 pub fn crash_recover(
@@ -9580,99 +9584,103 @@ verus! {
     }
 
     impl VolatileState {
-        pub closed spec fn spec_role(&self) -> Role {
+        pub open(crate) spec fn spec_role(&self) -> Role {
             self.role
         }
 
-        pub closed spec fn spec_staged_term(&self) -> Term {
+        pub open(crate) spec fn spec_staged_term(&self) -> Term {
             self.staged_term
         }
 
-        pub closed spec fn spec_staged_voted_for(&self) -> NodeId {
+        pub open(crate) spec fn spec_staged_voted_for(&self) -> NodeId {
             self.staged_voted_for
         }
 
-        pub closed spec fn spec_vol_log(&self) -> LogWindow {
+        pub open(crate) spec fn spec_vol_log(&self) -> LogWindow {
             self.vol_log
         }
 
-        pub closed spec fn spec_commit_index(&self) -> LogIndex {
+        pub open(crate) spec fn spec_commit_index(&self) -> LogIndex {
             self.commit_index
         }
 
-        pub closed spec fn spec_applied_index(&self) -> LogIndex {
+        pub open(crate) spec fn spec_applied_index(&self) -> LogIndex {
             self.applied_index
         }
 
-        pub closed spec fn spec_next_persist_id(&self) -> PersistId {
+        pub open(crate) spec fn spec_next_persist_id(&self) -> PersistId {
             self.next_persist_id
         }
 
-        pub closed spec fn spec_votes_granted(&self) -> NodeSet {
+        pub open(crate) spec fn spec_votes_granted(&self) -> NodeSet {
             self.votes_granted
         }
 
-        pub closed spec fn spec_end_lease_proposed_term(&self) -> Term {
+        pub open(crate) spec fn spec_end_lease_proposed_term(&self) -> Term {
             self.end_lease_proposed_term
         }
 
-        pub closed spec fn spec_end_lease_committed_term(&self) -> Term {
+        pub open(crate) spec fn spec_end_lease_committed_term(&self) -> Term {
             self.end_lease_committed_term
         }
 
-        pub closed spec fn spec_observed_max_clock(&self) -> u64 {
+        pub open(crate) spec fn spec_observed_max_clock(&self) -> u64 {
             self.observed_max_clock
         }
 
-        pub closed spec fn spec_halted(&self) -> Option<SafeHaltReason> {
+        pub open(crate) spec fn spec_halted(&self) -> Option<SafeHaltReason> {
             self.halted
         }
 
-        pub closed spec fn spec_removal_latch(&self) -> bool {
+        pub open(crate) spec fn spec_removal_latch(&self) -> bool {
             self.removal_latch
         }
 
-        pub closed spec fn spec_ctrl_query(&self) -> CtrlQueryState {
+        pub open(crate) spec fn spec_ctrl_query(&self) -> CtrlQueryState {
             self.ctrl_query
         }
 
-        pub closed spec fn spec_peers(&self) -> Seq<PeerProgress> {
+        pub open(crate) spec fn spec_dedup(&self) -> DedupRing {
+            self.dedup
+        }
+
+        pub open(crate) spec fn spec_peers(&self) -> Seq<PeerProgress> {
             Seq::new(MAX_PEERS as nat, |i: int| self.peers[i])
         }
 
-        pub closed spec fn spec_pending_sends(&self) -> Seq<PendingSend> {
+        pub open(crate) spec fn spec_pending_sends(&self) -> Seq<PendingSend> {
             Seq::new(self.pending_sends_len as nat, |i: int| self.pending_sends[i])
         }
 
-        pub closed spec fn spec_pending_sends_len(&self) -> int {
+        pub open(crate) spec fn spec_pending_sends_len(&self) -> int {
             self.pending_sends_len as int
         }
 
-        pub closed spec fn spec_pending_wal_writes(&self) -> Seq<PendingWalWrite> {
+        pub open(crate) spec fn spec_pending_wal_writes(&self) -> Seq<PendingWalWrite> {
             Seq::new(self.pending_wal_writes_len as nat, |i: int| self.pending_wal_writes[i])
         }
 
-        pub closed spec fn spec_pending_wal_writes_len(&self) -> int {
+        pub open(crate) spec fn spec_pending_wal_writes_len(&self) -> int {
             self.pending_wal_writes_len as int
         }
 
-        pub closed spec fn spec_staged_leader_commit(&self) -> u64 {
+        pub open(crate) spec fn spec_staged_leader_commit(&self) -> u64 {
             self.staged_leader_commit
         }
 
-        pub closed spec fn spec_pending_departed_commit(&self) -> Seq<LogIndex> {
+        pub open(crate) spec fn spec_pending_departed_commit(&self) -> Seq<LogIndex> {
             Seq::new(MAX_PEERS as nat, |i: int| self.pending_departed_commit[i])
         }
 
-        pub closed spec fn spec_notified_departures(&self) -> NodeSet {
+        pub open(crate) spec fn spec_notified_departures(&self) -> NodeSet {
             self.notified_departures
         }
 
-        pub closed spec fn spec_staged_snapshot_id(&self) -> PersistId {
+        pub open(crate) spec fn spec_staged_snapshot_id(&self) -> PersistId {
             self.staged_snapshot_id
         }
 
-        pub closed spec fn spec_staged_compaction_index(&self) -> LogIndex {
+        pub open(crate) spec fn spec_staged_compaction_index(&self) -> LogIndex {
             self.staged_compaction_index
         }
 

@@ -1265,6 +1265,18 @@ verus! {
         {
         }
 
+        pub proof fn lemma_from_bits_bits(x: u16)
+            requires x <= 0x7fu16,
+            ensures Self::spec_from_bits(x).spec_bits() == x,
+        {
+            assert((x & 0x7fu16) == x) by (bit_vector) requires x <= 0x7fu16;
+        }
+
+        pub proof fn lemma_empty_bits()
+            ensures Self::spec_empty().spec_bits() == 0u16,
+        {
+        }
+
         pub proof fn lemma_empty_contains(id: NodeId)
             ensures !Self::spec_empty().spec_contains(id),
         {

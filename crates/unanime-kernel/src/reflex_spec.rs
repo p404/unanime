@@ -201,8 +201,10 @@ pub enum UnanimeLabel {
     },
     /// Leader appends to `vol_log` and forwards `AppendReq` BEFORE local WAL sync (Rule P2; match_index unchanged!).
     ProposeAndForward { entry: AbsEntry },
-    /// Leader retransmits an existing `vol_log` entry `idx` to peer `dst`.
+    /// Leader retransmits an existing `vol_log` entry `idx >= 1` (or Heartbeat when `idx == 0`) to peer `dst`.
     ReplicateExisting { idx: nat, dst: int },
+    /// Leader fails CheckQuorum in `handle_tick` and steps down to Follower (discarding uncommitted volatile suffix).
+    CheckQuorumStepDown,
     /// Leader local WAL `PersistAck`: advances `pers_log` along `vol_log` and `match_index[id] = durable_index`.
     PersistLeaderWal { durable_index: nat },
     /// Follower receives `AppendReq(Some(e))`, stages `vol_log` (Rule 3 duplicate-safe), and queues/emits `AppendResp`.
@@ -893,26 +895,57 @@ pub open spec fn unanime_action_holds(
             }
         }
 
-        // 6. ReplicateExisting
+        // 6. ReplicateExisting (idx >= 1 => AppendReq; idx == 0 => periodic Heartbeat)
         UnanimeLabel::ReplicateExisting { idx, dst } => {
-            let prev_idx = (idx - 1) as nat;
-            let prev_term = if prev_idx == 0 { 0nat } else { s.vol_log[(prev_idx - 1) as int].term };
             &&& s.role == AbsRole::Leader
             &&& s.pers_term == s.vol_term
             &&& 0 <= dst < c.n
             &&& dst != c.id
-            &&& 1 <= idx <= s.vol_log.len()
-            &&& sent == seq![AbsMsg::AppendReq {
-                from: c.id,
-                term: s.vol_term,
-                prev_idx,
-                prev_term,
-                idx,
-                entry: s.vol_log[(idx - 1) as int],
-                leader_commit: s.commit_index,
-            }]
+            &&& idx <= s.vol_log.len()
+            &&& if idx == 0 {
+                sent == seq![AbsMsg::Heartbeat {
+                    from: c.id,
+                    term: s.vol_term,
+                    prev_idx: s.vol_log.len(),
+                    prev_term: log_last_term(s.vol_log),
+                    leader_commit: s.commit_index,
+                }]
+            } else {
+                let prev_idx = (idx - 1) as nat;
+                let prev_term = if prev_idx == 0 { 0nat } else { s.vol_log[(prev_idx - 1) as int].term };
+                sent == seq![AbsMsg::AppendReq {
+                    from: c.id,
+                    term: s.vol_term,
+                    prev_idx,
+                    prev_term,
+                    idx,
+                    entry: s.vol_log[(idx - 1) as int],
+                    leader_commit: s.commit_index,
+                }]
+            }
             &&& s_.clock >= s.clock
             &&& s_ == AbsNodeState { clock: s_.clock, ..s }
+        }
+
+        // 6b. CheckQuorumStepDown (Leader loses CheckQuorum in `handle_tick` and steps down to Follower)
+        UnanimeLabel::CheckQuorumStepDown => {
+            &&& s.role == AbsRole::Leader
+            &&& sent == Seq::<AbsMsg>::empty()
+            &&& s_.pers_term == s.pers_term
+            &&& s_.pers_voted_for == s.pers_voted_for
+            &&& s_.pers_log == s.pers_log
+            &&& s_.vol_term == s.vol_term
+            &&& s_.vol_voted_for == s.vol_voted_for
+            &&& s_.vol_log == s.pers_log
+            &&& s_.role == AbsRole::Follower
+            &&& s_.commit_index == s.commit_index
+            &&& s_.staged_leader_commit == s.commit_index
+            &&& s_.match_index == s.match_index
+            &&& s_.votes_granted == Set::empty()
+            &&& s_.pending_hs_reqs == s.pending_hs_reqs
+            &&& s_.pending_hs_sends.subset_of(s.pending_hs_sends)
+            &&& s_.pending_wal_sends == Set::empty()
+            &&& s_.clock >= s.clock
         }
 
         // 7. PersistLeaderWal (Leader local WAL PersistAck advances pers_log and match_index[id])
@@ -3716,6 +3749,9 @@ pub proof fn lemma_dstep_ok(
         UnanimeLabel::ReplicateExisting { idx, dst } => {
             lemma_step_replicate_existing(cfg, ds, ds_, i, s_, idx, dst, sent, new_pkts);
         }
+        UnanimeLabel::CheckQuorumStepDown => {
+            lemma_step_check_quorum_step_down(cfg, ds, ds_, i, s_, sent, new_pkts);
+        }
         UnanimeLabel::PersistLeaderWal { durable_index } => {
             lemma_step_persist_leader_wal(cfg, ds, ds_, i, s_, durable_index, sent, new_pkts);
         }
@@ -6510,6 +6546,55 @@ proof fn lemma_step_replicate_existing(
     assert(inv_node_basic(cfg, ds_, i)) by {
         assert(inv_node_basic(cfg, ds, i));
         reveal(inv_node_basic);
+        assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v))
+            && v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1))
+        implies staged_vote_fresh(ds_, i, t0, v) by {
+            lemma_staged_vote_fresh_same_acks(ds, ds_, i, t0, v);
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
+proof fn lemma_step_check_quorum_step_down(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        unanime_action_holds(
+            UnanimeLabel::CheckQuorumStepDown,
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        forall|p: AbsPkt| #[trigger] new_pkts.contains(p) ==>
+            exists|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg,
+        ds_ == unanime_dstep_raw(cfg, ds, i, s_, UnanimeLabel::CheckQuorumStepDown, new_pkts),
+    ensures
+        unanime_dinv(cfg, ds_),
+{
+    lemma_empty_pkts_from_empty_sent(i, new_pkts, sent);
+    assert(ds_.net =~= ds.net);
+    assert(ds_.net == ds.net);
+    lemma_frame_node_only(cfg, ds, ds_, i);
+    assert(inv_acked_persistence(cfg, ds_)) by {
+        reveal(inv_acked_persistence);
+    }
+    assert(inv_node_basic(cfg, ds_, i)) by {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
+        assert(s_.vol_log == ds.nodes[i].pers_log);
+        assert(s_.pers_log == ds.nodes[i].pers_log);
+        if ds_.term_log.contains_key(s_.vol_term) {
+            lemma_pers_matches_vol_refl(s_.pers_log, ds_.term_log[s_.vol_term]);
+        }
         assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v))
             && v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1))
         implies staged_vote_fresh(ds_, i, t0, v) by {

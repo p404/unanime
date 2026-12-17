@@ -14,6 +14,8 @@ pub mod log_window;
 pub mod machine;
 pub mod messages;
 #[cfg(verus_keep_ghost)]
+pub mod reflex_bridge;
+#[cfg(verus_keep_ghost)]
 pub mod reflex_spec;
 pub mod types;
 
