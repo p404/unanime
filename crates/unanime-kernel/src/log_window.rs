@@ -138,18 +138,16 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures r == self.spec_get(index),
     ))]
     pub const fn get(&self, index: LogIndex) -> Option<EntryMeta> {
         if index <= self.anchor.index {
             return None;
         }
-        let offset = (index - self.anchor.index - 1) as usize;
-        if offset < self.len {
-            Some(self.entries[offset])
+        let diff = index - self.anchor.index - 1;
+        if diff < self.len as u64 {
+            Some(self.entries[diff as usize])
         } else {
             None
         }
@@ -159,9 +157,7 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures r == self.spec_local_ts_of(index),
     ))]
     pub const fn local_ts_of(&self, index: LogIndex) -> Option<u64> {
@@ -174,9 +170,9 @@ impl LogWindow {
         if index < self.anchor.index {
             return None;
         }
-        let offset = (index - self.anchor.index - 1) as usize;
-        if offset < self.len {
-            Some(self.local_ts[offset])
+        let diff = index - self.anchor.index - 1;
+        if diff < self.len as u64 {
+            Some(self.local_ts[diff as usize])
         } else {
             None
         }
@@ -188,9 +184,7 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures r == self.spec_term_of(index),
     ))]
     pub const fn term_of(&self, index: LogIndex) -> Option<Term> {
@@ -212,9 +206,7 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures r == self.spec_hash_of(index),
     ))]
     pub const fn hash_of(&self, index: LogIndex) -> Option<Digest> {
@@ -234,9 +226,7 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures r == self.spec_ts_of(index),
     ))]
     pub const fn ts_of(&self, index: LogIndex) -> Option<ClockInterval> {
@@ -256,9 +246,7 @@ impl LogWindow {
     #[inline]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures
             r == self.spec_is_faulty(index),
             self.spec_faulty_bits() == 0u64 ==> !r,
@@ -267,8 +255,9 @@ impl LogWindow {
         if index <= self.anchor.index {
             return false;
         }
-        let offset = (index - self.anchor.index - 1) as usize;
-        if offset < self.len && offset < 64 {
+        let diff = index - self.anchor.index - 1;
+        if diff < self.len as u64 && diff < 64 {
+            let offset = diff as usize;
             #[cfg(verus_keep_ghost)]
             vstd::prelude::proof! {
                 let fb: u64 = self.faulty_bits;
@@ -284,17 +273,16 @@ impl LogWindow {
 
     /// Marks `index` as CTRL `.faulty` (non-truncating, non-voting on uncommitted slots).
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        requires
-            old(self).spec_wf(),
-            (index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures final(self).spec_wf(),
     ))]
     pub fn mark_faulty(&mut self, index: LogIndex) -> bool {
         if index <= self.anchor.index {
             return false;
         }
-        let offset = (index - self.anchor.index - 1) as usize;
-        if offset < self.len && offset < 64 {
+        let diff = index - self.anchor.index - 1;
+        if diff < self.len as u64 && diff < 64 {
+            let offset = diff as usize;
             self.faulty_bits |= 1u64 << offset;
             true
         } else {
@@ -304,17 +292,16 @@ impl LogWindow {
 
     /// Clears the CTRL `.faulty` bit on `index` after hash-verified repair.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        requires
-            old(self).spec_wf(),
-            (index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures final(self).spec_wf(),
     ))]
     pub fn clear_faulty(&mut self, index: LogIndex) -> bool {
         if index <= self.anchor.index {
             return false;
         }
-        let offset = (index - self.anchor.index - 1) as usize;
-        if offset < self.len && offset < 64 {
+        let diff = index - self.anchor.index - 1;
+        if diff < self.len as u64 && diff < 64 {
+            let offset = diff as usize;
             self.faulty_bits &= !(1u64 << offset);
             true
         } else {
@@ -590,9 +577,7 @@ impl LogWindow {
     /// Truncates the final entry ONLY when proven torn at the tail (CTRL `@TruncateTorn`)
     /// or when testing the `NC2` negative-control mutant.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
-        requires
-            old(self).spec_wf(),
-            (new_last_index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures
             final(self).spec_wf(),
             final(self).spec_anchor() == old(self).spec_anchor(),
@@ -611,6 +596,9 @@ impl LogWindow {
             old(self).spec_wave1_clean() ==> final(self).spec_wave1_clean(),
     ))]
     pub fn truncate_tail_to(&mut self, new_last_index: LogIndex) {
+        if new_last_index >= self.last_index() {
+            return;
+        }
         let new_len = if new_last_index < self.anchor.index {
             0usize
         } else {
@@ -656,10 +644,7 @@ impl LogWindow {
     /// or a hash-chain-verified repair of a `.faulty` slot.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            old(self).spec_wf(),
-            (prev_idx as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
-            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures
             final(self).spec_wf(),
             final(self).spec_anchor() == old(self).spec_anchor(),
@@ -808,10 +793,11 @@ impl LogWindow {
             };
         }
 
-        let offset = (entry.index - self.anchor.index - 1) as usize;
-        if offset >= MAX_LOG_WINDOW {
+        let diff = entry.index - self.anchor.index - 1;
+        if diff >= MAX_LOG_WINDOW as u64 {
             return AppendOutcome::WindowFull;
         }
+        let offset = diff as usize;
 
         let mut truncated_conflict = false;
         if offset < self.len {
@@ -880,9 +866,7 @@ impl LogWindow {
     #[allow(clippy::needless_bool)]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (entry.index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int),
+        requires self.spec_wf(),
         ensures
             r ==> entry.index > self.spec_anchor().index && (entry.index - self.spec_anchor().index - 1) < self.spec_len(),
             self.spec_faulty_bits() == 0u64 ==> !r,
@@ -891,10 +875,11 @@ impl LogWindow {
         if !self.is_faulty(entry.index) {
             return false;
         }
-        let offset = (entry.index - self.anchor.index - 1) as usize;
-        if offset >= self.len {
+        let diff = entry.index - self.anchor.index - 1;
+        if diff >= self.len as u64 {
             return false;
         }
+        let offset = diff as usize;
         let existing = self.entries[offset];
         // P0-2: if slot already has a known non-zero term or hash (from intact header /
         // in-memory corruption), reject any mismatched-term or mismatched-hash candidate!
@@ -975,9 +960,7 @@ impl LogWindow {
     /// successor `parent_hash` link.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            old(self).spec_wf(),
-            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures
             final(self).spec_wf(),
             final(self).spec_anchor() == old(self).spec_anchor(),
@@ -1008,9 +991,7 @@ impl LogWindow {
     /// LeaseGuard safety so repaired prior-term slots never retain a stale reboot timestamp).
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            old(self).spec_wf(),
-            (entry.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int),
+        requires old(self).spec_wf(),
         ensures
             final(self).spec_wf(),
             final(self).spec_anchor() == old(self).spec_anchor(),
@@ -1036,9 +1017,7 @@ impl LogWindow {
     #[allow(clippy::if_same_then_else, clippy::needless_bool)]
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         r =>
-        requires
-            self.spec_wf(),
-            (new_anchor.index as int) <= (self.spec_anchor().index as int) + (usize::MAX as int) - 1,
+        requires self.spec_wf(),
         ensures r ==> new_anchor.index > self.spec_anchor().index && (new_anchor.index - self.spec_anchor().index - 1) < self.spec_len(),
     ))]
     pub fn snapshot_compatible_with_suffix(&self, new_anchor: &SnapshotAnchor) -> bool {
@@ -1150,7 +1129,6 @@ impl LogWindow {
             old(self).spec_wf(),
             new_anchor.dedup_ring.spec_wf(),
             new_anchor.index <= u64::MAX - (MAX_LOG_WINDOW as u64),
-            (new_anchor.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int) - 1,
         ensures final(self).spec_wf(),
     ))]
     pub fn install_snapshot(&mut self, new_anchor: SnapshotAnchor, local_now: u64) {
@@ -1163,7 +1141,6 @@ impl LogWindow {
             old(self).spec_wf(),
             new_anchor.dedup_ring.spec_wf(),
             new_anchor.index <= u64::MAX - (MAX_LOG_WINDOW as u64),
-            (new_anchor.index as int) <= (old(self).spec_anchor().index as int) + (usize::MAX as int) - 1,
         ensures final(self).spec_wf(),
     ))]
     pub(crate) fn install_snapshot_inner(
@@ -1211,7 +1188,12 @@ impl LogWindow {
 
         if matches_local || bug_keep_tail {
             // Shift surviving suffix strictly above new_anchor.index in-place (`shift >= 1 => i < src`)
-            let shift = (new_anchor.index - self.anchor.index) as usize;
+            let shift_u64 = new_anchor.index - self.anchor.index;
+            let shift = if shift_u64 >= self.len as u64 {
+                self.len
+            } else {
+                shift_u64 as usize
+            };
             let keep = self.len.saturating_sub(shift);
             let mut new_faulty: u64 = 0;
             let mut i = 0;
@@ -1225,10 +1207,10 @@ impl LogWindow {
                 invariant
                     self.anchor == old(self).anchor,
                     self.len == old(self).len,
-                    self.len <= MAX_LOG_WINDOW,
+                    0 <= shift <= self.len <= MAX_LOG_WINDOW,
                     new_anchor.index > self.anchor.index,
-                    shift as int == new_anchor.index as int - self.anchor.index as int,
-                    keep == if self.len >= shift { self.len - shift } else { 0 },
+                    keep > 0 ==> shift as int == new_anchor.index as int - self.anchor.index as int,
+                    keep == self.len - shift,
                     keep <= self.len <= MAX_LOG_WINDOW,
                     i <= keep,
                     forall|k: int| 0 <= k < i ==> (#[trigger] self.entries[k]).index == (new_anchor.index as int + 1 + k) as u64,

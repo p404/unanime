@@ -4746,3 +4746,144 @@ fn audit_p1_3_out_of_order_wal_ack_and_p1_8_no_pending_send_leak_and_end_lease_m
     assert_eq!(max_node.volatile.staged_term, u64::MAX);
     assert_eq!(max_node.volatile.role, Role::Follower);
 }
+
+#[test]
+fn self_addressed_append_resp_ignored_inside_kernel() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut leader = crash_recover(
+        cfg_for(1, ClockMode::BoundedUncertainty),
+        PersistedState::bootstrap(voters),
+        ClockInterval::exact(10),
+    );
+    leader.persisted.term = 1;
+    leader.persisted.voted_for = 1;
+    leader.volatile.staged_term = 1;
+    leader.volatile.staged_voted_for = 1;
+    leader.volatile.role = Role::Leader;
+    // Stage an unpersisted entry in vol_log (persisted.log still empty, peers[0].match_index == 0).
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    leader.volatile.vol_log.push_new(e1, 10).unwrap();
+    leader.volatile.peers[0].match_index = 0;
+    leader.volatile.peers[1].match_index = 1;
+    leader.volatile.commit_index = 0;
+
+    // A self-addressed AppendResp MUST be ignored inside the kernel itself (Rule P2 defense-in-depth),
+    // preventing both self-match overwrite and premature commit of an unpersisted leader write.
+    let fx_same = step(
+        &mut leader,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::AppendResp {
+                term: 1,
+                success: true,
+                match_idx: 1,
+                conflict_idx: 0,
+                conflict_term: 0,
+            },
+            now: ClockInterval::exact(11),
+        },
+    );
+    assert!(fx_vec(&fx_same).is_empty());
+    assert_eq!(leader.volatile.peers[0].match_index, 0);
+    assert_eq!(leader.volatile.commit_index, 0);
+    assert_eq!(leader.volatile.role, Role::Leader);
+
+    // Higher-term self-addressed AppendResp MUST also be ignored without stepping down.
+    let fx_higher = step(
+        &mut leader,
+        Input::NetRecv {
+            from: 1,
+            msg: NetMsg::AppendResp {
+                term: 99,
+                success: false,
+                match_idx: 0,
+                conflict_idx: 0,
+                conflict_term: 0,
+            },
+            now: ClockInterval::exact(12),
+        },
+    );
+    assert!(fx_vec(&fx_higher).is_empty());
+    assert_eq!(leader.volatile.role, Role::Leader);
+    assert_eq!(leader.volatile.staged_term, 1);
+}
+
+#[test]
+fn sync_persisted_log_detects_same_term_hash_divergence() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let e1_bad = make_entry(1, 2, 0, 1, 1);
+    let e1_good = make_entry(1, 2, 0, 2, 1);
+    assert_ne!(e1_bad.entry_hash, e1_good.entry_hash);
+    let e2_good = make_entry(2, 2, e1_good.entry_hash, 2, 2);
+
+    let mut persisted = PersistedState::bootstrap(voters);
+    persisted.term = 2;
+    persisted.log.push_new(e1_bad, 10).unwrap();
+
+    let mut follower = crash_recover(
+        cfg_for(2, ClockMode::BoundedUncertainty),
+        persisted,
+        ClockInterval::exact(10),
+    );
+    follower.volatile.staged_term = 2;
+    follower.volatile.vol_log = PersistedState::bootstrap(voters).log;
+    follower.volatile.vol_log.push_new(e1_good, 11).unwrap();
+    follower.volatile.vol_log.push_new(e2_good, 12).unwrap();
+
+    let _ = step(
+        &mut follower,
+        Input::PersistAck {
+            persist_id: 1,
+            kind: PersistAckKind::Wal {
+                durable_index: 2,
+                durable_term: 2,
+            },
+            now: ClockInterval::exact(13),
+        },
+    );
+    assert_eq!(follower.persisted.log.last_index(), 2);
+    assert_eq!(follower.persisted.log.hash_of(1), Some(e1_good.entry_hash));
+    assert_eq!(follower.persisted.log.hash_of(2), Some(e2_good.entry_hash));
+}
+
+#[test]
+fn log_window_u64_indices_above_u32_max_do_not_truncate() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut win = PersistedState::bootstrap(voters).log;
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    win.push_new(e1, 10).unwrap();
+    win.push_new(e2, 11).unwrap();
+
+    // Indices whose `(index - anchor.index - 1)` wraps to `0` or `1` when truncated to 32-bit `usize`.
+    let wrap_zero = (u32::MAX as u64) + 2; // diff == 1 << 32
+    let wrap_one = (u32::MAX as u64) + 3; // diff == (1 << 32) + 1
+    for probe in [wrap_zero, wrap_one, u64::MAX] {
+        assert_eq!(win.get(probe), None);
+        assert_eq!(win.term_of(probe), None);
+        assert_eq!(win.hash_of(probe), None);
+        assert_eq!(win.local_ts_of(probe), None);
+        assert_eq!(win.ts_of(probe), None);
+        assert!(!win.is_faulty(probe));
+        assert!(!win.mark_faulty(probe));
+        assert!(!win.clear_faulty(probe));
+    }
+
+    // `truncate_tail_to` with `new_last_index >= last_index()` (including 32-bit wrap boundaries)
+    // MUST be a no-op.
+    win.truncate_tail_to((u32::MAX as u64) + 1);
+    win.truncate_tail_to(u64::MAX);
+    assert_eq!(win.window_len(), 2);
+    assert_eq!(win.get(1), Some(e1));
+    assert_eq!(win.get(2), Some(e2));
+
+    // `install_snapshot` with anchor distance >= 2^32 MUST cleanly discard the stale tail.
+    let mut far_anchor = PersistedState::bootstrap(voters).log.anchor;
+    far_anchor.index = (u32::MAX as u64) + 1;
+    far_anchor.term = 5;
+    far_anchor.entry_hash = 0xDEAD_BEEF;
+    win.install_snapshot(far_anchor, 100);
+    assert_eq!(win.anchor.index, (u32::MAX as u64) + 1);
+    assert_eq!(win.window_len(), 0);
+    assert_eq!(win.get((u32::MAX as u64) + 2), None);
+}

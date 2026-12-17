@@ -2,7 +2,7 @@
 
 ## One-Sentence Claim
 
-On branch `feat/reflex-verus` (commit `0b5ebc1`, branched from `v0.1.2` `683743d`), the Wave 1 core Raft consensus and deferred-persistence slice of `crates/unanime-kernel` — verified in-place across `types.rs`, `messages.rs`, `log_window.rs`, and `machine.rs` and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs` — refines the abstract distributed `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`), proving **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1–P2 / NC1 & NC6)**, and **LeaseGuard Read Safety** for unbounded terms, log lengths, and crash/restart runs, subject only to the host contract in `host-contract.md`.
+On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and deferred-persistence slice of `crates/unanime-kernel` — verified in-place across `types.rs`, `messages.rs`, `log_window.rs`, and `machine.rs` and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs` — refines the abstract distributed `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`), proving **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1–P2 / NC1 & NC6)**, and **LeaseGuard Read Safety** for unbounded terms, log lengths, and crash/restart runs, subject only to the host contract in `host-contract.md`.
 
 ## Component Boundary
 
@@ -30,21 +30,22 @@ On branch `feat/reflex-verus` (commit `0b5ebc1`, branched from `v0.1.2` `683743d
 
 ## Authoritative Verification & Clean-Room VIR AST Audit (`vir-audit.json`)
 
-- **Authoritative Full-Crate Run:** `verify-ikaqn4a6uo307onn` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 16 --threads 16 --memory 12Gi --rlimit 20`)
-- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`598` verified, `0` errors**, `58.856s`)
+- **Authoritative Full-Crate Run:** `verify-fw8eui0fahq75t7m` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 16 --threads 16 --memory 12Gi --rlimit 20`)
+- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`599` verified, `0` errors**, `67.527s`)
+- **Companion Aeneas Lean 4 Verification:** Extraction `verify-jqaf0v2nia4norr0` (`pass`, 3 standard axioms, 0 warnings) + 6-kernel `--paranoid` replay `verify-svsflun7lc2kalfz` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
 - **Digests & Pins:**
-  - `bundle_sha256`: `714976caad0a5173ea04538cfe9d6bfde33ea90265e0ed713c270390357688ba`
-  - `crate_vir_sha256`: `be17d4a747652bf0731b6ddab3fd9567892c816436b5dc4eb0617668c7cf039f`
+  - `bundle_sha256`: `ddfdd4512d924c43e9756ef47ad2e7d245b0120f6770f6bd085afe67f3e59ee3`
+  - `crate_vir_sha256`: `fb813d976ed008c66089dcbdcf4ee62a0aa20e8927ccb84f68faed07769eb609`
   - `verus_version`: `0.2026.12.13.c2ee748` (`rustc 1.100.1`, `Z3 4.16.0`)
   - `reflex_rlib`: `87cd2ec91c2acc8b2a7487c21513dc6640f722ccc07fb6e442669c865795f10a`
   - `reflex_vir`: `e6faa773651ee250585f0346bf479b5ad1a7279423219e258af983d6006ba433`
 
-### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-ikaqn4a6uo307onn`)
+### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-fw8eui0fahq75t7m`)
 
 | Audit Category | Value | Status |
 |---|---|---|
 | `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` | Clean |
-| `crate_functions` (`exec` / `proof` / `spec`) | `866` (`294` / `189` / `383`), `total_vir_functions: 1477` | Full crate |
+| `crate_functions` (`exec` / `proof` / `spec`) | `867` (`295` / `189` / `383`), `total_vir_functions: 1478` | Full crate |
 | `external_body_fns` | `[]` (0) | Clean |
 | `assume_or_admit_fns` | `[]` (0) | Clean |
 | `assume_spec_fns` | `[]` (0) | Clean |
@@ -100,18 +101,18 @@ Maps all 15 abstract state fields of `AbsNodeState` from concrete `NodeState` + 
 
 ## Code Audit Findings Discovered During Verification
 
-Five real edge-case/hardening findings were surfaced in `crates/unanime-kernel` while discharging the Verus proofs (zero production runtime changes were made during this proof; each is tracked below and captured in `host-contract.md`):
+Five edge-case/hardening findings were surfaced in `crates/unanime-kernel` while discharging the `v0.1.3` Verus proofs. All three actionable defense-in-depth findings (#1, #2, #5) have now been **fixed in-kernel** with tightened Verus contracts (zero `usize::MAX` preconditions and no `from != self_id` requirement on `recv_append_resp`), refreshed Aeneas Lean 4 proofs, and regression tests in `crates/unanime-sim/tests/kernel_regressions.rs`:
 
-1. **32-bit `usize` offset truncation in `LogWindow` (`log_window.rs:150`):**
-   - `let offset = (index - self.anchor.index - 1) as usize;` silently truncates if `index - anchor.index - 1 > usize::MAX` on 32-bit targets. Safe on 64-bit targets and whenever `index <= anchor.index + usize::MAX`; enforced as a Verus precondition and tracked in `host-contract.md` (`H9`).
-2. **Missing `from != state.cfg.self_id` guard in `handle_net_append_resp` (`machine.rs:6759`):**
-   - `NetMsg::AppendResp` does not explicitly reject `from == self_id`. Under normal operation verified nodes never send `AppendResp` to themselves and `cnet_ok` forbids forged self-packets, so Rule P2 still holds, but a misbehaving transport delivering a spoofed `from == self_id` packet could advance `match_index[self]` ahead of local WAL durability. Enforced as `from != self_id` precondition on `recv_append_resp`, documented in `host-contract.md` (`H2`), and recommended as a 1-line defense-in-depth guard in `machine.rs`.
-3. **`become_follower` resets `vol_log = persisted.log` without clamping `commit_index` (`machine.rs:2699`):**
-   - When stepping down with `commit_index > persisted.log.len()`, `commit_index` remains above `vol_log.len()` until the follower catches up. Proven **safe** by our proof (`committed_idx_at_or_before` + `lemma_leader_commit_le_len` guarantee any future leader owns all committed indices, and `apply_committed` caps delivery at `min(commit_index, persisted.log.last_index())`). Documented as a subtle verified invariant rather than a bug.
-4. **`emit_or_defer_wal_write` checks `state.persisted.term >= entry.term` rather than `>= state.volatile.staged_term` (`machine.rs:2207`):**
-   - Proven **safe** via `term_epoch` induction (an entry from an older term written while a higher term's HardState is still pending cannot violate Log Matching or Rule P1/P2 because `AppendResp` remains gated behind both `wal_pid` and `min_persisted_term`). Noted as a defense-in-depth hardening candidate.
-5. **`sync_persisted_log_to_wal` / `find_persisted_divergence` compares only `.term` (not `.entry_hash`) and discards `pers_log.push_new` `Result` (`machine.rs:8151, 8355`):**
-   - Safe under CFT Raft (`LogMatching` ensures `(index, term)` uniquely determines `entry_hash`, and `vol_log.len() <= MAX_LOG_WINDOW` guarantees `push_new` succeeds). Encoded as the CFT hash-uniqueness precondition on `recv_append_req` (`H10` in `host-contract.md`); recommended as a defense-in-depth check on `hash_of(i)` for Byzantine/bit-flip resilience.
+1. **FIXED — 32-bit `usize` offset truncation in `LogWindow` (`log_window.rs` & `machine.rs::follower_headroom_blocks_append`):**
+   - Replaced all raw `(index - anchor.index - 1) as usize` casts with `u64` bounds checks before casting (`diff < self.len as u64`, `diff < MAX_LOG_WINDOW as u64`, `new_last_index >= self.last_index()`, and clamped `shift_u64 >= self.len as u64` in `install_snapshot_inner`). Removed all 39 `usize::MAX` Verus preconditions across `log_window.rs`, `machine.rs`, and `reflex_bridge.rs`, and dropped the 32-bit truncation caveat from `host-contract.md` (`H9`). Covered by `log_window_u64_indices_above_u32_max_do_not_truncate`.
+2. **FIXED — Missing `from != state.cfg.self_id` guard in `handle_net_append_resp` (`machine.rs`):**
+   - Added `if from == state.cfg.self_id { return; }` at entry to `handle_net_append_resp` so Rule P2 self-match protection and higher-term loopback rejection are enforced inside `unanime-kernel` itself. Removed `from != self_id` from `VerifiedKernelNode::recv_append_resp` and tightened `host-contract.md` (`H2`). Covered by `self_addressed_append_resp_ignored_inside_kernel`.
+3. **VERIFIED SAFE (by design) — `become_follower` resets `vol_log = persisted.log` without clamping `commit_index` (`machine.rs`):**
+   - When stepping down with `commit_index > persisted.log.len()`, `commit_index` remains above `vol_log.len()` until the follower catches up. Proven **safe** by our proof (`committed_idx_at_or_before` + `lemma_leader_commit_le_len` guarantee any future leader owns all committed indices, and `apply_committed` caps delivery at `min(commit_index, persisted.log.last_index())`).
+4. **VERIFIED SAFE (by design) — `emit_or_defer_wal_write` checks `state.persisted.term >= entry.term` rather than `>= state.volatile.staged_term` (`machine.rs`):**
+   - Proven **safe** via `term_epoch` induction (an entry from an older term written while a higher term's HardState is still pending cannot violate Log Matching or Rule P1/P2 because `AppendResp` remains gated behind both `wal_pid` and `min_persisted_term`).
+5. **FIXED — `sync_persisted_log_to_wal` / `find_persisted_divergence` compared only `.term` and discarded `pers_log.push_new` `Result` (`machine.rs`):**
+   - Added `const fn opt_u128_eq` and updated `find_persisted_divergence` to compare both `term_of` and `hash_of`, updating its Verus postcondition to prove full `(term, entry_hash)` agreement before divergence. Updated `sync_persisted_log_to_wal` to check `match pers_log.push_new(e, local_t) { Ok(_) => {}, Err(_) => { sync_ok = false; } }` (Aeneas-clean, zero custom axioms) instead of `let _ = ...`. Covered by `sync_persisted_log_detects_same_term_hash_divergence`.
 
 ---
 

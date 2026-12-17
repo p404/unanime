@@ -2,6 +2,40 @@
 
 All notable changes to Unanime are documented in this file.
 
+## [0.1.4] - 2026-12-16
+
+### Fixed
+- **Consensus kernel defense-in-depth hardening (`unanime-kernel`):**
+  - Ignored self-addressed `AppendResp` packets (`from == state.cfg.self_id`)
+    inside `handle_net_append_resp`, enforcing Rule P2 self-match protection and
+    higher-term loopback rejection inside the kernel itself and removing the
+    `from != self_id` precondition from `VerifiedKernelNode::recv_append_resp`
+    (closes ReFlex Audit Finding #2).
+  - Updated `find_persisted_divergence` to compare `hash_of` alongside `term_of`
+    (`opt_u128_eq`) and updated `sync_persisted_log_to_wal` to check
+    `pers_log.push_new` errors via explicit `match` rather than discarding the
+    `Result` (closes ReFlex Audit Finding #5).
+  - Replaced all raw `usize` offset casts in `LogWindow` (`log_window.rs`) and
+    `follower_headroom_blocks_append` (`machine.rs`) with `u64` bounds checks
+    prior to casting, eliminating 32-bit `usize` index truncation and removing
+    all 39 `usize::MAX` Verus preconditions across `unanime-kernel` (closes
+    ReFlex Audit Finding #1).
+
+### Changed
+- **Formal verification & regression coverage:**
+  - Re-verified full-crate `unanime-kernel` `0.1.4` under ReFlex / Verus
+    `0.2026.12.13` (`verify-wudq9qc77cwbev1n`: `599/599` verified, `0` errors,
+    `rlimit: 20`, clean-room `vir-audit.json` clean, byte-exact `bundle_sha256`
+    `ae3d0f26f86afa7d9f8052b230540e08a0a61fde157edd4fd0bd592a077423ec`).
+  - Re-extracted Aeneas Lean 4 output (`proofs/lean/extracted/Out.lean`,
+    `verify-jqaf0v2nia4norr0`, 3 standard axioms, 0 warnings) and replayed
+    `proofs/lean/Proofs.lean` across all 6 paranoid Lean kernels
+    (`verify-svsflun7lc2kalfz`).
+  - Added 3 targeted kernel regression tests in
+    `crates/unanime-sim/tests/kernel_regressions.rs` and updated
+    `crates/unanime-kernel/audit-surface.md` and
+    `crates/unanime-kernel/host-contract.md`.
+
 ## [0.1.3] - 2026-12-16
 
 ### Added

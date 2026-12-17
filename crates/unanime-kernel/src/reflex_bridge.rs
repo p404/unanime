@@ -6963,8 +6963,6 @@ impl VerifiedKernelNode {
         requires
             old(self).node_inv(),
             1 <= from as int <= old(self).cluster_n(),
-            from != old(self).spec_state().cfg.self_id,
-            conflict_idx <= usize::MAX as u64,
             old(self).spec_state().volatile.spec_next_persist_id() < u64::MAX - 1,
         ensures
             final(self).node_inv(),
@@ -7029,16 +7027,21 @@ impl VerifiedKernelNode {
             &mut out,
         );
         proof {
-            self.lemma_recv_append_resp_proof(
-                old_st,
-                old_view,
-                from,
-                term,
-                success,
-                match_idx,
-                now,
-                &out,
-            );
+            if from == old_st.cfg.self_id {
+                lemma_grows_refl(self.glog@@);
+                lemma_view_effects_pkts_empty(old_st.cfg.self_id, out.spec_effects());
+            } else {
+                self.lemma_recv_append_resp_proof(
+                    old_st,
+                    old_view,
+                    from,
+                    term,
+                    success,
+                    match_idx,
+                    now,
+                    &out,
+                );
+            }
         }
         out
     }
@@ -8455,12 +8458,10 @@ impl VerifiedKernelNode {
             1 <= from as int <= old(self).cluster_n(),
             from != old(self).spec_state().cfg.self_id,
             old(self).spec_state().volatile.spec_next_persist_id() < u64::MAX - 1,
-            prev_idx <= usize::MAX as u64,
             match entry {
                 None => true,
                 Some(e) =>
                     e.index == prev_idx + 1
-                    && e.index <= usize::MAX as u64
                     && matches!(e.kind, EntryKind::Data | EntryKind::NoOp)
                     && e.ts.earliest <= e.ts.latest
                     && ((e.index as int) <= old(self).spec_state().persisted.log.spec_len()

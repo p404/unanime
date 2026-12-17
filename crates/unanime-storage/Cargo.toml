@@ -1,6 +1,6 @@
 [package]
 name = "unanime-storage"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -13,7 +13,7 @@ readme = "README.md"
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/LICENSE"]
 
 [dependencies]
-unanime-kernel = { version = "0.1.3", path = "../unanime-kernel" }
+unanime-kernel = { version = "0.1.4", path = "../unanime-kernel" }
 
 [dev-dependencies]
 proptest = "1"

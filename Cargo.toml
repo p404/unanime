@@ -1,6 +1,6 @@
 [package]
 name = "unanime"
-version = "0.1.3"
+version = "0.1.4"
 edition = "2024"
 rust-version = "1.100"
 license = "Apache-2.0"
@@ -13,10 +13,10 @@ readme = "README.md"
 include = ["/src/**/*.rs", "/Cargo.toml", "/README.md", "/DESIGN.md", "/LICENSE"]
 
 [dependencies]
-unanime-core = { version = "0.1.3", path = "crates/unanime-core" }
-unanime-kernel = { version = "0.1.3", path = "crates/unanime-kernel" }
-unanime-net = { version = "0.1.3", path = "crates/unanime-net" }
-unanime-storage = { version = "0.1.3", path = "crates/unanime-storage" }
+unanime-core = { version = "0.1.4", path = "crates/unanime-core" }
+unanime-kernel = { version = "0.1.4", path = "crates/unanime-kernel" }
+unanime-net = { version = "0.1.4", path = "crates/unanime-net" }
+unanime-storage = { version = "0.1.4", path = "crates/unanime-storage" }
 
 [lints]
 workspace = true

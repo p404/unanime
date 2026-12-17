@@ -452,6 +452,18 @@ const fn opt_u64_eq(a: Option<u64>, b: Option<u64>) -> bool {
 
 #[inline]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    r => ensures r == (a == b),
+))]
+const fn opt_u128_eq(a: Option<u128>, b: Option<u128>) -> bool {
+    match (a, b) {
+        (Some(x), Some(y)) => x == y,
+        (None, None) => true,
+        _ => false,
+    }
+}
+
+#[inline]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     r => ensures r == matches!(role, Role::Follower | Role::RecoveringHead),
 ))]
 const fn is_follower_or_recovering(role: Role) -> bool {
@@ -778,7 +790,6 @@ pub fn start_pre_vote_canary(state: &mut NodeState, now: ClockInterval) -> StepE
     requires
         ring.spec_wf(),
         log.spec_wf(),
-        upto_index as int <= log.spec_anchor().index as int + usize::MAX as int,
     ensures
         r is Some ==> r.unwrap().spec_wf(),
 ))]
@@ -798,7 +809,6 @@ fn replay_dedup_range(
         invariant
             ring.spec_wf(),
             log.spec_wf(),
-            upto_index as int <= log.spec_anchor().index as int + usize::MAX as int,
             from_index <= idx <= upto_index,
         decreases (if done { 0int } else { (upto_index - idx) as int + 1 }),
     ))]
@@ -827,7 +837,6 @@ fn replay_dedup_range(
         state.persisted.log.spec_wf(),
         state.persisted.log.spec_anchor().dedup_ring.spec_wf(),
         state.volatile.spec_vol_log().spec_wf(),
-        anchor_index <= usize::MAX as u64,
     ensures
         r is Some ==> r.unwrap().dedup_ring.spec_wf(),
 ))]
@@ -1011,9 +1020,7 @@ pub const fn log_at_least_as_up_to_date(t1: Term, i1: LogIndex, t2: Term, i2: Lo
 #[allow(rustdoc::broken_intra_doc_links)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     r =>
-    requires
-        state.volatile.spec_vol_log().spec_wf(),
-        (state.volatile.spec_commit_index() as int) <= (state.volatile.spec_vol_log().spec_anchor().index as int) + (usize::MAX as int),
+    requires state.volatile.spec_vol_log().spec_wf(),
     ensures
         matches!(r, ReadAuth::LocalImmediate { .. }) ==> (
             state.volatile.spec_halted() is None
@@ -2240,7 +2247,6 @@ fn emit_or_defer_wal_write(
     requires
         state.persisted.log.spec_wf(),
         state.volatile.vol_log.spec_wf(),
-        (pw.entry.index as int) <= (state.volatile.vol_log.spec_anchor().index as int) + (usize::MAX as int),
 ))]
 fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     if pw.entry.index <= state.persisted.log.anchor.index {
@@ -2274,9 +2280,6 @@ fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
         old(state).volatile.vol_log.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
         old(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
-        forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
-            (old(state).volatile.spec_pending_wal_writes()[k].entry.index as int)
-                <= (old(state).volatile.vol_log.spec_anchor().index as int) + (usize::MAX as int),
     ensures
         final(state).cfg == old(state).cfg,
         final(state).persisted == old(state).persisted,
@@ -2313,9 +2316,6 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
             state.volatile.spec_same_except_pending_queues(old(state).volatile),
             state.volatile.spec_pending_sends_len() <= old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS,
             state.volatile.pending_wal_writes_len == old_len,
-            forall|k: int| 0 <= k < old_len as int ==>
-                (old(state).volatile.spec_pending_wal_writes()[k].entry.index as int)
-                    <= (old(state).volatile.vol_log.spec_anchor().index as int) + (usize::MAX as int),
             forall|k: int| i as int <= k < old_len as int ==> state.volatile.pending_wal_writes[k] == old(state).volatile.spec_pending_wal_writes()[k],
             forall|k: int| 0 <= k < kept_len as int ==> old(state).volatile.spec_pending_wal_writes().contains(state.volatile.pending_wal_writes[k]),
             forall|k: int| 0 <= k < state.volatile.spec_pending_sends_len() ==>
@@ -2409,9 +2409,6 @@ fn prune_pending_wal_writes(state: &mut NodeState) {
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
         old(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
         old(out).spec_wf(),
-        forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
-            (old(state).volatile.spec_pending_wal_writes()[k].entry.index as int)
-                <= (old(state).volatile.vol_log.spec_anchor().index as int) + (usize::MAX as int),
     ensures
         final(state).cfg == old(state).cfg,
         final(state).persisted == old(state).persisted,
@@ -2463,9 +2460,6 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
             old(out).spec_len() <= out.spec_len(),
             forall|k: int| 0 <= k < old(out).spec_len() ==> out.spec_effects()[k] == old(out).spec_effects()[k],
             forall|k: int| old(out).spec_len() <= k < out.spec_len() ==> out.spec_effects()[k] is PersistWalEntry,
-            forall|k: int| 0 <= k < old_len as int ==>
-                (old(state).volatile.spec_pending_wal_writes()[k].entry.index as int)
-                    <= (old(state).volatile.vol_log.spec_anchor().index as int) + (usize::MAX as int),
             forall|k: int| i as int <= k < old_len as int ==> state.volatile.pending_wal_writes[k] == old(state).volatile.spec_pending_wal_writes()[k],
             forall|k: int| 0 <= k < kept_len as int ==> old(state).volatile.spec_pending_wal_writes().contains(state.volatile.pending_wal_writes[k]),
             forall|k: int| 0 <= k < state.volatile.spec_pending_sends_len() ==>
@@ -4503,9 +4497,13 @@ fn follower_headroom_blocks_append(
     {
         return false;
     }
-    let offset = (entry.index - log.anchor.index - 1) as usize;
+    let diff = entry.index - log.anchor.index - 1;
+    if diff >= MAX_LOG_WINDOW as u64 {
+        return false;
+    }
+    let offset = diff as usize;
     let headroom_floor = MAX_LOG_WINDOW - LOG_WINDOW_CONTROL_HEADROOM;
-    if offset < headroom_floor || offset >= MAX_LOG_WINDOW {
+    if offset < headroom_floor {
         return false;
     }
     let is_last_slot = offset + 1 == MAX_LOG_WINDOW;
@@ -5011,7 +5009,6 @@ pub(crate) fn handle_net_vote_resp(
         forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= old(state).volatile.spec_pending_wal_writes()[k].persist_id < old(state).volatile.next_persist_id,
-        prev_idx <= usize::MAX as u64,
         old(out).spec_wf(),
     ensures
         final(state).cfg == old(state).cfg,
@@ -5615,8 +5612,6 @@ fn handle_net_append_entry_stage_wal(
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= old(state).volatile.spec_pending_wal_writes()[k].persist_id < old(state).volatile.next_persist_id
             && (hs_pid == 0 || old(state).volatile.spec_pending_wal_writes()[k].persist_id != hs_pid),
-        prev_idx <= usize::MAX as u64,
-        e.index <= usize::MAX as u64,
         matches!(e.kind, EntryKind::Data | EntryKind::NoOp),
         old(out).spec_wf(),
     ensures
@@ -6087,10 +6082,9 @@ fn handle_net_append_entry(
         forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= old(state).volatile.spec_pending_wal_writes()[k].persist_id < old(state).volatile.next_persist_id,
-        prev_idx <= usize::MAX as u64,
         match entry {
             None => true,
-            Some(e) => e.index <= usize::MAX as u64 && matches!(e.kind, EntryKind::Data | EntryKind::NoOp),
+            Some(e) => matches!(e.kind, EntryKind::Data | EntryKind::NoOp),
         },
         old(out).spec_wf(),
     ensures
@@ -6645,7 +6639,6 @@ pub(crate) fn handle_net_append_req(
         forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= old(state).volatile.spec_pending_wal_writes()[k].persist_id < old(state).volatile.next_persist_id,
-        conflict_idx <= usize::MAX as u64,
         old(out).spec_wf(),
     ensures
         final(state).cfg == old(state).cfg,
@@ -6671,7 +6664,10 @@ pub(crate) fn handle_net_append_req(
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
-        if term > old(state).volatile.staged_term {
+        if from == old(state).cfg.self_id {
+            *final(state) == *old(state)
+            && final(out).spec_effects() == old(out).spec_effects()
+        } else if term > old(state).volatile.staged_term {
             let pid = old(state).volatile.next_persist_id;
             &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id + 1
             &&& final(state).volatile.role == Role::Follower
@@ -6767,6 +6763,12 @@ pub(crate) fn handle_net_append_resp(
     now: ClockInterval,
     out: &mut StepEffects,
 ) {
+    // Rule P2 defense-in-depth: ignore self-addressed AppendResp inside the kernel itself
+    // so a misbehaving transport can never overwrite `peers[self_id - 1].match_index` or
+    // trigger a spurious higher-term step-down from a loopback packet.
+    if from == state.cfg.self_id {
+        return;
+    }
     if term > state.volatile.staged_term {
         become_follower(state, term, 0, now.earliest);
         let pid = alloc_persist_id(state);
@@ -6901,13 +6903,11 @@ pub(crate) fn handle_net_append_resp(
         match msg {
             NetMsg::VoteReq { .. } => true,
             NetMsg::VoteResp { .. } => true,
-            NetMsg::AppendReq { prev_idx, entry, .. } =>
-                prev_idx <= usize::MAX as u64
-                && match entry {
-                    None => true,
-                    Some(e) => e.index <= usize::MAX as u64 && matches!(e.kind, EntryKind::Data | EntryKind::NoOp),
-                },
-            NetMsg::AppendResp { conflict_idx, .. } => conflict_idx <= usize::MAX as u64,
+            NetMsg::AppendReq { entry, .. } => match entry {
+                None => true,
+                Some(e) => matches!(e.kind, EntryKind::Data | EntryKind::NoOp),
+            },
+            NetMsg::AppendResp { .. } => true,
             _ => false,
         },
     ensures
@@ -7326,7 +7326,10 @@ pub(crate) fn handle_net_append_resp(
             },
             // 4. AppendResp
             NetMsg::AppendResp { term, success, match_idx, .. } => {
-                if term > old(state).volatile.staged_term {
+                if from == old(state).cfg.self_id {
+                    *final(state) == *old(state)
+                    && final(out).spec_effects() == old(out).spec_effects()
+                } else if term > old(state).volatile.staged_term {
                     let pid = old(state).volatile.next_persist_id;
                     &&& final(state).volatile.role == Role::Follower
                     &&& final(state).volatile.staged_term == term
@@ -8136,12 +8139,16 @@ pub(crate) fn handle_persist_ack_hardstate(
     ensures
         match r {
             None => forall|j: int| 0 <= j < scan_limit as int ==>
-                pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term,
+                pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
+                && pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash,
             Some(d) => 1 <= d <= scan_limit
                 && (forall|j: int| 0 <= j < (d - 1) as int ==>
-                    pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term)
-                && pers_log.spec_abs_log()[(d - 1) as int].term
-                    != vol_log.spec_abs_log()[(d - 1) as int].term,
+                    pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
+                    && pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash)
+                && (pers_log.spec_entries()[(d - 1) as int].term
+                    != vol_log.spec_entries()[(d - 1) as int].term
+                    || pers_log.spec_entries()[(d - 1) as int].entry_hash
+                        != vol_log.spec_entries()[(d - 1) as int].entry_hash),
         },
 ))]
 fn find_persisted_divergence(
@@ -8163,7 +8170,8 @@ fn find_persisted_divergence(
             scan_limit <= pers_log.spec_last_index(),
             scan_limit <= vol_log.spec_last_index(),
             forall|j: int| 0 <= j < (scan - 1) as int ==>
-                pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term,
+                pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
+                && pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash,
         invariant_except_break
             1 <= scan <= scan_limit + 1,
             diverge_at is None,
@@ -8171,19 +8179,25 @@ fn find_persisted_divergence(
             match diverge_at {
                 None => scan == scan_limit + 1
                     && (forall|j: int| 0 <= j < scan_limit as int ==>
-                        pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term),
+                        pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
+                        && pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash),
                 Some(d) => 1 <= d <= scan_limit
                     && (forall|j: int| 0 <= j < (d - 1) as int ==>
-                        pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term)
-                    && pers_log.spec_abs_log()[(d - 1) as int].term
-                        != vol_log.spec_abs_log()[(d - 1) as int].term,
+                        pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
+                        && pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash)
+                    && (pers_log.spec_entries()[(d - 1) as int].term
+                        != vol_log.spec_entries()[(d - 1) as int].term
+                        || pers_log.spec_entries()[(d - 1) as int].entry_hash
+                            != vol_log.spec_entries()[(d - 1) as int].entry_hash),
             },
         decreases scan_limit + 1 - scan,
     ))]
     while scan <= scan_limit {
         let pt = pers_log.term_of(scan);
         let vt = vol_log.term_of(scan);
-        if !opt_u64_eq(pt, vt) {
+        let ph = pers_log.hash_of(scan);
+        let vh = vol_log.hash_of(scan);
+        if !opt_u64_eq(pt, vt) || !opt_u128_eq(ph, vh) {
             let is_pending_compatible_repair =
                 if pers_log.is_faulty(scan) && !vol_log.is_faulty(scan) {
                     match vol_log.get(scan) {
@@ -8204,8 +8218,10 @@ fn find_persisted_divergence(
         }
         #[cfg(verus_keep_ghost)]
         vstd::prelude::proof! {
-            assert(pers_log.spec_abs_log()[(scan - 1) as int].term
-                == vol_log.spec_abs_log()[(scan - 1) as int].term);
+            assert(pers_log.spec_entries()[(scan - 1) as int].term
+                == vol_log.spec_entries()[(scan - 1) as int].term);
+            assert(pers_log.spec_entries()[(scan - 1) as int].entry_hash
+                == vol_log.spec_entries()[(scan - 1) as int].entry_hash);
         }
         scan += 1;
     }
@@ -8327,7 +8343,6 @@ vstd::prelude::verus! {
         old(pers_log).spec_wave1_clean(),
         vol_log.spec_wave1_clean(),
         vol_log.spec_anchor() == old(pers_log).spec_anchor(),
-        durable_index <= usize::MAX as u64,
         forall|j: int|
             0 <= j < old(pers_log).spec_len()
             && j < vol_log.spec_len()
@@ -8399,6 +8414,8 @@ fn sync_persisted_log_to_wal(
         let vol_abs = vol_log.spec_abs_log();
         match diverge_at {
             Some(d) => {
+                assert(pers_log.spec_entries()[(d - 1) as int] == old(pers_log).spec_entries()[(d - 1) as int]);
+                assert(p1[(d - 1) as int].term != vol_abs[(d - 1) as int].term);
                 lemma_first_term_diff_unique(p1, vol_abs, 0, scan_limit as nat, (d - 1) as nat);
             }
             None => {
@@ -8410,12 +8427,12 @@ fn sync_persisted_log_to_wal(
         pers_log.truncate_tail_to(d.saturating_sub(1));
     }
     let mut idx = pers_log.last_index().saturating_add(1);
+    let mut sync_ok = true;
     #[cfg(verus_keep_ghost)]
     vstd::prelude::proof! {
         assert forall|j: int| 0 <= j < pers_log.spec_len() && j < target as int implies
             pers_log.spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash by {
             assert(pers_log.spec_entries()[j] == old(pers_log).spec_entries()[j]);
-            assert(pers_log.spec_abs_log()[j].term == vol_log.spec_abs_log()[j].term);
             assert(old(pers_log).spec_entries()[j].term == vol_log.spec_entries()[j].term);
         }
         assert forall|j: int|
@@ -8428,6 +8445,7 @@ fn sync_persisted_log_to_wal(
     }
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         invariant
+            sync_ok,
             pers_log.spec_wave1_clean(),
             vol_log.spec_wave1_clean(),
             pers_log.spec_anchor() == old(pers_log).spec_anchor(),
@@ -8466,7 +8484,7 @@ fn sync_persisted_log_to_wal(
             }),
         decreases (if idx <= target { (target - idx) as int + 1 } else { 0int }),
     ))]
-    while idx <= target {
+    while idx <= target && sync_ok {
         if let Some(e) = vol_log.get(idx) {
             let local_t = vol_log.local_ts_of(idx).unwrap_or(now.earliest);
             #[cfg(verus_keep_ghost)]
@@ -8484,9 +8502,15 @@ fn sync_persisted_log_to_wal(
                 }
                 assert(e.parent_hash == pers_log.spec_last_hash());
             }
-            let _ = pers_log.push_new(e, local_t);
+            match pers_log.push_new(e, local_t) {
+                Ok(_) => {}
+                Err(_) => {
+                    sync_ok = false;
+                }
+            }
             #[cfg(verus_keep_ghost)]
             vstd::prelude::proof! {
+                assert(sync_ok);
                 let p1 = if vol_log.spec_abs_log().len() < old(pers_log).spec_abs_log().len()
                     && durable_index as nat >= vol_log.spec_abs_log().len()
                 {
@@ -8542,7 +8566,6 @@ fn sync_persisted_log_to_wal(
         old(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
         forall|k: int| 0 <= k < old(state).volatile.spec_pending_wal_writes_len() ==>
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
-        durable_index <= usize::MAX as u64,
         forall|j: int|
             0 <= j < old(state).persisted.log.spec_len()
             && j < old(state).volatile.vol_log.spec_len()
@@ -8798,10 +8821,6 @@ pub(crate) fn handle_persist_ack_wal(
             old(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
         old(out).spec_wf(),
         !(kind is Snapshot),
-        match kind {
-            PersistAckKind::Wal { durable_index, .. } => durable_index <= usize::MAX as u64,
-            _ => true,
-        },
         forall|j: int|
             0 <= j < old(state).persisted.log.spec_len()
             && j < old(state).volatile.vol_log.spec_len()
