@@ -228,6 +228,8 @@ pub enum UnanimeLabel {
     },
     /// Follower local WAL `PersistAck`: advances `pers_log`, updates `commit_index`, releases/promotes held `AppendResp`.
     PersistFollowerWal { durable_index: nat, new_commit: nat },
+    /// Stale WAL `PersistAck`: drops held `pending_wal_sends` bound to an obsolete WAL write (P1-4, zero wire sends).
+    DropStaleWal,
     /// Leader receives positive `AppendResp(match_idx >= 1)` and monotonically advances `match_index[from]`.
     RecvAppendResp {
         from: int,
@@ -504,6 +506,76 @@ pub proof fn lemma_first_term_diff_props(
 {
     if start < limit && a[start as int].term == b[start as int].term {
         lemma_first_term_diff_props(a, b, start + 1, limit);
+    }
+}
+
+/// Unconditional properties of `follower_wal_pers_log` (no distributed `term_log` needed):
+/// always has length `>= min(durable_index, vol_log.len())` and agrees in `.term` with `vol_log`
+/// on `0..min(durable_index, vol_log.len())`. Also, when `pers_log` is a prefix of `vol_log`,
+/// it equals `vol_log.take(durable_index)` if `durable_index > pers_log.len()` and `pers_log` otherwise.
+#[verifier::spinoff_prover]
+pub proof fn lemma_follower_wal_pers_log_basic(
+    pers_log: Seq<AbsEntry>,
+    vol_log: Seq<AbsEntry>,
+    durable_index: nat,
+)
+    requires
+        durable_index <= vol_log.len(),
+    ensures
+        ({
+            let res = follower_wal_pers_log(pers_log, vol_log, durable_index);
+            &&& res.len() >= durable_index
+            &&& logs_agree_upto(res, vol_log, durable_index)
+            &&& (pers_log.len() <= vol_log.len()
+                && vol_log.take(pers_log.len() as int) =~= pers_log ==> (
+                    if durable_index > pers_log.len() {
+                        res =~= vol_log.take(durable_index as int)
+                    } else {
+                        res =~= pers_log
+                    }
+                ))
+        }),
+{
+    let p1 = if vol_log.len() < pers_log.len() && durable_index >= vol_log.len() {
+        pers_log.take(vol_log.len() as int)
+    } else {
+        pers_log
+    };
+    let target = min_nat(durable_index, vol_log.len());
+    assert(target == durable_index);
+    let scan_limit = min_nat(p1.len(), target);
+    lemma_first_term_diff_props(p1, vol_log, 0, scan_limit);
+    let d = first_term_diff_from(p1, vol_log, 0, scan_limit);
+    let p2 = if d < scan_limit { p1.take(d as int) } else { p1 };
+    let res = follower_wal_pers_log(pers_log, vol_log, durable_index);
+    assert(res.len() >= durable_index);
+    assert forall|j: int| 0 <= j < durable_index && j < res.len() && j < vol_log.len() implies
+        res[j].term == vol_log[j].term by {
+        if j < p2.len() {
+            assert(res[j] == p2[j]);
+            assert(p2[j] == p1[j]);
+            assert(j < d);
+            assert(p1[j].term == vol_log[j].term);
+        } else {
+            assert(p2.len() < target);
+            assert(res[j] == vol_log[j]);
+        }
+    }
+    if pers_log.len() <= vol_log.len() && vol_log.take(pers_log.len() as int) =~= pers_log {
+        assert(p1 == pers_log);
+        if d < scan_limit {
+            assert(p1[d as int] == vol_log.take(pers_log.len() as int)[d as int]);
+            assert(p1[d as int] == vol_log[d as int]);
+            assert(false);
+        }
+        assert(d == scan_limit);
+        assert(p2 == pers_log);
+        if durable_index > pers_log.len() {
+            assert(res =~= pers_log + vol_log.subrange(pers_log.len() as int, durable_index as int));
+            assert(res =~= vol_log.take(durable_index as int));
+        } else {
+            assert(res =~= pers_log);
+        }
     }
 }
 
@@ -1225,6 +1297,18 @@ pub open spec fn unanime_action_holds(
                 || (s.pending_wal_sends.contains(m) && wal_msg_durable(c.id, s_, m)))
             &&& s_.pending_wal_sends.subset_of(s.pending_wal_sends)
             &&& s_.clock >= s.clock
+        }
+
+        // 10b. DropStaleWal (P1-4: stale WAL PersistAck drops obsolete pending_wal_sends, zero wire sends)
+        UnanimeLabel::DropStaleWal => {
+            &&& sent == Seq::<AbsMsg>::empty()
+            &&& s_.pending_wal_sends.subset_of(s.pending_wal_sends)
+            &&& s_.clock >= s.clock
+            &&& s_ == AbsNodeState {
+                pending_wal_sends: s_.pending_wal_sends,
+                clock: s_.clock,
+                ..s
+            }
         }
 
         // 11. RecvAppendResp
@@ -3230,6 +3314,45 @@ proof fn lemma_frame_node_only(
     }
 }
 
+#[verifier::spinoff_prover]
+proof fn lemma_step_drop_stale_wal(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        unanime_action_holds(
+            UnanimeLabel::DropStaleWal,
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        forall|p: AbsPkt| #[trigger] new_pkts.contains(p) ==>
+            exists|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg,
+        ds_ == unanime_dstep_raw(cfg, ds, i, s_, UnanimeLabel::DropStaleWal, new_pkts),
+    ensures
+        unanime_dinv(cfg, ds_),
+{
+    lemma_empty_pkts_from_empty_sent(i, new_pkts, sent);
+    assert(ds_.net =~= ds.net);
+    assert(ds_.net == ds.net);
+    lemma_frame_node_only(cfg, ds, ds_, i);
+    assert(inv_acked_persistence(cfg, ds_)) by { reveal(inv_acked_persistence); }
+    assert(inv_node_basic(cfg, ds_, i)) by {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
+        assert forall|m: AbsMsg| #[trigger] s_.pending_wal_sends.contains(m) implies
+            ds.nodes[i].pending_wal_sends.contains(m) by {}
+    }
+}
+
 /// Reusable fast frame lemma when ONLY `ds_.net` grew by non-`AppendResp` packets
 /// while `nodes` and all ghost history maps are identical.
 proof fn lemma_frame_net_no_append_resp(
@@ -3774,6 +3897,9 @@ pub proof fn lemma_dstep_ok(
         }
         UnanimeLabel::CheckQuorumStepDown => {
             lemma_step_check_quorum_step_down(cfg, ds, ds_, i, s_, sent, new_pkts);
+        }
+        UnanimeLabel::DropStaleWal => {
+            lemma_step_drop_stale_wal(cfg, ds, ds_, i, s_, sent, new_pkts);
         }
         UnanimeLabel::PersistLeaderWal { durable_index } => {
             lemma_step_persist_leader_wal(cfg, ds, ds_, i, s_, durable_index, sent, new_pkts);
@@ -9346,6 +9472,80 @@ proof fn lemma_advance_commit_inv_net_pkts(
 }
 
 #[verifier::spinoff_prover]
+proof fn lemma_advance_commit_inv_committed(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    t: nat,
+    new_commit: nat,
+    quorum: Set<int>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        is_quorum(quorum, cfg.n),
+        ds.term_log.contains_key(t),
+        ds.term_log[t] == ds.nodes[i].vol_log,
+        1 <= new_commit <= ds.nodes[i].vol_log.len(),
+        ds.nodes[i].vol_log[(new_commit - 1) as int].term == t,
+        ds_.net == ds.net,
+        ds_.term_log == ds.term_log,
+        ds_.term_leader == ds.term_leader,
+        ds_.leader_durable_max == ds.leader_durable_max,
+        ds_.committed == ds.committed.union(committed_prefix(ds.nodes[i].vol_log, new_commit)),
+        ds_.commit_quorums == ds.commit_quorums.insert((t, new_commit), quorum),
+        forall|p: int| #[trigger] quorum.contains(p) ==>
+            durably_acked(ds.net, ds.term_leader, ds.term_log, ds.leader_durable_max, t, new_commit, p),
+        forall|t_hi: nat| t_hi > t && #[trigger] ds.term_log.contains_key(t_hi) ==>
+            term_contains_prefix(ds.term_log, t_hi, t, new_commit),
+    ensures
+        inv_committed(cfg, ds_),
+{
+    let s = ds.nodes[i];
+    reveal(inv_committed);
+    assert forall|idx: nat, e: AbsEntry| #[trigger] ds_.committed.contains((idx, e)) implies
+        exists|t_c: nat, c_idx: nat|
+            ds_.commit_quorums.contains_key((t_c, c_idx))
+            && is_quorum(ds_.commit_quorums[(t_c, c_idx)], cfg.n)
+            && ds_.term_log.contains_key(t_c)
+            && 1 <= idx <= c_idx <= ds_.term_log[t_c].len()
+            && ds_.term_log[t_c][(c_idx - 1) as int].term == t_c
+            && ds_.term_log[t_c][(idx - 1) as int] == e by {
+        if ds.committed.contains((idx, e)) {
+            let (t_c, c_idx) = choose|t_c: nat, c_idx: nat|
+                ds.commit_quorums.contains_key((t_c, c_idx))
+                && is_quorum(ds.commit_quorums[(t_c, c_idx)], cfg.n)
+                && ds.term_log.contains_key(t_c)
+                && 1 <= idx <= c_idx <= ds.term_log[t_c].len()
+                && ds.term_log[t_c][(c_idx - 1) as int].term == t_c
+                && ds.term_log[t_c][(idx - 1) as int] == e;
+            assert(ds_.commit_quorums.contains_key((t_c, c_idx)));
+        } else {
+            lemma_committed_prefix_mem(s.vol_log, new_commit, (idx, e));
+            assert(ds_.commit_quorums.contains_key((t, new_commit)));
+        }
+    }
+    assert forall|t_c: nat, c_idx: nat| #[trigger] ds_.commit_quorums.contains_key((t_c, c_idx)) implies {
+        let q = ds_.commit_quorums[(t_c, c_idx)];
+        &&& is_quorum(q, cfg.n)
+        &&& ds_.term_log.contains_key(t_c)
+        &&& 1 <= c_idx <= ds_.term_log[t_c].len()
+        &&& ds_.term_log[t_c][(c_idx - 1) as int].term == t_c
+        &&& commit_quorum_prefix_in_committed(ds_.committed, ds_.term_log[t_c], c_idx)
+        &&& (forall|p: int| #[trigger] q.contains(p) ==> durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, c_idx, p))
+        &&& (forall|t_hi: nat| t_hi > t_c && #[trigger] ds_.term_log.contains_key(t_hi) ==>
+            term_contains_prefix(ds_.term_log, t_hi, t_c, c_idx))
+    } by {
+        if t_c == t && c_idx == new_commit {
+            lemma_commit_quorum_prefix_intro(ds_.committed, ds_.term_log[t], new_commit);
+        } else {
+            lemma_commit_quorum_prefix_extend(ds.committed, ds_.committed, ds.term_log[t_c], ds_.term_log[t_c], c_idx);
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
 proof fn lemma_step_advance_commit(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -9437,49 +9637,7 @@ proof fn lemma_step_advance_commit(
     assert(inv_cand_req_logs(cfg, ds_)) by { reveal(inv_cand_req_logs); }
     assert(inv_acked_persistence(cfg, ds_)) by { reveal(inv_acked_persistence); }
     assert(inv_vote_preserves_acked(cfg, ds_)) by { reveal(inv_vote_preserves_acked); }
-
-    assert(inv_committed(cfg, ds_)) by {
-        reveal(inv_committed);
-        assert forall|idx: nat, e: AbsEntry| #[trigger] ds_.committed.contains((idx, e)) implies
-            exists|t_c: nat, c_idx: nat|
-                ds_.commit_quorums.contains_key((t_c, c_idx))
-                && is_quorum(ds_.commit_quorums[(t_c, c_idx)], cfg.n)
-                && ds_.term_log.contains_key(t_c)
-                && 1 <= idx <= c_idx <= ds_.term_log[t_c].len()
-                && ds_.term_log[t_c][(c_idx - 1) as int].term == t_c
-                && ds_.term_log[t_c][(idx - 1) as int] == e by {
-            if ds.committed.contains((idx, e)) {
-                let (t_c, c_idx) = choose|t_c: nat, c_idx: nat|
-                    ds.commit_quorums.contains_key((t_c, c_idx))
-                    && is_quorum(ds.commit_quorums[(t_c, c_idx)], cfg.n)
-                    && ds.term_log.contains_key(t_c)
-                    && 1 <= idx <= c_idx <= ds.term_log[t_c].len()
-                    && ds.term_log[t_c][(c_idx - 1) as int].term == t_c
-                    && ds.term_log[t_c][(idx - 1) as int] == e;
-                assert(ds_.commit_quorums.contains_key((t_c, c_idx)));
-            } else {
-                lemma_committed_prefix_mem(s.vol_log, new_commit, (idx, e));
-                assert(ds_.commit_quorums.contains_key((t, new_commit)));
-            }
-        }
-        assert forall|t_c: nat, c_idx: nat| #[trigger] ds_.commit_quorums.contains_key((t_c, c_idx)) implies {
-            let q = ds_.commit_quorums[(t_c, c_idx)];
-            &&& is_quorum(q, cfg.n)
-            &&& ds_.term_log.contains_key(t_c)
-            &&& 1 <= c_idx <= ds_.term_log[t_c].len()
-            &&& ds_.term_log[t_c][(c_idx - 1) as int].term == t_c
-            &&& commit_quorum_prefix_in_committed(ds_.committed, ds_.term_log[t_c], c_idx)
-            &&& (forall|p: int| #[trigger] q.contains(p) ==> durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, c_idx, p))
-            &&& (forall|t_hi: nat| t_hi > t_c && #[trigger] ds_.term_log.contains_key(t_hi) ==>
-                term_contains_prefix(ds_.term_log, t_hi, t_c, c_idx))
-        } by {
-            if t_c == t && c_idx == new_commit {
-                lemma_commit_quorum_prefix_intro(ds_.committed, ds_.term_log[t], new_commit);
-            } else {
-                lemma_commit_quorum_prefix_extend(ds.committed, ds_.committed, ds.term_log[t_c], ds_.term_log[t_c], c_idx);
-            }
-        }
-    }
+    lemma_advance_commit_inv_committed(cfg, ds, ds_, i, t, new_commit, quorum);
 
     assert forall|j: int| 0 <= j < cfg.n implies #[trigger] inv_node_basic(cfg, ds_, j) by {
         assert(inv_node_basic(cfg, ds, j));

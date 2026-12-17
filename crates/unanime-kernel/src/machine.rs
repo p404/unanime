@@ -7647,13 +7647,17 @@ pub(crate) fn handle_net_recv(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
         final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
-            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
+            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
+            && old(state).volatile.spec_pending_wal_writes().contains(final(state).volatile.spec_pending_wal_writes()[k]),
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
@@ -7730,7 +7734,7 @@ pub(crate) fn handle_net_recv(
             ))
         }),
 ))]
-fn handle_persist_ack_hardstate(
+pub(crate) fn handle_persist_ack_hardstate(
     state: &mut NodeState,
     persist_id: PersistId,
     term: Term,
@@ -7889,6 +7893,20 @@ fn find_persisted_divergence(
     diverge_at
 }
 
+#[cfg(verus_keep_ghost)]
+vstd::prelude::verus! {
+    /// Entry-provenance predicate: every entry in `pers` came verbatim from `old_pers` or `old_vol`.
+    pub open(crate) spec fn spec_pers_entries_from(
+        pers: LogWindow,
+        old_pers: LogWindow,
+        old_vol: LogWindow,
+    ) -> bool {
+        forall|j: int| 0 <= j < pers.spec_len() ==>
+            (j < old_pers.spec_len() && (#[trigger] pers.spec_entries()[j]) == old_pers.spec_entries()[j])
+            || (j < old_vol.spec_len() && pers.spec_entries()[j] == old_vol.spec_entries()[j])
+    }
+}
+
 #[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
@@ -7914,6 +7932,7 @@ fn find_persisted_divergence(
             && j < vol_log.spec_len()
             && final(pers_log).spec_entries()[j].term == vol_log.spec_entries()[j].term
             ==> final(pers_log).spec_entries()[j].entry_hash == vol_log.spec_entries()[j].entry_hash,
+        spec_pers_entries_from(*final(pers_log), *old(pers_log), *vol_log),
 ))]
 fn sync_persisted_log_to_wal(
     pers_log: &mut LogWindow,
@@ -8007,6 +8026,9 @@ fn sync_persisted_log_to_wal(
                 && j < vol_log.spec_len()
                 && pers_log.spec_entries()[j].term == vol_log.spec_entries()[j].term
                 ==> (#[trigger] pers_log.spec_entries()[j]).entry_hash == vol_log.spec_entries()[j].entry_hash,
+            forall|j: int| 0 <= j < pers_log.spec_len() ==>
+                (j < old(pers_log).spec_len() && (#[trigger] pers_log.spec_entries()[j]) == old(pers_log).spec_entries()[j])
+                || (j < vol_log.spec_len() && pers_log.spec_entries()[j] == vol_log.spec_entries()[j]),
             ({
                 let p1 = if vol_log.spec_abs_log().len() < old(pers_log).spec_abs_log().len()
                     && durable_index as nat >= vol_log.spec_abs_log().len()
@@ -8123,6 +8145,7 @@ fn sync_persisted_log_to_wal(
             && j < final(state).volatile.vol_log.spec_len()
             && final(state).persisted.log.spec_entries()[j].term == final(state).volatile.vol_log.spec_entries()[j].term
             ==> final(state).persisted.log.spec_entries()[j].entry_hash == final(state).volatile.vol_log.spec_entries()[j].entry_hash,
+        spec_pers_entries_from(final(state).persisted.log, old(state).persisted.log, old(state).volatile.vol_log),
         final(state).volatile.role != Role::RecoveringHead,
         final(state).volatile.role != Role::PreCandidate,
         final(state).volatile.staged_term == old(state).volatile.staged_term,
@@ -8132,11 +8155,15 @@ fn sync_persisted_log_to_wal(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
-        final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        final(state).volatile.spec_pending_wal_writes_len() == old(state).volatile.spec_pending_wal_writes_len(),
+        final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes(),
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
             final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
         final(out).spec_wf(),
@@ -8229,7 +8256,7 @@ fn sync_persisted_log_to_wal(
             }
         }),
 ))]
-fn handle_persist_ack_wal(
+pub(crate) fn handle_persist_ack_wal(
     state: &mut NodeState,
     persist_id: PersistId,
     durable_index: LogIndex,
@@ -8259,8 +8286,14 @@ fn handle_persist_ack_wal(
         durable_index,
         now,
     );
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof_decl! { let ghost synced_pers = state.persisted.log; }
     // P1-3: Recompute RecoveringHead role & lowest faulty slot strictly AFTER WAL sync!
     refresh_recovery_role(state);
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof! {
+        assert(state.persisted.log == synced_pers);
+    }
 
     // P0-6: Release follower AppendResp(ok) ONLY if persisted.term >= msg.term;
     // otherwise clear persist_id=0 so PersistAck(HardState) releases it!
@@ -8323,6 +8356,10 @@ fn handle_persist_ack_wal(
         }
         drain_committed_applies(state, out);
     }
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof! {
+        assert(state.persisted.log == synced_pers);
+    }
 }
 
 #[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
@@ -8363,6 +8400,12 @@ fn handle_persist_ack_wal(
         final(state).volatile.vol_log.spec_wave1_clean(),
         final(state).persisted.log.spec_anchor() == old(state).persisted.log.spec_anchor(),
         final(state).volatile.vol_log.spec_anchor() == old(state).volatile.vol_log.spec_anchor(),
+        forall|j: int|
+            0 <= j < final(state).persisted.log.spec_len()
+            && j < final(state).volatile.vol_log.spec_len()
+            && final(state).persisted.log.spec_entries()[j].term == final(state).volatile.vol_log.spec_entries()[j].term
+            ==> final(state).persisted.log.spec_entries()[j].entry_hash == final(state).volatile.vol_log.spec_entries()[j].entry_hash,
+        spec_pers_entries_from(final(state).persisted.log, old(state).persisted.log, old(state).volatile.vol_log),
         final(state).volatile.role != Role::RecoveringHead,
         final(state).volatile.role != Role::PreCandidate,
         final(state).volatile.staged_term == old(state).volatile.staged_term,
@@ -8372,13 +8415,17 @@ fn handle_persist_ack_wal(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
         final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
-            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64,
+            final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
+            && old(state).volatile.spec_pending_wal_writes().contains(final(state).volatile.spec_pending_wal_writes()[k]),
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
