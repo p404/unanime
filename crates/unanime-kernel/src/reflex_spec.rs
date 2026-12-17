@@ -693,6 +693,7 @@ pub proof fn lemma_logs_agree_upto_eq(
 /// Every message emitted during `PersistHardState` is either a held message in `pending_hs_sends`
 /// whose term is now durable (`s_after.pers_term >= msg_term(m)`) or (when promoting to Leader)
 /// an initial `Heartbeat` from `become_leader`.
+#[verifier::opaque]
 pub open spec fn hs_flush_valid(
     id: int,
     pending_before: Set<AbsMsg>,
@@ -746,6 +747,7 @@ pub open spec fn wal_msg_durable(id: int, s_after: AbsNodeState, m: AbsMsg) -> b
 
 /// Every message emitted during `PersistFollowerWal` was held in `pending_wal_sends`,
 /// has `s_after.pers_term >= term`, and is durably present in `s_after.pers_log`.
+#[verifier::opaque]
 pub open spec fn wal_flush_valid(
     id: int,
     pending_before: Set<AbsMsg>,
@@ -1170,11 +1172,6 @@ pub open spec fn unanime_action_holds(
                         to: from,
                         term,
                     };
-                    let new_commit = if window_full && leader_commit > s.commit_index && prev_durable {
-                        max_nat(s.commit_index, min_nat(leader_commit, prev_idx))
-                    } else {
-                        s.commit_index
-                    };
                     &&& s_.pers_term == s.pers_term
                     &&& s_.pers_voted_for == s.pers_voted_for
                     &&& s_.pers_log == s.pers_log
@@ -1182,7 +1179,9 @@ pub open spec fn unanime_action_holds(
                     &&& s_.vol_voted_for == base_vote
                     &&& s_.vol_log == base_log
                     &&& s_.role == AbsRole::Follower
-                    &&& s_.commit_index == new_commit
+                    &&& (s_.commit_index == s.commit_index
+                        || (window_full && leader_commit > s.commit_index && prev_durable
+                            && s_.commit_index == max_nat(s.commit_index, min_nat(leader_commit, prev_idx))))
                     &&& s_.staged_leader_commit == base_staged
                     &&& s_.match_index == s.match_index
                     &&& s_.votes_granted == base_votes
@@ -1229,12 +1228,12 @@ pub open spec fn unanime_action_holds(
                 };
                 let prev_ok = prev_idx <= s.pers_log.len()
                     && (prev_idx == 0 || s.pers_log[(prev_idx - 1) as int].term == prev_term);
-                let new_commit = if prev_ok && leader_commit > s.commit_index {
+                let accept_commit = if leader_commit > s.commit_index {
                     max_nat(s.commit_index, min_nat(leader_commit, prev_idx))
                 } else {
                     s.commit_index
                 };
-                let resp = if prev_ok && prev_idx >= 1 {
+                let accept_resp = if prev_idx >= 1 {
                     AbsMsg::AppendResp {
                         from: c.id,
                         to: from,
@@ -1248,6 +1247,11 @@ pub open spec fn unanime_action_holds(
                         term,
                     }
                 };
+                let reject_resp = AbsMsg::AppendReject {
+                    from: c.id,
+                    to: from,
+                    term,
+                };
                 &&& s_.pers_term == s.pers_term
                 &&& s_.pers_voted_for == s.pers_voted_for
                 &&& s_.pers_log == s.pers_log
@@ -1255,19 +1259,30 @@ pub open spec fn unanime_action_holds(
                 &&& s_.vol_voted_for == base_vote
                 &&& s_.vol_log == base_log
                 &&& s_.role == AbsRole::Follower
-                &&& s_.commit_index == new_commit
                 &&& s_.staged_leader_commit == base_staged
                 &&& s_.match_index == s.match_index
                 &&& s_.votes_granted == base_votes
                 &&& s_.pending_hs_reqs == base_hs_reqs
                 &&& s_.pending_wal_sends.subset_of(base_wal)
-                &&& if hs_needed {
-                    sent == Seq::<AbsMsg>::empty()
-                    && s_.pending_hs_sends.subset_of(base_hs.insert(resp))
-                } else {
-                    (sent == Seq::<AbsMsg>::empty() || sent == seq![resp])
-                    && s_.pending_hs_sends == base_hs
-                }
+                &&& (
+                    (prev_ok
+                        && s_.commit_index == accept_commit
+                        && if hs_needed {
+                            sent == Seq::<AbsMsg>::empty()
+                            && s_.pending_hs_sends.subset_of(base_hs.insert(accept_resp))
+                        } else {
+                            (sent == Seq::<AbsMsg>::empty() || sent == seq![accept_resp])
+                            && s_.pending_hs_sends == base_hs
+                        })
+                    || (s_.commit_index == s.commit_index
+                        && if hs_needed {
+                            sent == Seq::<AbsMsg>::empty()
+                            && s_.pending_hs_sends.subset_of(base_hs.insert(reject_resp))
+                        } else {
+                            (sent == Seq::<AbsMsg>::empty() || sent == seq![reject_resp])
+                            && s_.pending_hs_sends == base_hs
+                        })
+                )
             }
         }
 
@@ -1491,11 +1506,13 @@ impl LocalInv for UnanimeProto {
                     from,
                     AbsMsg::VoteReq { from, term, last_log_term, last_log_idx },
                 )),
-            UnanimeLabel::RecvVoteResp { from, term, granted } =>
-                exists|to: int| trigger == Some(Entry::<Self>::Recv(
-                    from,
-                    AbsMsg::VoteResp { from, to, term, granted },
-                )),
+            UnanimeLabel::RecvVoteResp { from, term, granted } => match trigger {
+                Some(Entry::<Self>::Recv(
+                    src,
+                    AbsMsg::VoteResp { from: f, term: t, granted: g, .. },
+                )) => src == from && f == from && t == term && g == granted,
+                _ => false,
+            },
             UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, .. } =>
                 trigger == Some(Entry::<Self>::Recv(
                     from,
@@ -1520,16 +1537,20 @@ impl LocalInv for UnanimeProto {
                         leader_commit,
                     },
                 )),
-            UnanimeLabel::RecvAppendResp { from, term, match_idx } =>
-                exists|to: int| trigger == Some(Entry::<Self>::Recv(
-                    from,
-                    AbsMsg::AppendResp { from, to, term, match_idx },
-                )),
-            UnanimeLabel::RecvAppendReject { from, term } =>
-                exists|to: int| trigger == Some(Entry::<Self>::Recv(
-                    from,
-                    AbsMsg::AppendReject { from, to, term },
-                )),
+            UnanimeLabel::RecvAppendResp { from, term, match_idx } => match trigger {
+                Some(Entry::<Self>::Recv(
+                    src,
+                    AbsMsg::AppendResp { from: f, term: t, match_idx: m, .. },
+                )) => src == from && f == from && t == term && m == match_idx,
+                _ => false,
+            },
+            UnanimeLabel::RecvAppendReject { from, term } => match trigger {
+                Some(Entry::<Self>::Recv(
+                    src,
+                    AbsMsg::AppendReject { from: f, term: t, .. },
+                )) => src == from && f == from && t == term,
+                _ => false,
+            },
             _ => trigger == Some(Entry::<Self>::Tick),
         }
     }
@@ -3876,10 +3897,10 @@ pub proof fn lemma_dstep_ok(
             lemma_step_recv_vote_req(cfg, ds, ds_, i, s_, from, term, last_log_term, last_log_idx, grant, rejected_early, sent, new_pkts, rpkt);
         }
         UnanimeLabel::RecvVoteResp { from, term, granted } => {
-            let to = choose|to: int| trig == Some(Entry::<UnanimeProto>::Recv(
-                from,
-                AbsMsg::VoteResp { from, to, term, granted },
-            ));
+            let to = match trig {
+                Some(Entry::<UnanimeProto>::Recv(_, AbsMsg::VoteResp { to, .. })) => to,
+                _ => 0int,
+            };
             let rpkt = AbsPkt {
                 src: from,
                 dst: i,
@@ -3942,10 +3963,10 @@ pub proof fn lemma_dstep_ok(
             lemma_step_persist_follower_wal(cfg, ds, ds_, i, s_, durable_index, new_commit, sent, new_pkts);
         }
         UnanimeLabel::RecvAppendResp { from, term, match_idx } => {
-            let to = choose|to: int| trig == Some(Entry::<UnanimeProto>::Recv(
-                from,
-                AbsMsg::AppendResp { from, to, term, match_idx },
-            ));
+            let to = match trig {
+                Some(Entry::<UnanimeProto>::Recv(_, AbsMsg::AppendResp { to, .. })) => to,
+                _ => 0int,
+            };
             let rpkt = AbsPkt {
                 src: from,
                 dst: i,
@@ -3956,10 +3977,10 @@ pub proof fn lemma_dstep_ok(
             lemma_step_recv_append_resp(cfg, ds, ds_, i, s_, from, to, term, match_idx, sent, new_pkts, rpkt);
         }
         UnanimeLabel::RecvAppendReject { from, term } => {
-            let to = choose|to: int| trig == Some(Entry::<UnanimeProto>::Recv(
-                from,
-                AbsMsg::AppendReject { from, to, term },
-            ));
+            let to = match trig {
+                Some(Entry::<UnanimeProto>::Recv(_, AbsMsg::AppendReject { to, .. })) => to,
+                _ => 0int,
+            };
             let rpkt = AbsPkt {
                 src: from,
                 dst: i,
@@ -3997,6 +4018,131 @@ proof fn lemma_empty_pkts_from_empty_sent(i: int, new_pkts: Set<AbsPkt>, sent: S
         if new_pkts.contains(p) {
             let idx = choose|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg;
             assert(false);
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
+proof fn lemma_start_election_inv_node(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    next_term: nat,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        unanime_action_holds(
+            UnanimeLabel::StartElection { next_term },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        ds_ == unanime_dstep_raw(cfg, ds, i, s_, UnanimeLabel::StartElection { next_term }, new_pkts),
+        ds_.net == ds.net,
+        !ds.term_leader.contains_key(next_term),
+        inv_voted_hist(cfg, ds_),
+        inv_term_logs(cfg, ds_),
+        staged_vote_fresh(ds_, i, next_term, i),
+    ensures
+        forall|j: int| 0 <= j < cfg.n ==> #[trigger] inv_node_basic(cfg, ds_, j),
+{
+    let s = ds.nodes[i];
+    lemma_servers_props(cfg.n);
+    assert(s.pers_term <= s.vol_term < next_term) by {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
+    }
+    assert forall|j: int| 0 <= j < cfg.n implies #[trigger] inv_node_basic(cfg, ds_, j) by {
+        assert(inv_node_basic(cfg, ds, j));
+        reveal(inv_node_basic);
+        if j != i {
+            assert forall|t: nat, v: int| #[trigger] ds_.nodes[j].pending_hs_reqs.contains((t, v))
+                && v != -1 && (t > ds_.nodes[j].pers_term || (t == ds_.nodes[j].pers_term && ds_.nodes[j].pers_voted_for == -1))
+            implies staged_vote_fresh(ds_, j, t, v) by {
+                if t == next_term && v == i {
+                    assert(ds.nodes[i].pers_term >= next_term);
+                }
+                assert(ds_.cand_req_log[(v, t)] == ds.cand_req_log[(v, t)]);
+                lemma_staged_vote_fresh_same_acks(ds, ds_, j, t, v);
+            }
+            if ds_.nodes[j].role == AbsRole::Candidate {
+                assert(ds_.cand_req_log[(j, ds_.nodes[j].vol_term)] == ds.cand_req_log[(j, ds_.nodes[j].vol_term)]);
+                lemma_staged_vote_fresh_same_acks(ds, ds_, j, ds_.nodes[j].vol_term, j);
+            }
+            assert forall|m: AbsMsg| #[trigger] ds_.nodes[j].pending_hs_sends.contains(m)
+            implies match m {
+                AbsMsg::VoteResp { to, term: mt, granted: true, .. } => !(to == i && mt == next_term),
+                _ => true,
+            } by {
+                match m {
+                    AbsMsg::VoteResp { to, term: mt, granted: true, .. } => {
+                        if to == i && mt == next_term {
+                            assert(ds.nodes[i].pers_term >= next_term);
+                        }
+                    }
+                    _ => {}
+                }
+            }
+        } else {
+            assert(s_.vol_log == s.pers_log);
+            if ds_.term_log.contains_key(next_term) {
+                lemma_pers_matches_vol_refl(s_.pers_log, ds_.term_log[next_term]);
+            }
+            assert(s_.pers_term < s_.vol_term);
+            assert(!s_.pending_hs_reqs.contains((next_term, -1int)));
+            assert(!ds_.voted_hist.contains_key((i, next_term))) by { reveal(inv_voted_hist); }
+            assert(s_.votes_granted.subset_of(servers(cfg.n)));
+            if s_.commit_index > 0 {
+                lemma_committed_idx_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, s_.commit_index,
+                );
+            }
+            assert forall|k: int| 0 <= k < s_.commit_index && k < s_.vol_log.len()
+            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
+                lemma_committed_at_or_before_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
+                );
+            }
+            assert forall|k: int| 0 <= k < s_.commit_index && k < s_.pers_log.len()
+            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.pers_log[k]) by {
+                lemma_committed_at_or_before_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
+                );
+            }
+            if s_.staged_leader_commit > 0 {
+                lemma_committed_idx_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, s_.staged_leader_commit,
+                );
+            }
+            assert forall|k: int| 0 <= k < s_.staged_leader_commit && k < s_.vol_log.len()
+            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
+                lemma_committed_at_or_before_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
+                );
+            }
+            assert forall|t: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t, v))
+                && v != -1 && (t > s_.pers_term || (t == s_.pers_term && s_.pers_voted_for == -1))
+            implies staged_vote_fresh(ds_, i, t, v) by {
+                if t == next_term && v == i {
+                    assert(staged_vote_fresh(ds_, i, next_term, i));
+                } else {
+                    assert(s.pending_hs_reqs.contains((t, v)));
+                    assert(t <= s.vol_term < next_term);
+                    assert(ds_.cand_req_log[(v, t)] == ds.cand_req_log[(v, t)]);
+                    lemma_staged_vote_fresh_same_acks(ds, ds_, i, t, v);
+                }
+            }
         }
     }
 }
@@ -4150,93 +4296,7 @@ proof fn lemma_step_start_election(
             assert(s.pers_log.len() >= idx);
         }
     }
-    assert forall|j: int| 0 <= j < cfg.n implies #[trigger] inv_node_basic(cfg, ds_, j) by {
-        assert(inv_node_basic(cfg, ds, j));
-        reveal(inv_node_basic);
-        if j != i {
-            assert forall|t: nat, v: int| #[trigger] ds_.nodes[j].pending_hs_reqs.contains((t, v))
-                && v != -1 && (t > ds_.nodes[j].pers_term || (t == ds_.nodes[j].pers_term && ds_.nodes[j].pers_voted_for == -1))
-            implies staged_vote_fresh(ds_, j, t, v) by {
-                if t == next_term && v == i {
-                    assert(ds.nodes[i].pers_term >= next_term);
-                }
-                assert(ds_.cand_req_log[(v, t)] == ds.cand_req_log[(v, t)]);
-                lemma_staged_vote_fresh_same_acks(ds, ds_, j, t, v);
-            }
-            if ds_.nodes[j].role == AbsRole::Candidate {
-                assert(ds_.cand_req_log[(j, ds_.nodes[j].vol_term)] == ds.cand_req_log[(j, ds_.nodes[j].vol_term)]);
-                lemma_staged_vote_fresh_same_acks(ds, ds_, j, ds_.nodes[j].vol_term, j);
-            }
-            assert forall|m: AbsMsg| #[trigger] ds_.nodes[j].pending_hs_sends.contains(m)
-            implies match m {
-                AbsMsg::VoteResp { to, term: mt, granted: true, .. } => !(to == i && mt == next_term),
-                _ => true,
-            } by {
-                match m {
-                    AbsMsg::VoteResp { to, term: mt, granted: true, .. } => {
-                        if to == i && mt == next_term {
-                            assert(ds.nodes[i].pers_term >= next_term);
-                        }
-                    }
-                    _ => {}
-                }
-            }
-        } else {
-            assert(s_.vol_log == s.pers_log);
-            if ds_.term_log.contains_key(next_term) {
-                lemma_pers_matches_vol_refl(s_.pers_log, ds_.term_log[next_term]);
-            }
-            assert(s_.pers_term < s_.vol_term);
-            assert(!s_.pending_hs_reqs.contains((next_term, -1int)));
-            assert(!ds_.voted_hist.contains_key((i, next_term))) by { reveal(inv_voted_hist); }
-            assert(s_.votes_granted.subset_of(servers(cfg.n)));
-            if s_.commit_index > 0 {
-                lemma_committed_idx_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, s_.commit_index,
-                );
-            }
-            assert forall|k: int| 0 <= k < s_.commit_index && k < s_.vol_log.len()
-            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
-                );
-            }
-            assert forall|k: int| 0 <= k < s_.commit_index && k < s_.pers_log.len()
-            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.pers_log[k]) by {
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
-                );
-            }
-            if s_.staged_leader_commit > 0 {
-                lemma_committed_idx_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, s_.staged_leader_commit,
-                );
-            }
-            assert forall|k: int| 0 <= k < s_.staged_leader_commit && k < s_.vol_log.len()
-            implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
-                );
-            }
-            assert forall|t: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t, v))
-                && v != -1 && (t > s_.pers_term || (t == s_.pers_term && s_.pers_voted_for == -1))
-            implies staged_vote_fresh(ds_, i, t, v) by {
-                if t == next_term && v == i {
-                    assert(staged_vote_fresh(ds_, i, next_term, i));
-                } else {
-                    assert(s.pending_hs_reqs.contains((t, v)));
-                    assert(t <= s.vol_term < next_term);
-                    assert(ds_.cand_req_log[(v, t)] == ds.cand_req_log[(v, t)]);
-                    lemma_staged_vote_fresh_same_acks(ds, ds_, i, t, v);
-                }
-            }
-        }
-    }
+    lemma_start_election_inv_node(cfg, ds, ds_, i, s_, next_term, sent, new_pkts);
 }
 
 proof fn lemma_leader_commit_le_len(
@@ -4404,6 +4464,7 @@ proof fn lemma_persist_hs_no_new_acks_lt_vol(
                     msg: AbsMsg::AppendResp { from: i, to: ds_.term_leader[t_c], term: t_c, match_idx: m },
                 };
                 if new_pkts.contains(ap) {
+                    reveal(hs_flush_valid);
                     let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == ap.msg;
                     assert(s.pending_hs_sends.contains(ap.msg));
                     assert(t_c == s.vol_term);
@@ -4743,6 +4804,198 @@ proof fn lemma_persist_hs_inv_nodes(
 }
 
 #[verifier::spinoff_prover]
+proof fn lemma_persist_hs_inv_net_pkts(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    term: nat,
+    voted_for: int,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        unanime_action_holds(
+            UnanimeLabel::PersistHardState { term, voted_for },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        forall|p: AbsPkt| #[trigger] new_pkts.contains(p) ==>
+            p.src == i && 0 <= p.dst < cfg.n && msg_dst_matches(p.dst, p.msg)
+            && (exists|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg),
+        ds_ == unanime_dstep_raw(cfg, ds, i, s_, UnanimeLabel::PersistHardState { term, voted_for }, new_pkts),
+        inv_voted_hist(cfg, ds_),
+        inv_term_logs(cfg, ds_),
+        inv_cand_req_logs(cfg, ds_),
+        inv_committed(cfg, ds_),
+    ensures
+        inv_net_pkts(cfg, ds_),
+{
+    let s = ds.nodes[i];
+    let promote = s.role == AbsRole::Candidate && s_.pers_term == s.vol_term && is_quorum(s.votes_granted, cfg.n);
+    assert(promote ==> !ds.term_log.contains_key(s_.vol_term)) by {
+        if promote {
+            assert(inv_node_basic(cfg, ds, i));
+            reveal(inv_node_basic);
+            reveal(inv_term_logs);
+        }
+    }
+    assert(forall|t0: nat| ds.term_log.contains_key(t0) ==>
+        ds_.term_log.contains_key(t0) && ds_.term_log[t0] == ds.term_log[t0]) by {
+        reveal(inv_term_logs);
+    }
+    if promote {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
+        if s.commit_index > 0 {
+            lemma_committed_idx_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, s.commit_index,
+            );
+        }
+        lemma_leader_commit_le_len(cfg, ds_, s_.vol_term, s.commit_index);
+    }
+    assert(inv_net_pkts(cfg, ds_)) by {
+        reveal(inv_net_pkts);
+        assert forall|p: AbsPkt| #[trigger] ds_.net.contains(p) implies {
+            &&& 0 <= p.src < cfg.n
+            &&& 0 <= p.dst < cfg.n
+            &&& match p.msg {
+                AbsMsg::VoteReq { from, term: mt, last_log_term, last_log_idx } =>
+                    from == p.src && mt >= 1
+                    && ds_.nodes[from].pers_term >= mt
+                    && ds_.voted_hist.contains_key((from, mt))
+                    && ds_.voted_hist[(from, mt)] == from
+                    && ds_.cand_req_log.contains_key((from, mt))
+                    && last_log_term == log_last_term(ds_.cand_req_log[(from, mt)])
+                    && last_log_idx == log_last_idx(ds_.cand_req_log[(from, mt)]),
+                AbsMsg::VoteResp { from, to, term: mt, granted } =>
+                    from == p.src && to == p.dst
+                    && ds_.nodes[from].pers_term >= mt
+                    && (granted ==> mt >= 1
+                        && ds_.voted_hist.contains_key((from, mt))
+                        && ds_.voted_hist[(from, mt)] == to
+                        && ds_.vote_cand_log.contains_key((from, mt))
+                        && ds_.cand_req_log.contains_key((to, mt))
+                        && ds_.vote_cand_log[(from, mt)] == (
+                            log_last_term(ds_.cand_req_log[(to, mt)]),
+                            log_last_idx(ds_.cand_req_log[(to, mt)]),
+                        )),
+                AbsMsg::AppendReq { from, term: mt, prev_idx, prev_term, idx, entry, leader_commit } =>
+                    from == p.src && mt >= 1
+                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
+                    && ds_.term_log.contains_key(mt)
+                    && idx == prev_idx + 1
+                    && 1 <= idx <= ds_.term_log[mt].len()
+                    && ds_.term_log[mt][(idx - 1) as int] == entry
+                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
+                    && leader_commit <= ds_.term_log[mt].len()
+                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
+                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
+                AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } =>
+                    from == p.src && mt >= 1
+                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
+                    && ds_.term_log.contains_key(mt)
+                    && prev_idx <= ds_.term_log[mt].len()
+                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
+                    && leader_commit <= ds_.term_log[mt].len()
+                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
+                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
+                AbsMsg::AppendResp { from, to, term: mt, match_idx } =>
+                    from == p.src && to == p.dst && mt >= 1
+                    && ds_.nodes[from].pers_term >= mt
+                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
+                    && ds_.term_log.contains_key(mt)
+                    && 1 <= match_idx <= ds_.term_log[mt].len(),
+                AbsMsg::AppendReject { from, to, term: mt } =>
+                    from == p.src && to == p.dst
+                    && ds_.nodes[from].pers_term >= mt,
+            }
+        } by {
+            if ds.net.contains(p) {
+                assert(ds_.nodes[p.src].pers_term >= ds.nodes[p.src].pers_term);
+                match p.msg {
+                    AbsMsg::AppendReq { term: mt, leader_commit, .. }
+                    | AbsMsg::Heartbeat { term: mt, leader_commit, .. } => {
+                        assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
+                        implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
+                            lemma_committed_at_or_before_mono(
+                                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                                mt, mt, (j + 1) as nat, ds.term_log[mt][j],
+                            );
+                        }
+                    }
+                    _ => {}
+                }
+            } else {
+                reveal(hs_flush_valid);
+                assert(inv_node_basic(cfg, ds, i));
+                reveal(inv_node_basic);
+                reveal(inv_voted_hist);
+                assert(new_pkts.contains(p));
+                let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == p.msg;
+                if promote && p.msg is Heartbeat {
+                    match p.msg {
+                        AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } => {
+                            assert(from == i && mt == s_.vol_term && prev_idx == s.pers_log.len()
+                                && prev_term == log_last_term(s.pers_log) && leader_commit == s.commit_index);
+                            assert(ds_.term_log[mt] == s.pers_log);
+                            assert(leader_commit <= ds_.term_log[mt].len());
+                            assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
+                            implies ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
+                                && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
+                                assert(j < s.pers_log.len());
+                                assert(ds_.term_log[mt][j] == s.pers_log[j]);
+                                lemma_committed_at_or_before_mono(
+                                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                                    s.vol_term, mt, (j + 1) as nat, s.pers_log[j],
+                                );
+                            }
+                        }
+                        _ => { assert(false); }
+                    }
+                } else {
+                    assert(s.pending_hs_sends.contains(p.msg));
+                    assert(s_.pers_term >= msg_term(p.msg));
+                    assert(msg_term(p.msg) == s.vol_term);
+                    assert(s_.pers_term == s.vol_term);
+                    match p.msg {
+                        AbsMsg::VoteReq { from, term: mt, .. } => {
+                            assert(from == i && mt == s_.pers_term && s_.pers_voted_for == i);
+                            assert(ds_.voted_hist.contains_key((i, mt)));
+                        }
+                        AbsMsg::VoteResp { from, to, term: mt, granted } => {
+                            assert(from == i && to == p.dst && mt == s_.pers_term);
+                            if granted {
+                                assert(s_.pers_voted_for == to);
+                                assert(ds_.voted_hist.contains_key((i, mt)));
+                                assert(ds_.vote_cand_log.contains_key((i, mt)));
+                            }
+                        }
+                        AbsMsg::AppendResp { from, to, term: mt, match_idx } => {
+                            assert(from == i && to == p.dst && mt == s_.pers_term);
+                            assert(ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to);
+                            assert(ds_.term_log.contains_key(mt) && 1 <= match_idx <= ds_.term_log[mt].len());
+                        }
+                        AbsMsg::AppendReject { from, to, term: mt } => {
+                            assert(from == i && to == p.dst && mt == s_.pers_term);
+                        }
+                        _ => { assert(false); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
 proof fn lemma_step_persist_hardstate(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -4779,6 +5032,7 @@ proof fn lemma_step_persist_hardstate(
     assert(forall|p: AbsPkt| #[trigger] new_pkts.contains(p) && p.msg is AppendResp ==>
         !promote && p.src == i && msg_term(p.msg) == s.vol_term && s_.pers_term == s.vol_term
         && s.pending_hs_sends.contains(p.msg)) by {
+        reveal(hs_flush_valid);
         assert(inv_node_basic(cfg, ds, i));
         reveal(inv_node_basic);
         assert forall|p: AbsPkt| #[trigger] new_pkts.contains(p) && p.msg is AppendResp implies
@@ -5013,147 +5267,7 @@ proof fn lemma_step_persist_hardstate(
     }
 
     // 3. `inv_net_pkts`: every flushed packet was in `s.pending_hs_sends` (or `Heartbeat` on `promote`).
-    assert(inv_net_pkts(cfg, ds_)) by {
-        assert(inv_node_basic(cfg, ds, i));
-        reveal(inv_node_basic);
-        reveal(inv_net_pkts);
-        reveal(inv_voted_hist);
-        if promote {
-            if s.commit_index > 0 {
-                lemma_committed_idx_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, s.commit_index,
-                );
-            }
-            lemma_leader_commit_le_len(cfg, ds_, s_.vol_term, s.commit_index);
-        }
-        assert forall|p: AbsPkt| #[trigger] ds_.net.contains(p) implies {
-            &&& 0 <= p.src < cfg.n
-            &&& 0 <= p.dst < cfg.n
-            &&& match p.msg {
-                AbsMsg::VoteReq { from, term: mt, last_log_term, last_log_idx } =>
-                    from == p.src && mt >= 1
-                    && ds_.nodes[from].pers_term >= mt
-                    && ds_.voted_hist.contains_key((from, mt))
-                    && ds_.voted_hist[(from, mt)] == from
-                    && ds_.cand_req_log.contains_key((from, mt))
-                    && last_log_term == log_last_term(ds_.cand_req_log[(from, mt)])
-                    && last_log_idx == log_last_idx(ds_.cand_req_log[(from, mt)]),
-                AbsMsg::VoteResp { from, to, term: mt, granted } =>
-                    from == p.src && to == p.dst
-                    && ds_.nodes[from].pers_term >= mt
-                    && (granted ==> mt >= 1
-                        && ds_.voted_hist.contains_key((from, mt))
-                        && ds_.voted_hist[(from, mt)] == to
-                        && ds_.vote_cand_log.contains_key((from, mt))
-                        && ds_.cand_req_log.contains_key((to, mt))
-                        && ds_.vote_cand_log[(from, mt)] == (
-                            log_last_term(ds_.cand_req_log[(to, mt)]),
-                            log_last_idx(ds_.cand_req_log[(to, mt)]),
-                        )),
-                AbsMsg::AppendReq { from, term: mt, prev_idx, prev_term, idx, entry, leader_commit } =>
-                    from == p.src && mt >= 1
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
-                    && ds_.term_log.contains_key(mt)
-                    && idx == prev_idx + 1
-                    && 1 <= idx <= ds_.term_log[mt].len()
-                    && ds_.term_log[mt][(idx - 1) as int] == entry
-                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
-                    && leader_commit <= ds_.term_log[mt].len()
-                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
-                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
-                AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } =>
-                    from == p.src && mt >= 1
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == from
-                    && ds_.term_log.contains_key(mt)
-                    && prev_idx <= ds_.term_log[mt].len()
-                    && (prev_idx == 0 || ds_.term_log[mt][(prev_idx - 1) as int].term == prev_term)
-                    && leader_commit <= ds_.term_log[mt].len()
-                    && (forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len() ==>
-                        ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j])),
-                AbsMsg::AppendResp { from, to, term: mt, match_idx } =>
-                    from == p.src && to == p.dst && mt >= 1
-                    && ds_.nodes[from].pers_term >= mt
-                    && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
-                    && ds_.term_log.contains_key(mt)
-                    && 1 <= match_idx <= ds_.term_log[mt].len(),
-                AbsMsg::AppendReject { from, to, term: mt } =>
-                    from == p.src && to == p.dst
-                    && ds_.nodes[from].pers_term >= mt,
-            }
-        } by {
-            if ds.net.contains(p) {
-                assert(ds_.nodes[p.src].pers_term >= ds.nodes[p.src].pers_term);
-                match p.msg {
-                    AbsMsg::AppendReq { term: mt, leader_commit, .. }
-                    | AbsMsg::Heartbeat { term: mt, leader_commit, .. } => {
-                        assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
-                        implies committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
-                            lemma_committed_at_or_before_mono(
-                                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                                mt, mt, (j + 1) as nat, ds.term_log[mt][j],
-                            );
-                        }
-                    }
-                    _ => {}
-                }
-            } else {
-                assert(new_pkts.contains(p));
-                let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == p.msg;
-                if promote && p.msg is Heartbeat {
-                    match p.msg {
-                        AbsMsg::Heartbeat { from, term: mt, prev_idx, prev_term, leader_commit } => {
-                            assert(from == i && mt == s_.vol_term && prev_idx == s.pers_log.len()
-                                && prev_term == log_last_term(s.pers_log) && leader_commit == s.commit_index);
-                            assert(ds_.term_log[mt] == s.pers_log);
-                            assert(leader_commit <= ds_.term_log[mt].len());
-                            assert forall|j: int| 0 <= j < leader_commit && j < ds_.term_log[mt].len()
-                            implies ds_.committed.contains(((j + 1) as nat, ds_.term_log[mt][j]))
-                                && committed_at_or_before(ds_.commit_quorums, ds_.term_log, mt, (j + 1) as nat, ds_.term_log[mt][j]) by {
-                                assert(j < s.pers_log.len());
-                                assert(ds_.term_log[mt][j] == s.pers_log[j]);
-                                lemma_committed_at_or_before_mono(
-                                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                                    s.vol_term, mt, (j + 1) as nat, s.pers_log[j],
-                                );
-                            }
-                        }
-                        _ => { assert(false); }
-                    }
-                } else {
-                    assert(s.pending_hs_sends.contains(p.msg));
-                    assert(s_.pers_term >= msg_term(p.msg));
-                    assert(msg_term(p.msg) == s.vol_term);
-                    assert(s_.pers_term == s.vol_term);
-                    match p.msg {
-                        AbsMsg::VoteReq { from, term: mt, .. } => {
-                            assert(from == i && mt == s_.pers_term && s_.pers_voted_for == i);
-                            assert(ds_.voted_hist.contains_key((i, mt)));
-                        }
-                        AbsMsg::VoteResp { from, to, term: mt, granted } => {
-                            assert(from == i && to == p.dst && mt == s_.pers_term);
-                            if granted {
-                                assert(s_.pers_voted_for == to);
-                                assert(ds_.voted_hist.contains_key((i, mt)));
-                                assert(ds_.vote_cand_log.contains_key((i, mt)));
-                            }
-                        }
-                        AbsMsg::AppendResp { from, to, term: mt, match_idx } => {
-                            assert(from == i && to == p.dst && mt == s_.pers_term);
-                            assert(ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to);
-                            assert(ds_.term_log.contains_key(mt) && 1 <= match_idx <= ds_.term_log[mt].len());
-                        }
-                        AbsMsg::AppendReject { from, to, term: mt } => {
-                            assert(from == i && to == p.dst && mt == s_.pers_term);
-                        }
-                        _ => { assert(false); }
-                    }
-                }
-            }
-        }
-    }
+    lemma_persist_hs_inv_net_pkts(cfg, ds, ds_, i, s_, term, voted_for, sent, new_pkts);
 
     // 4. `inv_acked_persistence` and `inv_node_basic` for all nodes.
     assert(inv_acked_persistence(cfg, ds_)) by {
@@ -7215,7 +7329,7 @@ proof fn lemma_recv_append_req_prev_ok_acked(
 }
 
 #[verifier::spinoff_prover]
-proof fn lemma_recv_append_req_prev_ok_node(
+proof fn lemma_recv_append_req_prev_ok_pending(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
     ds_: UnanimeDState,
@@ -7227,8 +7341,6 @@ proof fn lemma_recv_append_req_prev_ok_node(
     prev_term: nat,
     entry: AbsEntry,
     leader_commit: nat,
-    fast_durable: bool,
-    window_full: bool,
     sent: Seq<AbsMsg>,
 )
     requires
@@ -7242,13 +7354,8 @@ proof fn lemma_recv_append_req_prev_ok_node(
         prev_idx + 1 <= ds.term_log[term].len(),
         ds.term_log[term][prev_idx as int] == entry,
         prev_idx == 0 || ds.term_log[term][(prev_idx - 1) as int].term == prev_term,
-        !window_full,
-        !fast_durable,
-        forall|j: int| 0 <= j < leader_commit && j < ds.term_log[term].len() ==>
-            ds.committed.contains(((j + 1) as nat, ds.term_log[term][j]))
-            && committed_at_or_before(ds.commit_quorums, ds.term_log, term, (j + 1) as nat, ds.term_log[term][j]),
         unanime_action_holds(
-            UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, fast_durable, window_full },
+            UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, fast_durable: false, window_full: false },
             ds.nodes[i],
             s_,
             UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
@@ -7258,15 +7365,7 @@ proof fn lemma_recv_append_req_prev_ok_node(
         ds_.net == ds.net,
         ds_.term_leader == ds.term_leader,
         ds_.term_log == ds.term_log,
-        ds_.term_quorum == ds.term_quorum,
-        ds_.leader_durable_max == ds.leader_durable_max,
-        ds_.voted_hist == ds.voted_hist,
-        ds_.vote_cand_log == ds.vote_cand_log,
         ds_.cand_req_log == ds.cand_req_log,
-        ds_.committed == ds.committed,
-        ds_.commit_quorums == ds.commit_quorums,
-        ds_.term_epoch == ds.term_epoch,
-        ds_.next_epoch == ds.next_epoch,
         ({
             let s = ds.nodes[i];
             let became_f = term > s.vol_term || s.role != AbsRole::Follower;
@@ -7274,10 +7373,41 @@ proof fn lemma_recv_append_req_prev_ok_node(
             prev_idx == 0 || (prev_idx <= base_log.len() && base_log[(prev_idx - 1) as int].term == prev_term)
         }),
         s_.vol_log.take((prev_idx + 1) as int) =~= ds.term_log[term].take((prev_idx + 1) as int),
-        log_refines_term_logs(s_.vol_log, ds.term_log),
-        log_last_term(s_.vol_log) <= term,
     ensures
-        inv_node_basic(cfg, ds_, i),
+        forall|m: AbsMsg| #[trigger] s_.pending_hs_sends.contains(m) ==> match m {
+            AbsMsg::VoteReq { from: rf, term: mt, last_log_term, last_log_idx } =>
+                rf == i && mt == s_.vol_term && mt >= 1 && s_.vol_voted_for == i
+                && ds_.cand_req_log.contains_key((i, mt))
+                && last_log_term == log_last_term(ds_.cand_req_log[(i, mt)])
+                && last_log_idx == log_last_idx(ds_.cand_req_log[(i, mt)]),
+            AbsMsg::VoteResp { from: rf, to, term: mt, granted } =>
+                rf == i && 0 <= to < cfg.n && mt == s_.vol_term
+                && (granted ==> s_.vol_voted_for == to && mt >= 1
+                    && ds_.nodes[to].pers_term >= mt
+                    && ds_.cand_req_log.contains_key((to, mt))),
+            AbsMsg::AppendResp { from: rf, to, term: mt, match_idx } =>
+                rf == i && mt == s_.vol_term && mt >= 1
+                && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
+                && ds_.term_log.contains_key(mt)
+                && 1 <= match_idx <= s_.pers_log.len()
+                && match_idx <= s_.vol_log.len()
+                && match_idx <= ds_.term_log[mt].len()
+                && s_.pers_log.take(match_idx as int) =~= ds_.term_log[mt].take(match_idx as int)
+                && s_.vol_log.take(match_idx as int) =~= ds_.term_log[mt].take(match_idx as int),
+            AbsMsg::AppendReject { from: rf, to, term: mt } =>
+                rf == i && 0 <= to < cfg.n && mt == s_.vol_term,
+            _ => false,
+        },
+        forall|m: AbsMsg| #[trigger] s_.pending_wal_sends.contains(m) ==> match m {
+            AbsMsg::AppendResp { from: rf, to, term: mt, match_idx } =>
+                rf == i && mt == s_.vol_term && mt >= 1
+                && ds_.term_leader.contains_key(mt) && ds_.term_leader[mt] == to
+                && ds_.term_log.contains_key(mt)
+                && 1 <= match_idx <= s_.vol_log.len()
+                && match_idx <= ds_.term_log[mt].len()
+                && s_.vol_log.take(match_idx as int) =~= ds_.term_log[mt].take(match_idx as int),
+            _ => false,
+        },
 {
     let s = ds.nodes[i];
     let term_changed = term > s.vol_term;
@@ -7287,142 +7417,14 @@ proof fn lemma_recv_append_req_prev_ok_node(
     let idx = prev_idx + 1;
     let already_matches = idx <= base_log.len() && base_log[(idx - 1) as int].term == entry.term;
     let new_log = s_.vol_log;
-    let prev_durable = prev_idx <= s.pers_log.len()
-        && (prev_idx == 0 || s.pers_log[(prev_idx - 1) as int].term == prev_term);
     assert(inv_node_basic(cfg, ds, i));
     reveal(inv_node_basic);
     assert(became_f == term_changed) by {
         if !term_changed && s.role != AbsRole::Follower {
-            // Disjoint-term uniqueness: a Candidate or Leader at `term` has `((term - 1) % 7) == i`,
-            // contradicting `from != i` and `ds.term_leader[term] == from`!
             reveal(inv_term_logs);
             assert(((term - 1) as int) % 7 == from);
             assert(((term - 1) as int) % 7 == i);
             assert(false);
-        }
-    }
-    assert(prev_durable ==> s.pers_log.take(prev_idx as int) =~= tlog.take(prev_idx as int)) by {
-        if prev_durable && prev_idx > 0 {
-            let p_j = (prev_idx - 1) as int;
-            assert(s.pers_log[p_j].term == prev_term);
-            assert(tlog[p_j].term == prev_term);
-            assert(s.pers_log.take(p_j + 1) =~= ds.term_log[prev_term].take(p_j + 1));
-            assert(tlog.take(p_j + 1) =~= ds.term_log[prev_term].take(p_j + 1));
-        }
-    }
-    assert(pers_matches_vol_in_term(s_.pers_log, new_log, tlog)) by {
-        reveal(pers_matches_vol_in_term);
-        if became_f {
-            assert(base_log == s.pers_log);
-        }
-        assert forall|k: nat| 1 <= k <= s_.pers_log.len() && k <= tlog.len()
-            && (#[trigger] s_.pers_log.take(k as int)) =~= tlog.take(k as int)
-        implies k <= new_log.len() && new_log.take(k as int) =~= tlog.take(k as int) by {
-            assert(k <= base_log.len() && base_log.take(k as int) =~= tlog.take(k as int));
-            if !already_matches {
-                if idx <= k {
-                    assert(base_log.take(k as int)[(idx - 1) as int] == tlog.take(k as int)[(idx - 1) as int]);
-                    assert(base_log[(idx - 1) as int] == entry);
-                    assert(already_matches);
-                }
-                assert(k <= prev_idx);
-                assert(new_log.take(k as int) =~= tlog.take(k as int));
-            }
-        }
-    }
-    if s_.commit_index > 0 {
-        if s_.commit_index <= s.commit_index {
-            lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, s_.commit_index);
-            lemma_committed_idx_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, s_.commit_index,
-            );
-        } else {
-            assert(prev_durable && s_.commit_index <= leader_commit && s_.commit_index <= prev_idx);
-            lemma_committed_idx_from_entry(
-                ds_.commit_quorums, ds_.term_log, term, s_.commit_index, tlog[(s_.commit_index - 1) as int],
-            );
-        }
-    }
-    assert forall|j: int| 0 <= j < s_.commit_index && j < new_log.len() implies
-        ds_.committed.contains(((j + 1) as nat, new_log[j]))
-        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, new_log[j]) by {
-        if j < s.commit_index {
-            if j < base_log.len() && (already_matches || j < prev_idx) {
-                assert(new_log[j] == base_log[j]);
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (j + 1) as nat, base_log[j],
-                );
-            } else {
-                assert(j < idx);
-                assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
-                assert(new_log[j] == tlog[j]);
-                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, (j + 1) as nat);
-                lemma_committed_idx_matches_term_log(cfg, ds, s.vol_term, term, (j + 1) as nat);
-            }
-        } else {
-            assert(prev_durable && j < leader_commit && j < prev_idx);
-            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
-            assert(new_log[j] == tlog[j]);
-        }
-    }
-    assert forall|j: int| 0 <= j < s_.commit_index && j < s_.pers_log.len() implies
-        ds_.committed.contains(((j + 1) as nat, s_.pers_log[j]))
-        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.pers_log[j]) by {
-        if j < s.commit_index {
-            lemma_committed_at_or_before_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, (j + 1) as nat, s.pers_log[j],
-            );
-        } else {
-            assert(prev_durable && j < leader_commit && j < prev_idx);
-            assert(s.pers_log.take(prev_idx as int)[j] == tlog.take(prev_idx as int)[j]);
-            assert(s_.pers_log[j] == tlog[j]);
-        }
-    }
-    if s_.staged_leader_commit > 0 {
-        if s_.staged_leader_commit <= idx && s_.staged_leader_commit <= leader_commit {
-            lemma_committed_idx_from_entry(
-                ds_.commit_quorums, ds_.term_log, term, s_.staged_leader_commit, tlog[(s_.staged_leader_commit - 1) as int],
-            );
-        } else if became_f {
-            assert(s_.staged_leader_commit == s.commit_index);
-            lemma_committed_idx_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, s_.staged_leader_commit,
-            );
-        } else {
-            assert(s_.staged_leader_commit == s.staged_leader_commit);
-            lemma_committed_idx_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, s_.staged_leader_commit,
-            );
-        }
-    }
-    assert forall|j: int| 0 <= j < s_.staged_leader_commit && j < new_log.len() implies
-        ds_.committed.contains(((j + 1) as nat, new_log[j]))
-        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, new_log[j]) by {
-        if j < idx && j < leader_commit {
-            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
-            assert(new_log[j] == tlog[j]);
-            assert(ds.committed.contains(((j + 1) as nat, tlog[j])));
-        } else if j < base_log.len() && (already_matches || j < prev_idx) {
-            assert(new_log[j] == base_log[j]);
-            lemma_committed_at_or_before_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, (j + 1) as nat, base_log[j],
-            );
-        } else {
-            assert(j < idx);
-            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
-            assert(new_log[j] == tlog[j]);
-            if became_f {
-                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, (j + 1) as nat);
-            } else {
-                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.staged_leader_commit, (j + 1) as nat);
-            }
-            lemma_committed_idx_matches_term_log(cfg, ds, s.vol_term, term, (j + 1) as nat);
         }
     }
     assert forall|m: AbsMsg| #[trigger] s_.pending_hs_sends.contains(m) implies match m {
@@ -7491,8 +7493,403 @@ proof fn lemma_recv_append_req_prev_ok_node(
             _ => {}
         }
     }
+}
+
+#[verifier::spinoff_prover]
+proof fn lemma_recv_append_req_prev_ok_staged(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    from: int,
+    term: nat,
+    prev_idx: nat,
+    prev_term: nat,
+    entry: AbsEntry,
+    leader_commit: nat,
+    sent: Seq<AbsMsg>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        term >= ds.nodes[i].vol_term,
+        term >= 1,
+        ds.term_leader.contains_key(term),
+        ds.term_leader[term] == from,
+        ds.term_log.contains_key(term),
+        prev_idx + 1 <= ds.term_log[term].len(),
+        ds.term_log[term][prev_idx as int] == entry,
+        prev_idx == 0 || ds.term_log[term][(prev_idx - 1) as int].term == prev_term,
+        forall|j: int| 0 <= j < leader_commit && j < ds.term_log[term].len() ==>
+            ds.committed.contains(((j + 1) as nat, ds.term_log[term][j]))
+            && committed_at_or_before(ds.commit_quorums, ds.term_log, term, (j + 1) as nat, ds.term_log[term][j]),
+        unanime_action_holds(
+            UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, fast_durable: false, window_full: false },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        ds_.nodes == ds.nodes.update(i, s_),
+        ds_.term_log == ds.term_log,
+        ds_.committed == ds.committed,
+        ds_.commit_quorums == ds.commit_quorums,
+        ({
+            let s = ds.nodes[i];
+            let became_f = term > s.vol_term || s.role != AbsRole::Follower;
+            let base_log = if became_f { s.pers_log } else { s.vol_log };
+            prev_idx == 0 || (prev_idx <= base_log.len() && base_log[(prev_idx - 1) as int].term == prev_term)
+        }),
+        s_.vol_log.take((prev_idx + 1) as int) =~= ds.term_log[term].take((prev_idx + 1) as int),
+    ensures
+        s_.staged_leader_commit > 0 ==> committed_idx_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, s_.staged_leader_commit),
+        forall|j: int| 0 <= j < s_.staged_leader_commit && j < s_.vol_log.len() ==>
+            ds_.committed.contains(((j + 1) as nat, s_.vol_log[j]))
+            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.vol_log[j]),
+{
+    let s = ds.nodes[i];
+    let term_changed = term > s.vol_term;
+    let became_f = term_changed || s.role != AbsRole::Follower;
+    let base_log = if became_f { s.pers_log } else { s.vol_log };
+    let tlog = ds.term_log[term];
+    let idx = prev_idx + 1;
+    let already_matches = idx <= base_log.len() && base_log[(idx - 1) as int].term == entry.term;
+    let new_log = s_.vol_log;
+    assert(inv_node_basic(cfg, ds, i));
+    reveal(inv_node_basic);
+    if s_.staged_leader_commit > 0 {
+        if s_.staged_leader_commit <= idx && s_.staged_leader_commit <= leader_commit {
+            lemma_committed_idx_from_entry(
+                ds_.commit_quorums, ds_.term_log, term, s_.staged_leader_commit, tlog[(s_.staged_leader_commit - 1) as int],
+            );
+        } else if became_f {
+            assert(s_.staged_leader_commit == s.commit_index);
+            lemma_committed_idx_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, s_.staged_leader_commit,
+            );
+        } else {
+            assert(s_.staged_leader_commit == s.staged_leader_commit);
+            lemma_committed_idx_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, s_.staged_leader_commit,
+            );
+        }
+    }
+    assert forall|j: int| 0 <= j < s_.staged_leader_commit && j < new_log.len() implies
+        ds_.committed.contains(((j + 1) as nat, new_log[j]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, new_log[j]) by {
+        if j < idx && j < leader_commit {
+            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
+            assert(new_log[j] == tlog[j]);
+            assert(ds.committed.contains(((j + 1) as nat, tlog[j])));
+        } else if j < base_log.len() && (already_matches || j < prev_idx) {
+            assert(new_log[j] == base_log[j]);
+            lemma_committed_at_or_before_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, (j + 1) as nat, base_log[j],
+            );
+        } else {
+            assert(j < idx);
+            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
+            assert(new_log[j] == tlog[j]);
+            if became_f {
+                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, (j + 1) as nat);
+            } else {
+                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.staged_leader_commit, (j + 1) as nat);
+            }
+            lemma_committed_idx_matches_term_log(cfg, ds, s.vol_term, term, (j + 1) as nat);
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
+proof fn lemma_recv_append_req_prev_ok_commit(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    from: int,
+    term: nat,
+    prev_idx: nat,
+    prev_term: nat,
+    entry: AbsEntry,
+    leader_commit: nat,
+    sent: Seq<AbsMsg>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        term >= ds.nodes[i].vol_term,
+        term >= 1,
+        ds.term_leader.contains_key(term),
+        ds.term_leader[term] == from,
+        ds.term_log.contains_key(term),
+        prev_idx + 1 <= ds.term_log[term].len(),
+        ds.term_log[term][prev_idx as int] == entry,
+        prev_idx == 0 || ds.term_log[term][(prev_idx - 1) as int].term == prev_term,
+        forall|j: int| 0 <= j < leader_commit && j < ds.term_log[term].len() ==>
+            ds.committed.contains(((j + 1) as nat, ds.term_log[term][j]))
+            && committed_at_or_before(ds.commit_quorums, ds.term_log, term, (j + 1) as nat, ds.term_log[term][j]),
+        unanime_action_holds(
+            UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, fast_durable: false, window_full: false },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        ds_.nodes == ds.nodes.update(i, s_),
+        ds_.term_log == ds.term_log,
+        ds_.committed == ds.committed,
+        ds_.commit_quorums == ds.commit_quorums,
+        ({
+            let s = ds.nodes[i];
+            let became_f = term > s.vol_term || s.role != AbsRole::Follower;
+            let base_log = if became_f { s.pers_log } else { s.vol_log };
+            prev_idx == 0 || (prev_idx <= base_log.len() && base_log[(prev_idx - 1) as int].term == prev_term)
+        }),
+        s_.vol_log.take((prev_idx + 1) as int) =~= ds.term_log[term].take((prev_idx + 1) as int),
+    ensures
+        s_.commit_index > 0 ==> committed_idx_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, s_.commit_index),
+        forall|j: int| 0 <= j < s_.commit_index && j < s_.vol_log.len() ==>
+            ds_.committed.contains(((j + 1) as nat, s_.vol_log[j]))
+            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.vol_log[j]),
+        forall|j: int| 0 <= j < s_.commit_index && j < s_.pers_log.len() ==>
+            ds_.committed.contains(((j + 1) as nat, s_.pers_log[j]))
+            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.pers_log[j]),
+{
+    let s = ds.nodes[i];
+    let term_changed = term > s.vol_term;
+    let became_f = term_changed || s.role != AbsRole::Follower;
+    let base_log = if became_f { s.pers_log } else { s.vol_log };
+    let tlog = ds.term_log[term];
+    let idx = prev_idx + 1;
+    let already_matches = idx <= base_log.len() && base_log[(idx - 1) as int].term == entry.term;
+    let new_log = s_.vol_log;
+    let prev_durable = prev_idx <= s.pers_log.len()
+        && (prev_idx == 0 || s.pers_log[(prev_idx - 1) as int].term == prev_term);
+    assert(inv_node_basic(cfg, ds, i));
+    reveal(inv_node_basic);
+    assert(prev_durable ==> s.pers_log.take(prev_idx as int) =~= tlog.take(prev_idx as int)) by {
+        if prev_durable && prev_idx > 0 {
+            let p_j = (prev_idx - 1) as int;
+            assert(s.pers_log[p_j].term == prev_term);
+            assert(tlog[p_j].term == prev_term);
+            assert(s.pers_log.take(p_j + 1) =~= ds.term_log[prev_term].take(p_j + 1));
+            assert(tlog.take(p_j + 1) =~= ds.term_log[prev_term].take(p_j + 1));
+        }
+    }
+    if s_.commit_index > 0 {
+        if s_.commit_index <= s.commit_index {
+            lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, s_.commit_index);
+            lemma_committed_idx_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, s_.commit_index,
+            );
+        } else {
+            assert(prev_durable && s_.commit_index <= leader_commit && s_.commit_index <= prev_idx);
+            lemma_committed_idx_from_entry(
+                ds_.commit_quorums, ds_.term_log, term, s_.commit_index, tlog[(s_.commit_index - 1) as int],
+            );
+        }
+    }
+    assert forall|j: int| 0 <= j < s_.commit_index && j < new_log.len() implies
+        ds_.committed.contains(((j + 1) as nat, new_log[j]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, new_log[j]) by {
+        if j < s.commit_index {
+            if j < base_log.len() && (already_matches || j < prev_idx) {
+                assert(new_log[j] == base_log[j]);
+                lemma_committed_at_or_before_mono(
+                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                    s.vol_term, s_.vol_term, (j + 1) as nat, base_log[j],
+                );
+            } else {
+                assert(j < idx);
+                assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
+                assert(new_log[j] == tlog[j]);
+                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, (j + 1) as nat);
+                lemma_committed_idx_matches_term_log(cfg, ds, s.vol_term, term, (j + 1) as nat);
+            }
+        } else {
+            assert(prev_durable && j < leader_commit && j < prev_idx);
+            assert(new_log.take(idx as int)[j] == tlog.take(idx as int)[j]);
+            assert(new_log[j] == tlog[j]);
+        }
+    }
+    assert forall|j: int| 0 <= j < s_.commit_index && j < s_.pers_log.len() implies
+        ds_.committed.contains(((j + 1) as nat, s_.pers_log[j]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.pers_log[j]) by {
+        if j < s.commit_index {
+            lemma_committed_at_or_before_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, (j + 1) as nat, s.pers_log[j],
+            );
+        } else {
+            assert(prev_durable && j < leader_commit && j < prev_idx);
+            assert(s.pers_log.take(prev_idx as int)[j] == tlog.take(prev_idx as int)[j]);
+            assert(s_.pers_log[j] == tlog[j]);
+        }
+    }
+}
+
+/// Pure sequence lemma for `pers_matches_vol_in_term` preservation across a single-entry
+/// follower `AppendReq` append/truncate step (zero protocol-invariant quantifiers in scope).
+#[verifier::spinoff_prover]
+proof fn lemma_pers_matches_vol_append_step(
+    pers_log: Seq<AbsEntry>,
+    base_log: Seq<AbsEntry>,
+    new_log: Seq<AbsEntry>,
+    tlog: Seq<AbsEntry>,
+    prev_idx: nat,
+    entry: AbsEntry,
+)
+    requires
+        pers_matches_vol_in_term(pers_log, base_log, tlog),
+        prev_idx + 1 <= tlog.len(),
+        tlog[prev_idx as int] == entry,
+        ({
+            let idx = prev_idx + 1;
+            let already_matches = idx <= base_log.len() && base_log[(idx - 1) as int].term == entry.term;
+            if already_matches {
+                new_log == base_log
+            } else {
+                prev_idx <= base_log.len() && new_log == base_log.take(prev_idx as int).push(entry)
+            }
+        }),
+    ensures
+        pers_matches_vol_in_term(pers_log, new_log, tlog),
+{
+    let idx = prev_idx + 1;
+    let already_matches = idx <= base_log.len() && base_log[(idx - 1) as int].term == entry.term;
+    reveal(pers_matches_vol_in_term);
+    assert forall|k: nat| 1 <= k <= pers_log.len() && k <= tlog.len()
+        && (#[trigger] pers_log.take(k as int)) =~= tlog.take(k as int)
+    implies k <= new_log.len() && new_log.take(k as int) =~= tlog.take(k as int) by {
+        assert(k <= base_log.len() && base_log.take(k as int) =~= tlog.take(k as int));
+        if !already_matches {
+            if idx <= k {
+                assert(base_log.take(k as int)[(idx - 1) as int] == tlog.take(k as int)[(idx - 1) as int]);
+                assert(base_log[(idx - 1) as int] == entry);
+                assert(already_matches);
+            }
+            assert(k <= prev_idx);
+            assert(new_log.take(k as int) =~= base_log.take(k as int));
+            assert(new_log.take(k as int) =~= tlog.take(k as int));
+        }
+    }
+}
+
+#[verifier::spinoff_prover]
+proof fn lemma_recv_append_req_prev_ok_node(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    from: int,
+    term: nat,
+    prev_idx: nat,
+    prev_term: nat,
+    entry: AbsEntry,
+    leader_commit: nat,
+    fast_durable: bool,
+    window_full: bool,
+    sent: Seq<AbsMsg>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        term >= ds.nodes[i].vol_term,
+        term >= 1,
+        ds.term_leader.contains_key(term),
+        ds.term_leader[term] == from,
+        ds.term_log.contains_key(term),
+        prev_idx + 1 <= ds.term_log[term].len(),
+        ds.term_log[term][prev_idx as int] == entry,
+        prev_idx == 0 || ds.term_log[term][(prev_idx - 1) as int].term == prev_term,
+        !window_full,
+        !fast_durable,
+        forall|j: int| 0 <= j < leader_commit && j < ds.term_log[term].len() ==>
+            ds.committed.contains(((j + 1) as nat, ds.term_log[term][j]))
+            && committed_at_or_before(ds.commit_quorums, ds.term_log, term, (j + 1) as nat, ds.term_log[term][j]),
+        unanime_action_holds(
+            UnanimeLabel::RecvAppendReq { from, term, prev_idx, prev_term, entry, leader_commit, fast_durable: false, window_full: false },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        ds_.nodes == ds.nodes.update(i, s_),
+        ds_.net == ds.net,
+        ds_.term_leader == ds.term_leader,
+        ds_.term_log == ds.term_log,
+        ds_.term_quorum == ds.term_quorum,
+        ds_.leader_durable_max == ds.leader_durable_max,
+        ds_.voted_hist == ds.voted_hist,
+        ds_.vote_cand_log == ds.vote_cand_log,
+        ds_.cand_req_log == ds.cand_req_log,
+        ds_.committed == ds.committed,
+        ds_.commit_quorums == ds.commit_quorums,
+        ds_.term_epoch == ds.term_epoch,
+        ds_.next_epoch == ds.next_epoch,
+        ({
+            let s = ds.nodes[i];
+            let became_f = term > s.vol_term || s.role != AbsRole::Follower;
+            let base_log = if became_f { s.pers_log } else { s.vol_log };
+            prev_idx == 0 || (prev_idx <= base_log.len() && base_log[(prev_idx - 1) as int].term == prev_term)
+        }),
+        s_.vol_log.take((prev_idx + 1) as int) =~= ds.term_log[term].take((prev_idx + 1) as int),
+        log_refines_term_logs(s_.vol_log, ds.term_log),
+        log_last_term(s_.vol_log) <= term,
+    ensures
+        inv_node_basic(cfg, ds_, i),
+{
+    lemma_recv_append_req_prev_ok_commit(
+        cfg, ds, ds_, i, s_, from, term, prev_idx, prev_term, entry, leader_commit, sent,
+    );
+    lemma_recv_append_req_prev_ok_staged(
+        cfg, ds, ds_, i, s_, from, term, prev_idx, prev_term, entry, leader_commit, sent,
+    );
+    lemma_recv_append_req_prev_ok_pending(
+        cfg, ds, ds_, i, s_, from, term, prev_idx, prev_term, entry, leader_commit, sent,
+    );
+    let s = ds.nodes[i];
+    let term_changed = term > s.vol_term;
+    let became_f = term_changed || s.role != AbsRole::Follower;
+    let base_log = if became_f { s.pers_log } else { s.vol_log };
+    let tlog = ds.term_log[term];
+    assert(inv_node_basic(cfg, ds, i));
+    reveal(inv_node_basic);
+    if became_f {
+        lemma_pers_matches_vol_refl(s.pers_log, tlog);
+    } else {
+        assert(term == s.vol_term && base_log == s.vol_log);
+    }
+    lemma_pers_matches_vol_append_step(s.pers_log, base_log, s_.vol_log, tlog, prev_idx, entry);
     if !term_changed && s.pers_term < term && s.vol_voted_for != -1 {
         assert(s.pending_hs_reqs.contains((term, s.vol_voted_for)));
+    }
+    assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v)) implies {
+        &&& t0 <= s_.vol_term
+        &&& (v == -1 || (0 <= v < cfg.n))
+        &&& (t0 == s_.vol_term && v != -1 ==> s_.vol_voted_for == v)
+        &&& (v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1)) ==>
+            staged_vote_fresh(ds_, i, t0, v)
+            && (v != i ==> ds_.nodes[v].pers_term >= t0)
+            && (ds_.voted_hist.contains_key((i, t0)) ==> ds_.voted_hist[(i, t0)] == v)
+            && (forall|v2: int| s_.pending_hs_reqs.contains((t0, v2)) && v2 != -1 ==> v2 == v))
+    } by {
+        if v != -1 {
+            assert(s.pending_hs_reqs.contains((t0, v)));
+            if t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1) {
+                lemma_staged_vote_fresh_same_acks(ds, ds_, i, t0, v);
+                assert forall|v2: int| s_.pending_hs_reqs.contains((t0, v2)) && v2 != -1 implies v2 == v by {
+                    assert(s.pending_hs_reqs.contains((t0, v2)));
+                }
+            }
+        }
     }
 }
 
@@ -8068,6 +8465,163 @@ proof fn lemma_step_recv_append_req(
 }
 
 #[verifier::spinoff_prover]
+proof fn lemma_recv_heartbeat_inv_node_basic(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    from: int,
+    term: nat,
+    prev_idx: nat,
+    prev_term: nat,
+    leader_commit: nat,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        term >= ds.nodes[i].vol_term,
+        term >= 1,
+        ds.term_leader.contains_key(term),
+        ds.term_leader[term] == from,
+        ds.term_log.contains_key(term),
+        prev_idx <= ds.term_log[term].len(),
+        prev_idx == 0 || ds.term_log[term][(prev_idx - 1) as int].term == prev_term,
+        forall|j: int| 0 <= j < leader_commit && j < ds.term_log[term].len() ==>
+            ds.committed.contains(((j + 1) as nat, ds.term_log[term][j]))
+            && committed_at_or_before(ds.commit_quorums, ds.term_log, term, (j + 1) as nat, ds.term_log[term][j]),
+        term == ds.nodes[i].vol_term ==> ds.nodes[i].role == AbsRole::Follower,
+        unanime_action_holds(
+            UnanimeLabel::RecvHeartbeat { from, term, prev_idx, prev_term, leader_commit },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        forall|p: AbsPkt| #[trigger] new_pkts.contains(p) ==>
+            p.src == i && 0 <= p.dst < cfg.n && msg_dst_matches(p.dst, p.msg)
+            && (exists|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg)
+            && p.dst == from,
+        ds_ == unanime_dstep_raw(
+            cfg,
+            ds,
+            i,
+            s_,
+            UnanimeLabel::RecvHeartbeat { from, term, prev_idx, prev_term, leader_commit },
+            new_pkts,
+        ),
+        forall|t_c: nat, a_idx: nat, p: int|
+            #![trigger durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, p)]
+            durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, p)
+            && (p != i || t_c != ds.nodes[i].pers_term)
+            ==> durably_acked(ds.net, ds.term_leader, ds.term_log, ds.leader_durable_max, t_c, a_idx, p),
+        ({
+            let s = ds.nodes[i];
+            let prev_ok = prev_idx <= s.pers_log.len()
+                && (prev_idx == 0 || s.pers_log[(prev_idx - 1) as int].term == prev_term);
+            let base_log = if term > s.vol_term { s.pers_log } else { s.vol_log };
+            (prev_ok ==> s.pers_log.take(prev_idx as int) =~= ds.term_log[term].take(prev_idx as int))
+            && (prev_ok && prev_idx >= 1 ==> prev_idx <= base_log.len()
+                && base_log.take(prev_idx as int) =~= ds.term_log[term].take(prev_idx as int))
+        }),
+    ensures
+        inv_node_basic(cfg, ds_, i),
+{
+    let s = ds.nodes[i];
+    let term_changed = term > s.vol_term;
+    let became_f = term_changed || s.role != AbsRole::Follower;
+    let base_log = if became_f { s.pers_log } else { s.vol_log };
+    let hs_needed = term_changed || s.pers_term < term;
+    let prev_ok = prev_idx <= s.pers_log.len()
+        && (prev_idx == 0 || s.pers_log[(prev_idx - 1) as int].term == prev_term);
+    let tlog = ds.term_log[term];
+    assert(inv_node_basic(cfg, ds, i));
+    reveal(inv_node_basic);
+    if became_f {
+        lemma_pers_matches_vol_refl(s_.pers_log, tlog);
+    }
+    if s_.commit_index > 0 {
+        if s_.commit_index <= s.commit_index {
+            lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, s_.commit_index);
+            lemma_committed_idx_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, s_.commit_index,
+            );
+        } else {
+            assert(prev_ok && s_.commit_index <= leader_commit && s_.commit_index <= prev_idx);
+            lemma_committed_idx_from_entry(
+                ds_.commit_quorums, ds_.term_log, term, s_.commit_index, tlog[(s_.commit_index - 1) as int],
+            );
+        }
+    }
+    assert forall|k: int| 0 <= k < s_.commit_index && k < s_.vol_log.len()
+    implies ds_.committed.contains(((k + 1) as nat, s_.vol_log[k]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
+        if k < s.commit_index {
+            lemma_committed_at_or_before_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, (k + 1) as nat, base_log[k],
+            );
+        } else {
+            assert(prev_ok && k < leader_commit && k < prev_idx);
+            assert(prev_idx >= 1);
+            assert(base_log.take(prev_idx as int)[k] == tlog.take(prev_idx as int)[k]);
+            assert(s_.vol_log[k] == tlog[k]);
+        }
+    }
+    assert forall|k: int| 0 <= k < s_.commit_index && k < s_.pers_log.len()
+    implies ds_.committed.contains(((k + 1) as nat, s_.pers_log[k]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.pers_log[k]) by {
+        if k < s.commit_index {
+            lemma_committed_at_or_before_mono(
+                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+                s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
+            );
+        } else {
+            assert(prev_ok && k < leader_commit && k < prev_idx);
+            assert(s.pers_log.take(prev_idx as int)[k] == tlog.take(prev_idx as int)[k]);
+            assert(s_.pers_log[k] == tlog[k]);
+        }
+    }
+    if s_.staged_leader_commit > 0 {
+        lemma_committed_idx_mono(
+            ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+            s.vol_term, s_.vol_term, s_.staged_leader_commit,
+        );
+    }
+    assert forall|k: int| 0 <= k < s_.staged_leader_commit && k < s_.vol_log.len()
+    implies ds_.committed.contains(((k + 1) as nat, s_.vol_log[k]))
+        && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
+        lemma_committed_at_or_before_mono(
+            ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
+            s.vol_term, s_.vol_term, (k + 1) as nat, base_log[k],
+        );
+    }
+    assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v))
+        && v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1))
+    implies staged_vote_fresh(ds_, i, t0, v) by {
+        assert(s.pending_hs_reqs.contains((t0, v)));
+        assert forall|t_c: nat, a_idx: nat|
+            #![trigger durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, i)]
+            t_c < t0 && durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, i)
+        implies durably_acked(ds.net, ds.term_leader, ds.term_log, ds.leader_durable_max, t_c, a_idx, i) by {
+            assert(t_c < t0 <= s.vol_term <= term);
+            if !hs_needed {
+                assert(s.pers_term == term);
+                assert(t_c < s.pers_term);
+            } else {
+                assert(sent == Seq::<AbsMsg>::empty());
+                lemma_empty_pkts_from_empty_sent(i, new_pkts, sent);
+                assert(ds_.net =~= ds.net);
+            }
+        }
+        lemma_staged_vote_fresh_same_acks(ds, ds_, i, t0, v);
+    }
+}
+
+#[verifier::spinoff_prover]
 proof fn lemma_step_recv_heartbeat(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -8252,90 +8806,9 @@ proof fn lemma_step_recv_heartbeat(
             }
         }
     }
-    assert(inv_node_basic(cfg, ds_, i)) by {
-        assert(inv_node_basic(cfg, ds, i));
-        reveal(inv_node_basic);
-        if became_f {
-            lemma_pers_matches_vol_refl(s_.pers_log, tlog);
-        }
-        if s_.commit_index > 0 {
-            if s_.commit_index <= s.commit_index {
-                lemma_committed_idx_le(ds.commit_quorums, ds.term_log, s.vol_term, s.commit_index, s_.commit_index);
-                lemma_committed_idx_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, s_.commit_index,
-                );
-            } else {
-                assert(prev_ok && s_.commit_index <= leader_commit && s_.commit_index <= prev_idx);
-                lemma_committed_idx_from_entry(
-                    ds_.commit_quorums, ds_.term_log, term, s_.commit_index, tlog[(s_.commit_index - 1) as int],
-                );
-            }
-        }
-        assert forall|k: int| 0 <= k < s_.commit_index && k < s_.vol_log.len()
-        implies ds_.committed.contains(((k + 1) as nat, s_.vol_log[k]))
-            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
-            if k < s.commit_index {
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (k + 1) as nat, base_log[k],
-                );
-            } else {
-                assert(prev_ok && k < leader_commit && k < prev_idx);
-                assert(prev_idx >= 1);
-                assert(base_log.take(prev_idx as int)[k] == tlog.take(prev_idx as int)[k]);
-                assert(s_.vol_log[k] == tlog[k]);
-            }
-        }
-        assert forall|k: int| 0 <= k < s_.commit_index && k < s_.pers_log.len()
-        implies ds_.committed.contains(((k + 1) as nat, s_.pers_log[k]))
-            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.pers_log[k]) by {
-            if k < s.commit_index {
-                lemma_committed_at_or_before_mono(
-                    ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                    s.vol_term, s_.vol_term, (k + 1) as nat, s.pers_log[k],
-                );
-            } else {
-                assert(prev_ok && k < leader_commit && k < prev_idx);
-                assert(s.pers_log.take(prev_idx as int)[k] == tlog.take(prev_idx as int)[k]);
-                assert(s_.pers_log[k] == tlog[k]);
-            }
-        }
-        if s_.staged_leader_commit > 0 {
-            lemma_committed_idx_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, s_.staged_leader_commit,
-            );
-        }
-        assert forall|k: int| 0 <= k < s_.staged_leader_commit && k < s_.vol_log.len()
-        implies ds_.committed.contains(((k + 1) as nat, s_.vol_log[k]))
-            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (k + 1) as nat, s_.vol_log[k]) by {
-            lemma_committed_at_or_before_mono(
-                ds.commit_quorums, ds_.commit_quorums, ds.term_log, ds_.term_log,
-                s.vol_term, s_.vol_term, (k + 1) as nat, base_log[k],
-            );
-        }
-        assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v))
-            && v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1))
-        implies staged_vote_fresh(ds_, i, t0, v) by {
-            assert(s.pending_hs_reqs.contains((t0, v)));
-            assert forall|t_c: nat, a_idx: nat|
-                #![trigger durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, i)]
-                t_c < t0 && durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, a_idx, i)
-            implies durably_acked(ds.net, ds.term_leader, ds.term_log, ds.leader_durable_max, t_c, a_idx, i) by {
-                assert(t_c < t0 <= s.vol_term <= term);
-                if !hs_needed {
-                    assert(s.pers_term == term);
-                    assert(t_c < s.pers_term);
-                } else {
-                    assert(sent == Seq::<AbsMsg>::empty());
-                    lemma_empty_pkts_from_empty_sent(i, new_pkts, sent);
-                    assert(ds_.net =~= ds.net);
-                }
-            }
-            lemma_staged_vote_fresh_same_acks(ds, ds_, i, t0, v);
-        }
-    }
+    lemma_recv_heartbeat_inv_node_basic(
+        cfg, ds, ds_, i, s_, from, term, prev_idx, prev_term, leader_commit, sent, new_pkts,
+    );
 }
 
 #[verifier::spinoff_prover]
@@ -8405,6 +8878,7 @@ proof fn lemma_persist_fwal_no_new_acks_lt_vol(
                     msg: AbsMsg::AppendResp { from: i, to: ds_.term_leader[t_c], term: t_c, match_idx: m },
                 };
                 if new_pkts.contains(ap) {
+                    reveal(wal_flush_valid);
                     let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == ap.msg;
                     assert(s.pending_wal_sends.contains(ap.msg));
                     assert(t_c == s.vol_term);
@@ -8481,8 +8955,20 @@ proof fn lemma_persist_fwal_pending_hs_sends(
     let kept_longer = s.pers_log.len() > durable_index
         && !(s.vol_log.len() < s.pers_log.len() && durable_index >= s.vol_log.len())
         && logs_agree_upto(s.pers_log, s.vol_log, durable_index);
-    assert(inv_node_basic(cfg, ds, i));
-    reveal(inv_node_basic);
+    assert(log_refines_term_logs(s_.pers_log, ds.term_log)) by {
+        if !kept_longer {
+            assert(s_.pers_log =~= s.vol_log.take(durable_index as int));
+            assert forall|k: int| 0 <= k < s_.pers_log.len() implies ({
+                let et = (#[trigger] s_.pers_log[k]).term;
+                ds.term_log.contains_key(et)
+                    && (k + 1) <= ds.term_log[et].len()
+                    && s_.pers_log.take(k + 1) =~= ds.term_log[et].take(k + 1)
+            }) by {
+                assert(s_.pers_log[k] == s.vol_log[k]);
+                assert(s_.pers_log.take(k + 1) =~= s.vol_log.take(k + 1));
+            }
+        }
+    }
     assert forall|m: AbsMsg| #[trigger] s_.pending_hs_sends.contains(m) implies match m {
         AbsMsg::VoteReq { from, term, last_log_term, last_log_idx } =>
             from == i && term == s_.vol_term && term >= 1 && s_.vol_voted_for == i
@@ -8507,6 +8993,8 @@ proof fn lemma_persist_fwal_pending_hs_sends(
             from == i && 0 <= to < cfg.n && term == s_.vol_term,
         _ => false,
     } by {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
         if s.pending_hs_sends.contains(m) {
             match m {
                 AbsMsg::AppendResp { term: mt, match_idx, .. } => {
@@ -8538,7 +9026,6 @@ proof fn lemma_persist_fwal_pending_hs_sends(
                         && match_idx <= s.vol_log.len()
                         && s_.pers_log.take(match_idx as int) =~= s.vol_log.take(match_idx as int)) by {
                         reveal(wal_msg_durable);
-                        assert(log_refines_term_logs(s_.pers_log, ds.term_log));
                         lemma_logs_agree_upto_eq(s_.pers_log, s.vol_log, match_idx, ds.term_log);
                     }
                     assert(s.vol_log.take(match_idx as int) =~= ds.term_log[mt].take(match_idx as int));
@@ -8909,6 +9396,7 @@ proof fn lemma_persist_fwal_inv_acked(
         inv_acked_persistence(cfg, ds_),
 {
     let s = ds.nodes[i];
+    reveal(wal_flush_valid);
     assert(log_refines_term_logs(s.vol_log, ds.term_log)
         && log_refines_term_logs(s.pers_log, ds.term_log)
         && log_last_term(s.vol_log) <= s.vol_term) by {
@@ -8972,6 +9460,7 @@ proof fn lemma_persist_fwal_inv_acked(
             };
             assert(new_pkts.contains(ap));
             assert(p == i && t_c == s.pers_term && t_c == s.vol_term);
+            reveal(wal_flush_valid);
             let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == ap.msg;
             assert(s.pending_wal_sends.contains(ap.msg));
             reveal(wal_msg_durable);
@@ -9025,6 +9514,7 @@ proof fn lemma_step_persist_follower_wal(
         unanime_dinv(cfg, ds_),
 {
     let s = ds.nodes[i];
+    reveal(wal_flush_valid);
     assert(log_refines_term_logs(s.vol_log, ds.term_log)
         && log_refines_term_logs(s.pers_log, ds.term_log)
         && log_last_term(s.vol_log) <= s.vol_term) by {
@@ -9149,6 +9639,7 @@ proof fn lemma_step_persist_follower_wal(
                     msg: AbsMsg::AppendResp { from: p, to: ds_.term_leader[t_c], term: t_c, match_idx: m },
                 };
                 if new_pkts.contains(ap) {
+                    reveal(wal_flush_valid);
                     let k_idx = choose|k_idx: int| 0 <= k_idx < sent.len() && sent[k_idx] == ap.msg;
                     assert(s.pending_wal_sends.contains(ap.msg));
                     assert(p == i && t_c == s.pers_term);

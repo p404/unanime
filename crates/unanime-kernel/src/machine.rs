@@ -4580,6 +4580,8 @@ fn follower_headroom_blocks_append(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -4606,6 +4608,7 @@ fn follower_headroom_blocks_append(
                 || term < old(state).volatile.staged_term;
             if early_reject {
                 *final(state) == *old(state)
+                && final(out).spec_len() <= old(out).spec_len() + 1
                 && (forall|k: int| old(out).spec_len() <= k < final(out).spec_len() ==>
                     !old(state).volatile.removal_latch
                     && old(state).persisted.term >= term
@@ -4637,6 +4640,12 @@ fn follower_headroom_blocks_append(
                     voter_clock: old(state).volatile.observed_max_clock,
                 };
                 let base_sends = if term_changed { Seq::<PendingSend>::empty() } else { old(state).volatile.spec_pending_sends() };
+                &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id + 1
+                &&& final(state).volatile.spec_pending_wal_writes() == (if term_changed {
+                    Seq::<PendingWalWrite>::empty()
+                } else {
+                    old(state).volatile.spec_pending_wal_writes()
+                })
                 &&& final(state).volatile.role == (if term_changed { Role::Follower } else { old(state).volatile.role })
                 &&& final(state).volatile.staged_term == term
                 &&& final(state).volatile.staged_voted_for == new_vote
@@ -4656,6 +4665,8 @@ fn follower_headroom_blocks_append(
                         is_control: true,
                         msg: resp,
                     }))
+                &&& (!term_changed ==> forall|k: int| 0 <= k < old(state).volatile.spec_pending_sends_len() ==>
+                    final(state).volatile.spec_pending_sends().contains(old(state).volatile.spec_pending_sends()[k]))
                 &&& (forall|k: int| old(out).spec_len() <= k < final(out).spec_len() ==>
                     (#[trigger] final(out).spec_effects()[k]) == (Effect::PersistHardState {
                         persist_id: pid,
@@ -4665,7 +4676,7 @@ fn follower_headroom_blocks_append(
             }
         }),
 ))]
-fn handle_net_vote_req(
+pub(crate) fn handle_net_vote_req(
     state: &mut NodeState,
     from: NodeId,
     term: Term,
@@ -4733,7 +4744,13 @@ fn handle_net_vote_req(
         } else {
             old(state).volatile.spec_pending_sends()
         };
+        let base_wal = if term > old(state).volatile.staged_term {
+            Seq::<PendingWalWrite>::empty()
+        } else {
+            old(state).volatile.spec_pending_wal_writes()
+        };
         assert(state.volatile.spec_pending_sends() =~= base_sends);
+        assert(state.volatile.spec_pending_wal_writes() =~= base_wal);
         assert forall|k: int| 0 <= k < state.volatile.spec_pending_wal_writes_len() implies
             state.volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= state.volatile.spec_pending_wal_writes()[k].persist_id < state.volatile.next_persist_id by {
@@ -4760,6 +4777,15 @@ fn handle_net_vote_req(
             voter_clock: state.volatile.observed_max_clock,
         },
     );
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof! {
+        if !(term > old(state).volatile.staged_term) {
+            assert forall|k: int| 0 <= k < old(state).volatile.spec_pending_sends_len() implies
+                state.volatile.spec_pending_sends().contains(old(state).volatile.spec_pending_sends()[k]) by {
+                assert(state.volatile.spec_pending_sends()[k] == old(state).volatile.spec_pending_sends()[k]);
+            }
+        }
+    }
 
     // Note: HandleVoteReq trace is emitted at atomic PersistAck(HardState)
     // when VoteResp leaves, matching UnanimeBase.tla 1-to-1.
@@ -4801,6 +4827,8 @@ fn handle_net_vote_req(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock >= old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -4815,6 +4843,7 @@ fn handle_net_vote_req(
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
         if term > old(state).volatile.staged_term {
             let pid = old(state).volatile.next_persist_id;
+            &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id + 1
             &&& final(state).volatile.role == Role::Follower
             &&& final(state).volatile.staged_term == term
             &&& final(state).volatile.staged_voted_for == 0
@@ -4837,6 +4866,7 @@ fn handle_net_vote_req(
             let new_votes = old(state).volatile.votes_granted.spec_insert(from);
             let promote = old(state).volatile.vol_log.spec_anchor().membership.spec_is_quorum(new_votes)
                 && old(state).persisted.term == old(state).volatile.staged_term;
+            &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
             &&& final(state).volatile.staged_term == old(state).volatile.staged_term
             &&& final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for
             &&& final(state).volatile.votes_granted == new_votes
@@ -4847,6 +4877,7 @@ fn handle_net_vote_req(
                 && final(state).volatile.vol_log == old(state).volatile.vol_log
                 && final(state).volatile.spec_staged_leader_commit() == old(state).volatile.spec_staged_leader_commit()
                 && final(state).volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends()
+                && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
                 && (forall|k: int| 0 <= k < MAX_PEERS as int ==>
                     final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index)
                 && final(out).spec_effects() == old(out).spec_effects()
@@ -4858,6 +4889,11 @@ fn handle_net_vote_req(
                 && final(state).volatile.spec_pending_wal_writes_len() == 0
                 && (forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
                     old(state).volatile.spec_pending_sends().contains(final(state).volatile.spec_pending_sends()[k]))
+                && spec_preserves_non_wal_sends(
+                    old(state).volatile.spec_pending_sends(),
+                    old(state).volatile.spec_pending_wal_writes(),
+                    final(state).volatile.spec_pending_sends(),
+                )
                 && (forall|k: int| 0 <= k < MAX_PEERS as int ==>
                     final(state).volatile.peers[k].match_index == (if k + 1 == old(state).cfg.self_id as int {
                         old(state).persisted.log.spec_last_index()
@@ -4880,7 +4916,8 @@ fn handle_net_vote_req(
                 })
             ))
         } else {
-            final(state).volatile.role == old(state).volatile.role
+            final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+            && final(state).volatile.role == old(state).volatile.role
             && final(state).volatile.staged_term == old(state).volatile.staged_term
             && final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for
             && final(state).volatile.vol_log == old(state).volatile.vol_log
@@ -4888,13 +4925,14 @@ fn handle_net_vote_req(
             && final(state).volatile.spec_staged_leader_commit() == old(state).volatile.spec_staged_leader_commit()
             && final(state).volatile.votes_granted == old(state).volatile.votes_granted
             && final(state).volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends()
+            && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
             && final(state).volatile.halted == old(state).volatile.halted
             && (forall|k: int| 0 <= k < MAX_PEERS as int ==>
                 final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index)
             && final(out).spec_effects() == old(out).spec_effects()
         },
 ))]
-fn handle_net_vote_resp(
+pub(crate) fn handle_net_vote_resp(
     state: &mut NodeState,
     from: NodeId,
     term: Term,
@@ -4987,6 +5025,8 @@ fn handle_net_vote_resp(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -4994,10 +5034,12 @@ fn handle_net_vote_resp(
         final(state).volatile.spec_pending_wal_writes_len() == old(state).volatile.spec_pending_wal_writes_len(),
         final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes(),
         final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
+        hs_pid == 0 ==> final(state).volatile.spec_pending_sends() == old(state).volatile.spec_pending_sends(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==>
             final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
+        spec_at_most_one_net_send(final(out).spec_effects(), old(out).spec_len(), final(out).spec_len()),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
         ({
             let prev_ok = prev_idx <= old(state).persisted.log.spec_last_index()
@@ -5151,6 +5193,7 @@ fn handle_net_append_heartbeat(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
@@ -5161,10 +5204,25 @@ fn handle_net_append_heartbeat(
         old(state).volatile.next_persist_id <= final(state).volatile.next_persist_id <= old(state).volatile.next_persist_id + 1,
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
             old(state).volatile.spec_pending_sends().contains(final(state).volatile.spec_pending_sends()[k]),
+        spec_preserves_non_wal_sends(
+            old(state).volatile.spec_pending_sends(),
+            old(state).volatile.spec_pending_wal_writes(),
+            final(state).volatile.spec_pending_sends(),
+        ),
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
             final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
-            && 1 <= final(state).volatile.spec_pending_wal_writes()[k].persist_id < final(state).volatile.next_persist_id,
-        r != 0 && r != hs_pid,
+            && 1 <= final(state).volatile.spec_pending_wal_writes()[k].persist_id < final(state).volatile.next_persist_id
+            && (old(state).volatile.spec_pending_wal_writes().contains(final(state).volatile.spec_pending_wal_writes()[k])
+                || (final(state).volatile.spec_pending_wal_writes()[k].persist_id == r
+                    && final(state).volatile.spec_pending_wal_writes()[k].entry == e)),
+        1 <= r < final(state).volatile.next_persist_id && r != hs_pid,
+        (r == old(state).volatile.next_persist_id
+            && final(state).volatile.next_persist_id == old(state).volatile.next_persist_id + 1)
+        || (final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+            && exists|w: int| 0 <= w < old(state).volatile.spec_pending_wal_writes_len()
+                && old(state).volatile.spec_pending_wal_writes()[w].persist_id == r
+                && old(state).volatile.spec_pending_wal_writes()[w].entry.index == e.index
+                && old(state).volatile.spec_pending_wal_writes()[w].entry.term == e.term),
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
@@ -5214,22 +5272,30 @@ fn stage_follower_wal_persist_id(
             assert(state.volatile.spec_pending_sends()[k] == mid_sends[k]);
             assert(old(state).volatile.spec_pending_sends().contains(mid_sends[k]));
         }
-        assert(persist_id != 0 && persist_id != hs_pid) by {
+        assert(1 <= persist_id < state.volatile.next_persist_id && persist_id != hs_pid) by {
             if let Some(pid) = existing_pid {
                 let k = choose|k: int| 0 <= k < state.volatile.spec_pending_wal_writes_len()
-                    && state.volatile.spec_pending_wal_writes()[k].persist_id == pid;
+                    && state.volatile.spec_pending_wal_writes()[k].persist_id == pid
+                    && state.volatile.spec_pending_wal_writes()[k].entry.index == e.index
+                    && state.volatile.spec_pending_wal_writes()[k].entry.term == e.term;
                 let pw = state.volatile.spec_pending_wal_writes()[k];
                 assert(mid_wal.contains(pw));
                 let j0 = choose|j0: int| 0 <= j0 < mid_wal.len() && mid_wal[j0] == pw;
                 assert(old(state).volatile.spec_pending_wal_writes().contains(mid_wal[j0]));
                 let j = choose|j: int| 0 <= j < old(state).volatile.spec_pending_wal_writes_len()
                     && old(state).volatile.spec_pending_wal_writes()[j] == pw;
-                assert(1 <= pw.persist_id && (hs_pid == 0 || pw.persist_id != hs_pid));
+                assert(1 <= pw.persist_id < state.volatile.next_persist_id && (hs_pid == 0 || pw.persist_id != hs_pid));
+                assert(old(state).volatile.spec_pending_wal_writes()[j].persist_id == pid
+                    && old(state).volatile.spec_pending_wal_writes()[j].entry.index == e.index
+                    && old(state).volatile.spec_pending_wal_writes()[j].entry.term == e.term);
             }
         }
         assert forall|k: int| 0 <= k < state.volatile.spec_pending_wal_writes_len() implies
             state.volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
-            && 1 <= state.volatile.spec_pending_wal_writes()[k].persist_id < state.volatile.next_persist_id by {
+            && 1 <= state.volatile.spec_pending_wal_writes()[k].persist_id < state.volatile.next_persist_id
+            && (old(state).volatile.spec_pending_wal_writes().contains(state.volatile.spec_pending_wal_writes()[k])
+                || (state.volatile.spec_pending_wal_writes()[k].persist_id == persist_id
+                    && state.volatile.spec_pending_wal_writes()[k].entry == e)) by {
             let pw = state.volatile.spec_pending_wal_writes()[k];
             if k < mid_wal.len() {
                 assert(pw == mid_wal[k]);
@@ -5239,6 +5305,7 @@ fn stage_follower_wal_persist_id(
                 assert(pw.entry.index <= MAX_LOG_WINDOW as u64);
             } else {
                 assert(pw.entry == e);
+                assert(pw.persist_id == persist_id);
                 assert(e.index <= state.volatile.vol_log.spec_last_index());
                 assert(e.index <= MAX_LOG_WINDOW as u64);
             }
@@ -5287,6 +5354,7 @@ fn stage_follower_wal_persist_id(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
@@ -5297,6 +5365,23 @@ fn stage_follower_wal_persist_id(
         forall|k: int| 0 <= k < final(state).volatile.spec_pending_wal_writes_len() ==>
             final(state).volatile.spec_pending_wal_writes()[k].entry.index <= MAX_LOG_WINDOW as u64
             && 1 <= final(state).volatile.spec_pending_wal_writes()[k].persist_id < final(state).volatile.next_persist_id,
+        spec_preserves_non_wal_sends(
+            old(state).volatile.spec_pending_sends(),
+            old(state).volatile.spec_pending_wal_writes(),
+            final(state).volatile.spec_pending_sends(),
+        ),
+        spec_wal_stage_ok(
+            old(state).volatile.spec_pending_sends(),
+            old(state).volatile.spec_pending_wal_writes(),
+            old(state).volatile.next_persist_id,
+            final(state).volatile.spec_pending_sends(),
+            final(state).volatile.spec_pending_wal_writes(),
+            final(state).volatile.next_persist_id,
+            from,
+            term,
+            hs_pid,
+            e,
+        ),
         final(state).volatile.peers == old(state).volatile.peers,
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
@@ -5449,9 +5534,57 @@ fn handle_net_append_entry_stage_wal(
                 assert(old(state).volatile.spec_pending_sends().contains(mid_sends[j]));
             }
         }
+        assert forall|ps: PendingSend|
+            #[trigger] old(state).volatile.spec_pending_sends().contains(ps)
+            && (forall|w: int| 0 <= w < old(state).volatile.spec_pending_wal_writes_len() ==>
+                old(state).volatile.spec_pending_wal_writes()[w].persist_id == 0
+                || old(state).volatile.spec_pending_wal_writes()[w].persist_id != ps.persist_id)
+            implies state.volatile.spec_pending_sends().contains(ps) by {
+            assert(mid_sends.contains(ps));
+            let j = choose|j: int| 0 <= j < mid_sends.len() && mid_sends[j] == ps;
+            assert(state.volatile.spec_pending_sends()[j] == mid_sends[j]);
+        }
+        assert(1 <= persist_id < state.volatile.next_persist_id && persist_id != hs_pid);
+        assert forall|k: int| 0 <= k < state.volatile.spec_pending_sends_len() implies
+            old(state).volatile.spec_pending_sends().contains(state.volatile.spec_pending_sends()[k])
+            || state.volatile.spec_pending_sends()[k] == (PendingSend {
+                persist_id,
+                min_persisted_term: term,
+                to: from,
+                is_control: true,
+                msg: NetMsg::AppendResp {
+                    term,
+                    success: true,
+                    match_idx: e.index,
+                    conflict_idx: 0,
+                    conflict_term: 0,
+                },
+            }) by {
+            let ps = state.volatile.spec_pending_sends()[k];
+            if mid_sends.contains(ps) {
+                let j = choose|j: int| 0 <= j < mid_sends.len() && mid_sends[j] == ps;
+                assert(old(state).volatile.spec_pending_sends().contains(mid_sends[j]));
+            }
+        }
     }
     if commit_advanced {
         drain_committed_applies(state, out);
+    }
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof! {
+        assert(spec_wal_stage_with_pid(
+            persist_id,
+            old(state).volatile.spec_pending_sends(),
+            old(state).volatile.spec_pending_wal_writes(),
+            old(state).volatile.next_persist_id,
+            state.volatile.spec_pending_sends(),
+            state.volatile.spec_pending_wal_writes(),
+            state.volatile.next_persist_id,
+            from,
+            term,
+            hs_pid,
+            e,
+        ));
     }
 }
 
@@ -5498,6 +5631,8 @@ fn handle_net_append_entry_stage_wal(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -5511,6 +5646,7 @@ fn handle_net_append_entry_stage_wal(
             final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
+        spec_at_most_one_net_send(final(out).spec_effects(), old(out).spec_len(), final(out).spec_len()),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
         ({
             let base_log = old(state).volatile.vol_log;
@@ -5528,6 +5664,8 @@ fn handle_net_append_entry_stage_wal(
                 && final(state).volatile.commit_index == old(state).volatile.commit_index
                 && final(state).volatile.spec_staged_leader_commit() == base_staged
                 && final(state).volatile.spec_pending_sends() == base_sends
+                && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+                && final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
                 && (forall|k: int| old(out).spec_len() <= k < final(out).spec_len() ==>
                     (#[trigger] final(out).spec_effects()[k]) is SafeHalt)
             ))
@@ -5541,6 +5679,9 @@ fn handle_net_append_entry_stage_wal(
                     && old(state).persisted.log.spec_hash_of(e.index) == Some(e.entry_hash)
                     && final(state).volatile.vol_log == base_log
                     && final(state).volatile.spec_staged_leader_commit() == base_staged
+                    && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+                    && final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+                    && (hs_pid == 0 ==> final(state).volatile.spec_pending_sends() == base_sends)
                     && final(state).volatile.commit_index == (if leader_commit > old(state).volatile.commit_index {
                         let nc = if leader_commit < e.index { leader_commit } else { e.index };
                         if nc > old(state).volatile.commit_index { nc } else { old(state).volatile.commit_index }
@@ -5577,11 +5718,33 @@ fn handle_net_append_entry_stage_wal(
                 ) || (
                     // Case (b): Accepted & queued behind WAL (zero NetSend emitted now!)
                     prev_ok
+                    && final(state).volatile.vol_log.spec_entries() == (if already_matches {
+                        base_log.spec_entries()
+                    } else {
+                        base_log.spec_entries().take(prev_idx as int).push(e)
+                    })
                     && final(state).volatile.vol_log.spec_abs_log() == (if already_matches {
                         base_log.spec_abs_log()
                     } else {
                         base_log.spec_abs_log().take(prev_idx as int).push(LogWindow::spec_abs_entry(e))
                     })
+                    && spec_preserves_non_wal_sends(
+                        base_sends,
+                        old(state).volatile.spec_pending_wal_writes(),
+                        final(state).volatile.spec_pending_sends(),
+                    )
+                    && spec_wal_stage_ok(
+                        base_sends,
+                        old(state).volatile.spec_pending_wal_writes(),
+                        old(state).volatile.next_persist_id,
+                        final(state).volatile.spec_pending_sends(),
+                        final(state).volatile.spec_pending_wal_writes(),
+                        final(state).volatile.next_persist_id,
+                        from,
+                        term,
+                        hs_pid,
+                        e,
+                    )
                     && final(state).volatile.commit_index == (if leader_commit > old(state).volatile.commit_index && prev_durable {
                         let nc = if leader_commit < prev_idx { leader_commit } else { prev_idx };
                         if nc > old(state).volatile.commit_index { nc } else { old(state).volatile.commit_index }
@@ -5617,6 +5780,9 @@ fn handle_net_append_entry_stage_wal(
                     // Case (c): Rejected (PrevMismatch, WindowFull, or WAL queue full)
                     final(state).volatile.vol_log == base_log
                     && final(state).volatile.spec_staged_leader_commit() == base_staged
+                    && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+                    && final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+                    && (hs_pid == 0 ==> final(state).volatile.spec_pending_sends() == base_sends)
                     && (final(state).volatile.commit_index == old(state).volatile.commit_index
                         || (leader_commit > old(state).volatile.commit_index
                             && prev_durable
@@ -5937,6 +6103,8 @@ fn handle_net_append_entry(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -5948,6 +6116,7 @@ fn handle_net_append_entry(
             && 1 <= final(state).volatile.spec_pending_wal_writes()[k].persist_id < final(state).volatile.next_persist_id,
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
+        spec_at_most_one_net_send(final(out).spec_effects(), old(out).spec_len(), final(out).spec_len()),
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
         if term < old(state).volatile.staged_term {
             *final(state) == *old(state)
@@ -5973,8 +6142,10 @@ fn handle_net_append_entry(
             let base_votes = if became_f { NodeSet::spec_empty() } else { old(state).volatile.votes_granted };
             let base_staged = if became_f { old(state).volatile.commit_index } else { old(state).volatile.spec_staged_leader_commit() };
             let base_sends = if term_changed { Seq::<PendingSend>::empty() } else { old(state).volatile.spec_pending_sends() };
+            let base_wal = if became_f { Seq::<PendingWalWrite>::empty() } else { old(state).volatile.spec_pending_wal_writes() };
             let hs_needed = term_changed || old(state).persisted.term < term;
             let hs_pid = if hs_needed { old(state).volatile.next_persist_id } else { 0u64 };
+            let mid_next_pid: PersistId = if hs_needed { (old(state).volatile.next_persist_id + 1) as PersistId } else { old(state).volatile.next_persist_id };
             &&& final(state).volatile.role == Role::Follower
             &&& final(state).volatile.staged_term == term
             &&& final(state).volatile.staged_voted_for == base_vote
@@ -5996,6 +6167,13 @@ fn handle_net_append_entry(
                     &&& final(state).volatile.commit_index == new_c
                     &&& final(state).volatile.spec_staged_leader_commit() == base_staged
                     &&& final(state).volatile.halted == old(state).volatile.halted
+                    &&& final(state).volatile.next_persist_id == mid_next_pid
+                    &&& final(state).volatile.spec_pending_wal_writes() == base_wal
+                    &&& (!hs_needed ==> spec_preserves_non_wal_sends(
+                        base_sends,
+                        old(state).volatile.spec_pending_wal_writes(),
+                        final(state).volatile.spec_pending_sends(),
+                    ))
                     &&& (forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
                         base_sends.contains(final(state).volatile.spec_pending_sends()[k])
                         || (hs_needed && {
@@ -6040,6 +6218,8 @@ fn handle_net_append_entry(
                         final(state).volatile.vol_log == base_log
                         && final(state).volatile.commit_index == old(state).volatile.commit_index
                         && final(state).volatile.spec_staged_leader_commit() == base_staged
+                        && final(state).volatile.next_persist_id == mid_next_pid
+                        && final(state).volatile.spec_pending_wal_writes() == base_wal
                         && (forall|k: int| 0 <= k < final(state).volatile.spec_pending_sends_len() ==>
                             base_sends.contains(final(state).volatile.spec_pending_sends()[k]))
                         && (forall|k: int| old(out).spec_len() <= k < final(out).spec_len() ==> match #[trigger] final(out).spec_effects()[k] {
@@ -6058,6 +6238,13 @@ fn handle_net_append_entry(
                             && old(state).persisted.log.spec_hash_of(e.index) == Some(e.entry_hash)
                             && final(state).volatile.vol_log == base_log
                             && final(state).volatile.spec_staged_leader_commit() == base_staged
+                            && final(state).volatile.next_persist_id == mid_next_pid
+                            && final(state).volatile.spec_pending_wal_writes() == base_wal
+                            && (!hs_needed ==> spec_preserves_non_wal_sends(
+                                base_sends,
+                                old(state).volatile.spec_pending_wal_writes(),
+                                final(state).volatile.spec_pending_sends(),
+                            ))
                             && final(state).volatile.commit_index == (if leader_commit > old(state).volatile.commit_index {
                                 let nc = if leader_commit < e.index { leader_commit } else { e.index };
                                 if nc > old(state).volatile.commit_index { nc } else { old(state).volatile.commit_index }
@@ -6095,11 +6282,33 @@ fn handle_net_append_entry(
                             })
                         ) || (
                             prev_ok
+                            && final(state).volatile.vol_log.spec_entries() == (if already_matches {
+                                base_log.spec_entries()
+                            } else {
+                                base_log.spec_entries().take(prev_idx as int).push(e)
+                            })
                             && final(state).volatile.vol_log.spec_abs_log() == (if already_matches {
                                 base_log.spec_abs_log()
                             } else {
                                 base_log.spec_abs_log().take(prev_idx as int).push(LogWindow::spec_abs_entry(e))
                             })
+                            && spec_preserves_non_wal_sends(
+                                base_sends,
+                                old(state).volatile.spec_pending_wal_writes(),
+                                final(state).volatile.spec_pending_sends(),
+                            )
+                            && spec_wal_stage_ok(
+                                base_sends,
+                                base_wal,
+                                mid_next_pid,
+                                final(state).volatile.spec_pending_sends(),
+                                final(state).volatile.spec_pending_wal_writes(),
+                                final(state).volatile.next_persist_id,
+                                from,
+                                term,
+                                hs_pid,
+                                e,
+                            )
                             && final(state).volatile.commit_index == (if leader_commit > old(state).volatile.commit_index && prev_durable {
                                 let nc = if leader_commit < prev_idx { leader_commit } else { prev_idx };
                                 if nc > old(state).volatile.commit_index { nc } else { old(state).volatile.commit_index }
@@ -6137,6 +6346,13 @@ fn handle_net_append_entry(
                         ) || (
                             final(state).volatile.vol_log == base_log
                             && final(state).volatile.spec_staged_leader_commit() == base_staged
+                            && final(state).volatile.next_persist_id == mid_next_pid
+                            && final(state).volatile.spec_pending_wal_writes() == base_wal
+                            && (!hs_needed ==> spec_preserves_non_wal_sends(
+                                base_sends,
+                                old(state).volatile.spec_pending_wal_writes(),
+                                final(state).volatile.spec_pending_sends(),
+                            ))
                             && (final(state).volatile.commit_index == old(state).volatile.commit_index
                                 || (leader_commit > old(state).volatile.commit_index
                                     && prev_durable
@@ -6174,7 +6390,7 @@ fn handle_net_append_entry(
             }
         },
 ))]
-fn handle_net_append_req(
+pub(crate) fn handle_net_append_req(
     state: &mut NodeState,
     from: NodeId,
     term: Term,
@@ -6252,13 +6468,20 @@ fn handle_net_append_req(
     }
     #[cfg(verus_keep_ghost)]
     vstd::prelude::proof! {
-        assert(state.volatile.spec_pending_sends() =~= mid_sends);
-        assert(state.volatile.spec_pending_wal_writes() =~= mid_wal);
+        let became_f = term_changed || old(state).volatile.role != Role::Follower;
         let base_sends = if term_changed {
             Seq::<PendingSend>::empty()
         } else {
             old(state).volatile.spec_pending_sends()
         };
+        let base_wal = if became_f {
+            Seq::<PendingWalWrite>::empty()
+        } else {
+            old(state).volatile.spec_pending_wal_writes()
+        };
+        assert(mid_wal =~= base_wal);
+        assert(state.volatile.spec_pending_sends() =~= mid_sends);
+        assert(state.volatile.spec_pending_wal_writes() =~= mid_wal);
         assert forall|k: int| 0 <= k < state.volatile.spec_pending_sends_len() implies
             base_sends.contains(state.volatile.spec_pending_sends()[k]) by {
             assert(state.volatile.spec_pending_sends()[k] == mid_sends[k]);
@@ -6301,6 +6524,99 @@ fn handle_net_append_req(
             );
         }
     }
+    #[cfg(verus_keep_ghost)]
+    vstd::prelude::proof! {
+        let base_sends = if term_changed {
+            Seq::<PendingSend>::empty()
+        } else {
+            old(state).volatile.spec_pending_sends()
+        };
+        if spec_preserves_non_wal_sends(mid_sends, mid_wal, state.volatile.spec_pending_sends()) {
+            assert(spec_preserves_non_wal_sends(
+                base_sends,
+                old(state).volatile.spec_pending_wal_writes(),
+                state.volatile.spec_pending_sends(),
+            )) by {
+                assert forall|ps: PendingSend|
+                    #[trigger] base_sends.contains(ps)
+                    && (forall|w: int| 0 <= w < old(state).volatile.spec_pending_wal_writes_len() ==>
+                        old(state).volatile.spec_pending_wal_writes()[w].persist_id == 0
+                        || old(state).volatile.spec_pending_wal_writes()[w].persist_id != ps.persist_id)
+                    implies state.volatile.spec_pending_sends().contains(ps) by {
+                    assert(mid_sends.contains(ps));
+                    assert(forall|w: int| 0 <= w < mid_wal.len() ==>
+                        mid_wal[w].persist_id == 0 || mid_wal[w].persist_id != ps.persist_id);
+                }
+            }
+        }
+        if let Some(e) = entry {
+            let hs_needed = term_changed || old(state).persisted.term < term;
+            let mid_next_pid: PersistId = if hs_needed {
+                (old(state).volatile.next_persist_id + 1) as PersistId
+            } else {
+                old(state).volatile.next_persist_id
+            };
+            if spec_wal_stage_ok(
+                mid_sends,
+                mid_wal,
+                mid_next_pid,
+                state.volatile.spec_pending_sends(),
+                state.volatile.spec_pending_wal_writes(),
+                state.volatile.next_persist_id,
+                from,
+                term,
+                hs_pid,
+                e,
+            ) {
+                let wal_pid = choose|wal_pid: PersistId| spec_wal_stage_with_pid(
+                    wal_pid,
+                    mid_sends,
+                    mid_wal,
+                    mid_next_pid,
+                    state.volatile.spec_pending_sends(),
+                    state.volatile.spec_pending_wal_writes(),
+                    state.volatile.next_persist_id,
+                    from,
+                    term,
+                    hs_pid,
+                    e,
+                );
+                assert forall|k: int| 0 <= k < state.volatile.spec_pending_sends().len() implies
+                    base_sends.contains(state.volatile.spec_pending_sends()[k])
+                    || state.volatile.spec_pending_sends()[k] == (PendingSend {
+                        persist_id: wal_pid,
+                        min_persisted_term: term,
+                        to: from,
+                        is_control: true,
+                        msg: NetMsg::AppendResp {
+                            term,
+                            success: true,
+                            match_idx: e.index,
+                            conflict_idx: 0,
+                            conflict_term: 0,
+                        },
+                    }) by {
+                    if mid_sends.contains(state.volatile.spec_pending_sends()[k]) {
+                        let j = choose|j: int| 0 <= j < mid_sends.len() && mid_sends[j] == state.volatile.spec_pending_sends()[k];
+                        assert(base_sends.contains(mid_sends[j]));
+                    }
+                }
+                assert(spec_wal_stage_with_pid(
+                    wal_pid,
+                    base_sends,
+                    mid_wal,
+                    mid_next_pid,
+                    state.volatile.spec_pending_sends(),
+                    state.volatile.spec_pending_wal_writes(),
+                    state.volatile.next_persist_id,
+                    from,
+                    term,
+                    hs_pid,
+                    e,
+                ));
+            }
+        }
+    }
     // Note: HandleAppendReq trace is emitted at atomic PersistAck(Wal)
     // when AppendResp leaves, matching UnanimeBase.tla 1-to-1.
 }
@@ -6341,6 +6657,8 @@ fn handle_net_append_req(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
+        final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
+        old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
         final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
@@ -6355,6 +6673,7 @@ fn handle_net_append_req(
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
         if term > old(state).volatile.staged_term {
             let pid = old(state).volatile.next_persist_id;
+            &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id + 1
             &&& final(state).volatile.role == Role::Follower
             &&& final(state).volatile.staged_term == term
             &&& final(state).volatile.staged_voted_for == 0
@@ -6384,6 +6703,8 @@ fn handle_net_append_req(
             } else {
                 old(state).volatile.peers[fi].match_index
             };
+            &&& final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+            &&& final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
             &&& final(state).volatile.role == Role::Leader
             &&& final(state).volatile.staged_term == old(state).volatile.staged_term
             &&& final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for
@@ -6419,7 +6740,9 @@ fn handle_net_append_req(
             &&& (forall|k: int| old(out).spec_len() <= k < final(out).spec_len() ==>
                 (#[trigger] final(out).spec_effects()[k]) is ApplyCommitted)
         } else {
-            final(state).volatile.role == old(state).volatile.role
+            final(state).volatile.next_persist_id == old(state).volatile.next_persist_id
+            && final(state).volatile.spec_pending_wal_writes() == old(state).volatile.spec_pending_wal_writes()
+            && final(state).volatile.role == old(state).volatile.role
             && final(state).volatile.staged_term == old(state).volatile.staged_term
             && final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for
             && final(state).volatile.vol_log == old(state).volatile.vol_log
@@ -6433,7 +6756,7 @@ fn handle_net_append_req(
             && final(out).spec_effects() == old(out).spec_effects()
         },
 ))]
-fn handle_net_append_resp(
+pub(crate) fn handle_net_append_resp(
     state: &mut NodeState,
     from: NodeId,
     term: Term,
@@ -7904,6 +8227,101 @@ vstd::prelude::verus! {
         forall|j: int| 0 <= j < pers.spec_len() ==>
             (j < old_pers.spec_len() && (#[trigger] pers.spec_entries()[j]) == old_pers.spec_entries()[j])
             || (j < old_vol.spec_len() && pers.spec_entries()[j] == old_vol.spec_entries()[j])
+    }
+
+    /// True iff `e` is a wire-sending effect (`NetSendControl` or `NetSendData`).
+    pub open(crate) spec fn spec_effect_is_net_send(e: Effect) -> bool {
+        matches!(e, Effect::NetSendControl { .. } | Effect::NetSendData { .. })
+    }
+
+    /// At most one `NetSendControl`/`NetSendData` appears in `effs[lo..hi]`.
+    pub open(crate) spec fn spec_at_most_one_net_send(effs: Seq<Effect>, lo: int, hi: int) -> bool {
+        forall|k1: int, k2: int| lo <= k1 < k2 < hi ==>
+            !(spec_effect_is_net_send(#[trigger] effs[k1]) && spec_effect_is_net_send(#[trigger] effs[k2]))
+    }
+
+    /// Every `PendingSend` in `old_sends` whose `persist_id` is not bound to any entry in `old_pww`
+    /// remains present in `new_sends`.
+    pub open(crate) spec fn spec_preserves_non_wal_sends(
+        old_sends: Seq<PendingSend>,
+        old_pww: Seq<PendingWalWrite>,
+        new_sends: Seq<PendingSend>,
+    ) -> bool {
+        forall|ps: PendingSend|
+            #[trigger] old_sends.contains(ps)
+            && (forall|w: int| 0 <= w < old_pww.len() ==>
+                old_pww[w].persist_id == 0 || old_pww[w].persist_id != ps.persist_id)
+            ==> new_sends.contains(ps)
+    }
+
+    /// Per-pid predicate for Follower WAL staging (`stage_follower_wal_persist_id` + `queue_pending_send`).
+    pub open(crate) spec fn spec_wal_stage_with_pid(
+        wal_pid: PersistId,
+        base_sends: Seq<PendingSend>,
+        base_wal: Seq<PendingWalWrite>,
+        mid_next_pid: PersistId,
+        new_sends: Seq<PendingSend>,
+        new_wal: Seq<PendingWalWrite>,
+        new_next_pid: PersistId,
+        from: NodeId,
+        term: Term,
+        hs_pid: PersistId,
+        e: EntryMeta,
+    ) -> bool {
+        1 <= wal_pid < new_next_pid
+        && wal_pid != hs_pid
+        && ((wal_pid == mid_next_pid && new_next_pid == mid_next_pid + 1)
+            || (new_next_pid == mid_next_pid
+                && exists|w: int| 0 <= w < base_wal.len()
+                    && base_wal[w].persist_id == wal_pid
+                    && base_wal[w].entry.index == e.index
+                    && base_wal[w].entry.term == e.term))
+        && (forall|k: int| 0 <= k < new_sends.len() ==>
+            base_sends.contains(new_sends[k])
+            || new_sends[k] == (PendingSend {
+                persist_id: wal_pid,
+                min_persisted_term: term,
+                to: from,
+                is_control: true,
+                msg: NetMsg::AppendResp {
+                    term,
+                    success: true,
+                    match_idx: e.index,
+                    conflict_idx: 0,
+                    conflict_term: 0,
+                },
+            }))
+        && (forall|k: int| 0 <= k < new_wal.len() ==>
+            base_wal.contains(new_wal[k])
+            || (new_wal[k].persist_id == wal_pid && new_wal[k].entry == e))
+    }
+
+    /// Ground-atom witness for Follower WAL staging (`stage_follower_wal_persist_id` + `queue_pending_send`).
+    pub open(crate) spec fn spec_wal_stage_ok(
+        base_sends: Seq<PendingSend>,
+        base_wal: Seq<PendingWalWrite>,
+        mid_next_pid: PersistId,
+        new_sends: Seq<PendingSend>,
+        new_wal: Seq<PendingWalWrite>,
+        new_next_pid: PersistId,
+        from: NodeId,
+        term: Term,
+        hs_pid: PersistId,
+        e: EntryMeta,
+    ) -> bool {
+        exists|wal_pid: PersistId| #[trigger] spec_wal_stage_with_pid(
+            wal_pid,
+            base_sends,
+            base_wal,
+            mid_next_pid,
+            new_sends,
+            new_wal,
+            new_next_pid,
+            from,
+            term,
+            hs_pid,
+            e,
+        )
     }
 }
 
