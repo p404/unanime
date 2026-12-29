@@ -734,6 +734,53 @@ pub fn crash_recover(
 }
 
 /**
+ * Records that the host has taken the WAL write of `entry` and may run it at any time.
+ *
+ * If the write replaces an older entry, that entry and everything after it leave
+ * `persisted.log` now, not when the write is acknowledged. The disk may have lost them by then,
+ * and a term change in between would bring them back as if they were still durable.
+ * Hosts that run `step` themselves must call this before they start the write.
+ */
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).volatile == old(state).volatile,
+        final(state).persisted.term == old(state).persisted.term,
+        final(state).persisted.voted_for == old(state).persisted.voted_for,
+        final(state).persisted.log.spec_wf(),
+        final(state).persisted.log.spec_anchor() == old(state).persisted.log.spec_anchor(),
+        old(state).persisted.log.spec_wave1_clean() ==> (
+            final(state).persisted.log.spec_wave1_clean()
+            && (if 1 <= entry.index && entry.index as int <= old(state).persisted.log.spec_len()
+                && (old(state).persisted.log.spec_entries()[entry.index as int - 1].term != entry.term
+                    || old(state).persisted.log.spec_entries()[entry.index as int - 1].entry_hash != entry.entry_hash)
+            {
+                let keep = entry.index as int - 1;
+                final(state).persisted.log.spec_entries() == old(state).persisted.log.spec_entries().take(keep)
+                && final(state).persisted.log.spec_abs_log() == old(state).persisted.log.spec_abs_log().take(keep)
+            } else {
+                *final(state) == *old(state)
+            })
+        ),
+))]
+pub fn begin_wal_write(state: &mut NodeState, entry: EntryMeta) {
+    let log = &mut state.persisted.log;
+    let replaces = if log.is_faulty(entry.index) {
+        !log.can_repair_faulty_slot(entry)
+    } else {
+        match log.get(entry.index) {
+            Some(old) => old.term != entry.term || old.entry_hash != entry.entry_hash,
+            None => false,
+        }
+    };
+    if replaces {
+        log.truncate_tail_to(entry.index.saturating_sub(1));
+    }
+}
+
+/**
  * Computes the next disjoint election term owned by `self_id` above `base`.
  * For distinct valid `a, b in 1..=MAX_PEERS`, `next_owned_term` returns a term
  * strictly greater than `base` with `(term - 1) % MAX_PEERS == (self_id - 1) % MAX_PEERS`,
@@ -6574,6 +6621,10 @@ pub(crate) fn handle_net_append_req(
             );
         }
         Some(e) => {
+            // The leader has every committed entry, so this replica no longer needs its doubtful
+            // copies. Dropping them any earlier could drop the last good copy of an entry.
+            state.volatile.vol_log.distrust_behind_lost_slots(term);
+            state.persisted.log.distrust_behind_lost_slots(term);
             handle_net_append_entry(
                 state,
                 from,
@@ -7815,6 +7866,10 @@ pub(crate) fn handle_net_recv(
             // P0-4 & crash-safe persistence order (`etcd#10219`): stage exact received anchor
             // and emit PersistSnapshot BEFORE mutating in-memory log!
             let persist_id = alloc_persist_id(state);
+            // This snapshot can remove a lost slot and keep doubtful entries above it. The term
+            // can change before the snapshot is durable, so check them now.
+            state.persisted.log.distrust_behind_lost_slots(term);
+            state.volatile.vol_log.distrust_behind_lost_slots(term);
             state.volatile.staged_snapshot_id = persist_id;
             state.volatile.staged_snapshot_anchor = anchor;
             state.volatile.staged_snapshot_from = from;

@@ -14,7 +14,7 @@ use unanime_kernel::{
     ClockInterval, ClockMode, CtrlSlotStatus, DedupEntry, DedupRing, Effect, EntryKind, EntryMeta,
     FaultMutants, Input, KernelConfig, LOG_WINDOW_CONTROL_HEADROOM, LogIndex, MAX_DEDUP_ENTRIES,
     MAX_LOG_WINDOW, MAX_PEERS, Membership, NetMsg, NodeId, NodeSet, NodeState, PersistAckKind,
-    PersistedState, ReadAuth, Role, SnapshotAnchor, StepEffects, authorize_read,
+    PersistedState, ReadAuth, Role, SnapshotAnchor, StepEffects, authorize_read, begin_wal_write,
     build_local_snapshot_anchor, compaction_needed_for_members, crash_recover, failover_rank,
     next_owned_term, start_pre_vote_canary, step,
 };
@@ -5237,4 +5237,186 @@ fn leader_that_has_not_learned_of_end_lease_cannot_inherit_the_lease() {
     for key in [0, 1, 7] {
         assert!(!inherits(&s, key), "key {key}");
     }
+}
+
+/// `AppendReq` of leader 3 in `term` with `entry`, which follows `prev`.
+fn append_from_3(term: u64, prev: EntryMeta, entry: EntryMeta) -> Input {
+    Input::NetRecv {
+        from: 3,
+        msg: NetMsg::AppendReq {
+            term,
+            prev_idx: prev.index,
+            prev_term: prev.term,
+            prev_hash: prev.entry_hash,
+            entry: Some(entry),
+            leader_commit: prev.index,
+        },
+        now: ClockInterval::exact(21),
+    }
+}
+
+fn slots(log: &unanime_kernel::LogWindow) -> Vec<(u64, bool)> {
+    (1..=log.last_index())
+        .map(|i| (log.term_of(i).unwrap(), log.is_faulty(i)))
+        .collect()
+}
+
+#[test]
+fn a_replaced_entry_does_not_come_back_when_a_new_term_overtakes_the_write() {
+    // Slot 2 holds x. The host takes the write that replaces x by y, so the disk can lose x.
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let x = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let after_x = make_entry(3, 1, x.entry_hash, 1, 3);
+    let y = make_entry(2, 2, e1.entry_hash, 1, 4);
+    let mut persisted = PersistedState::bootstrap(NodeSet::EMPTY.insert(1).insert(2).insert(3));
+    persisted.term = 2;
+    for e in [e1, x, after_x] {
+        persisted.log.push_new(e, 10).unwrap();
+    }
+    let config = cfg_for(1, ClockMode::BoundedUncertainty);
+    let mut s = crash_recover(config, persisted, ClockInterval::exact(20));
+    let fx = fx_vec(&step(&mut s, append_from_3(2, e1, y)));
+    let writes = fx.iter().filter_map(|effect| match effect {
+        Effect::PersistWalEntry {
+            persist_id, entry, ..
+        } => Some((*persist_id, *entry)),
+        _ => None,
+    });
+    let [(persist_id, entry)] = writes.collect::<Vec<_>>()[..] else {
+        panic!("expected one WAL write, got {fx:?}");
+    };
+    assert_eq!(entry, y);
+    begin_wal_write(&mut s, entry);
+    assert_eq!(s.persisted.log.last_index(), 1);
+
+    // A new term starts before the acknowledgement, and the log goes back to what is durable.
+    let vote = Input::NetRecv {
+        from: 3,
+        msg: NetMsg::VoteReq {
+            term: 6,
+            last_log_idx: 2,
+            last_log_term: 2,
+            force_transfer: false,
+        },
+        now: ClockInterval::exact(70),
+    };
+    step(&mut s, vote);
+    assert_eq!(s.volatile.staged_term, 6);
+    assert_eq!(
+        s.volatile.vol_log.last_index(),
+        1,
+        "x and its successor are gone"
+    );
+    let ack = Input::PersistAck {
+        persist_id,
+        kind: PersistAckKind::Wal {
+            durable_index: 2,
+            durable_term: 2,
+        },
+        now: ClockInterval::exact(71),
+    };
+    step(&mut s, ack);
+    assert_ne!(s.persisted.log.get(2), Some(x));
+
+    // Writing the same entry again replaces nothing.
+    let mut same = crash_recover(config, persisted, ClockInterval::exact(20));
+    begin_wal_write(&mut same, x);
+    assert_eq!(same.persisted.log.last_index(), 3);
+}
+
+#[test]
+fn append_below_a_leftover_entry_keeps_the_lost_slots_above_it() {
+    // Slots 2 and 4 lost their headers. Slot 3 shows an entry from before a write that the disk
+    // lost, so slot 4 can hold an entry of term 2 that this replica acknowledged.
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let old_2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let old_3 = make_entry(3, 1, old_2.entry_hash, 1, 3);
+    let lost_4 = EntryMeta {
+        index: 4,
+        parent_hash: old_3.entry_hash,
+        ..EntryMeta::ZERO
+    };
+    let new_2 = make_entry(2, 2, e1.entry_hash, 1, 4);
+    let mut s = replica_with_lost_slot_2(2, &[e1, old_2, old_3, lost_4]);
+    // Until a leader sends an entry, slot 3 can be the last copy of a committed entry.
+    assert_eq!(s.persisted.log.get(3), Some(old_3));
+
+    let fx = fx_vec(&step(&mut s, append_from_3(2, e1, new_2)));
+    let repaired = [(1, false), (2, false), (0, true), (0, true)];
+    assert_eq!(slots(&s.volatile.vol_log), repaired);
+    begin_wal_write(&mut s, new_2);
+    assert_eq!(s.persisted.log.last_index(), 4);
+    assert_eq!(s.volatile.role, Role::RecoveringHead);
+
+    // Slot 4 no longer names the entry that was forgotten, so the new entry 3 can precede it.
+    let write = fx.iter().find_map(|effect| match effect {
+        Effect::PersistWalEntry { persist_id, .. } => Some(*persist_id),
+        _ => None,
+    });
+    let ack = Input::PersistAck {
+        persist_id: write.unwrap(),
+        kind: PersistAckKind::Wal {
+            durable_index: 2,
+            durable_term: 2,
+        },
+        now: ClockInterval::exact(21),
+    };
+    step(&mut s, ack);
+    let new_3 = make_entry(3, 2, new_2.entry_hash, 1, 5);
+    step(&mut s, append_from_3(2, new_2, new_3));
+    let repaired = [(1, false), (2, false), (2, false), (0, true)];
+    assert_eq!(slots(&s.volatile.vol_log), repaired);
+}
+
+#[test]
+fn snapshot_below_a_leftover_entry_keeps_the_lost_slots_above_it() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let old_2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let old_3 = make_entry(3, 1, old_2.entry_hash, 1, 3);
+    let lost_4 = EntryMeta {
+        index: 4,
+        parent_hash: old_3.entry_hash,
+        ..EntryMeta::ZERO
+    };
+    let new_2 = make_entry(2, 2, e1.entry_hash, 1, 4);
+    let new_3 = make_entry(3, 2, new_2.entry_hash, 1, 5);
+    let mut s = replica_with_lost_slot_2(2, &[e1, old_2, old_3, lost_4]);
+    let anchor = SnapshotAnchor {
+        index: 3,
+        term: 2,
+        entry_hash: new_3.entry_hash,
+        parent_hash: new_3.parent_hash,
+        ..s.persisted.log.anchor
+    };
+    let snapshot = Input::NetRecv {
+        from: 3,
+        msg: NetMsg::InstallSnapshot { term: 2, anchor },
+        now: ClockInterval::exact(21),
+    };
+    let fx = fx_vec(&step(&mut s, snapshot));
+    let staged = fx.iter().find_map(|effect| match effect {
+        Effect::PersistSnapshot { persist_id, .. } => Some(*persist_id),
+        _ => None,
+    });
+    let ack = Input::PersistAck {
+        persist_id: staged.unwrap(),
+        kind: PersistAckKind::Snapshot { anchor_index: 3 },
+        now: ClockInterval::exact(22),
+    };
+    step(&mut s, ack);
+    for log in [&s.volatile.vol_log, &s.persisted.log] {
+        assert_eq!((log.anchor.index, log.last_index()), (3, 4));
+        assert!(log.is_faulty(4));
+    }
+}
+
+#[test]
+fn append_keeps_entries_that_are_certainly_in_the_log_of_the_leader() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 2, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 2, e2.entry_hash, 1, 3);
+    let mut s = replica_with_lost_slot_2(2, &[e1, e2, e3]);
+    step(&mut s, append_from_3(2, e1, e2));
+    assert_eq!(s.volatile.vol_log.get(3), Some(e3));
+    assert!(!s.volatile.vol_log.has_any_faulty());
 }

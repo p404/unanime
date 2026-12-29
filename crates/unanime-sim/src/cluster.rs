@@ -10,7 +10,7 @@ use unanime_kernel::{
     ClientId, ClockInterval, ClockMode, Digest, Effect, EntryKind, EntryMeta, FaultMutants, Input,
     KernelConfig, KeyId, LogIndex, MAX_PEERS, NetMsg, NodeId, NodeSet, NodeState, PersistAckKind,
     PersistId, PersistedState, ReadAuth, Role, SafeHaltReason, SeqNo, Term, TraceRecord,
-    authorize_read, crash_recover, step,
+    authorize_read, begin_wal_write, crash_recover, step,
 };
 
 use crate::rng::{SimRng, SwarmConfig};
@@ -599,6 +599,9 @@ impl SimCluster {
                 Effect::PersistWalEntry {
                     persist_id, entry, ..
                 } => {
+                    if let Some(node) = self.nodes.get_mut(id as usize - 1) {
+                        begin_wal_write(&mut node.state, entry);
+                    }
                     let delay = 1 + self.rng.gen_range(self.swarm.max_disk_delay) + extra_disk;
                     self.push_event(
                         self.now_tick + delay,

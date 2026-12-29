@@ -330,6 +330,7 @@ pub enum Effect {
         voted_for: NodeId,
     },
     /// Append entry to 2-ring WAL (`wal_prepares` then `wal_headers`) and `fdatasync`.
+    /// Call `begin_wal_write` before you start this write.
     PersistWalEntry {
         /// Correlated persistence ID.
         persist_id: PersistId,

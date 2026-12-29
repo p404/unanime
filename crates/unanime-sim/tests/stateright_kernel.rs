@@ -11,7 +11,7 @@ use stateright::{Checker, Model, Property};
 use unanime_kernel::{
     ClockInterval, ClockMode, Effect, EntryKind, FaultMutants, Input, KernelConfig, NetMsg, NodeId,
     NodeSet, NodeState, PersistAckKind, PersistId, PersistedState, Role, StepEffects,
-    crash_recover, step,
+    begin_wal_write, crash_recover, step,
 };
 
 const NODE_COUNT: usize = 3;
@@ -155,6 +155,7 @@ fn apply_effects(state: &mut ClusterState, idx: usize, effects: &StepEffects) {
             Effect::PersistWalEntry {
                 persist_id, entry, ..
             } => {
+                begin_wal_write(&mut state.nodes[idx].0, entry);
                 state.pending_persists[idx].push((
                     persist_id,
                     PersistAckKind::Wal {

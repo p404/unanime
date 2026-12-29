@@ -30,28 +30,28 @@ On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and defer
 
 ## Authoritative Verification & Clean-Room VIR AST Audit (`vir-audit.json`)
 
-- **Authoritative Full-Crate Run:** `verify-fw8eui0fahq75t7m` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 16 --threads 16 --memory 12Gi --rlimit 20`)
-- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`599` verified, `0` errors**, `67.527s`)
-- **Companion Aeneas Lean 4 Verification:** Extraction `verify-jqaf0v2nia4norr0` (`pass`, 3 standard axioms, 0 warnings) + 6-kernel `--paranoid` replay `verify-svsflun7lc2kalfz` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
+- **Authoritative Full-Crate Run:** `verify-88mntzes8v8dgp66` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 8 --threads 8 --memory 12Gi --rlimit 20 --timeout 3300`)
+- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`609` verified, `0` errors**)
+- **Companion Aeneas Lean 4 Verification:** Extraction `verify-skl129aavmawi4eo` (`pass`, 3 standard axioms), zero drift `verify-wbu9druk1jvv4pu8` + 6-kernel `--paranoid` replay `verify-13tjw9zytw6m0njt` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
 - **Digests & Pins:**
-  - `bundle_sha256`: `ddfdd4512d924c43e9756ef47ad2e7d245b0120f6770f6bd085afe67f3e59ee3`
-  - `crate_vir_sha256`: `fb813d976ed008c66089dcbdcf4ee62a0aa20e8927ccb84f68faed07769eb609`
+  - `bundle_sha256`: `9b4a3b0e3b9b0442972a9ea47bcd97f02e2e4034f7bc2aab99355e3985a61e3a`
+  - `crate_vir_sha256`: `9ecd5732edc662942659beab8ff9d3d1e27453bdd8ad04f6706a2d443b8d8ea8`
   - `verus_version`: `0.2026.12.13.c2ee748` (`rustc 1.100.1`, `Z3 4.16.0`)
   - `reflex_rlib`: `87cd2ec91c2acc8b2a7487c21513dc6640f722ccc07fb6e442669c865795f10a`
-  - `reflex_vir`: `e6faa773651ee250585f0346bf479b5ad1a7279423219e258af983d6006ba433`
+  - `reflex_vir`: `b58bb5056e58ff104c32245849b9e5470c9c88df477409df6430fa4b65f21b9b`
 
-### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-fw8eui0fahq75t7m`)
+### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-88mntzes8v8dgp66`)
 
 | Audit Category | Value | Status |
 |---|---|---|
 | `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` | Clean |
-| `crate_functions` (`exec` / `proof` / `spec`) | `867` (`295` / `189` / `383`), `total_vir_functions: 1478` | Full crate |
+| `crate_functions` (`exec` / `proof` / `spec`) | `877` (`302` / `190` / `385`), `total_vir_functions: 1488` | Full crate |
 | `external_body_fns` | `[]` (0) | Clean |
 | `assume_or_admit_fns` | `[]` (0) | Clean |
 | `assume_spec_fns` | `[]` (0) | Clean |
 | `unsafe_fns` | `[]` (0) | Clean |
 | `exec_assume_termination_fns` | `[]` (0) | Clean |
-| `rlimit_override_fns` | `[]` (0) | Clean (`rlimit: 20` uniform) |
+| `rlimit_override_fns` | `["unanime_kernel::reflex_spec::lemma_persist_fwal_inv_acked", "unanime_kernel::reflex_spec::lemma_step_persist_follower_wal"]` (2) | `rlimit(60)` on two proof lemmas, `rlimit: 20` elsewhere |
 | `uninterp_spec_fns` | `[]` (0) | Clean |
 | `reflex_glog_rollback_sites` | `[]` (0) | Clean |
 | `reflex_glog_fresh_sites` | `["unanime_kernel::reflex_bridge::impl&%0::new"]` (1) | Matches constructor 1-to-1 |
@@ -92,6 +92,7 @@ Maps all 15 abstract state fields of `AbsNodeState` from concrete `NodeState` + 
 | 5 | `tick_leader` | `step(Input::Tick)` | `emit_wire_sends` (Heartbeats / `AppendReq` / none) | `CheckQuorumStepDown` + `ExposeHardState`, or 0..`N` `ReplicateExisting` segments |
 | 6 | `persist_hardstate` | `handle_persist_ack_hardstate` | `emit_wire_sends` (flushes HS-gated sends / Leader Heartbeats) | `PersistHardState` + `ConfirmHardState(term, voted_for)` |
 | 7 | `persist_wal` | `handle_persist_ack_wal` | `emit_wire_sends` (flushes Follower WAL-gated `AppendResp`) | `DropStaleWal` / `PersistLeaderWal` + `ConfirmWal` (+ optional `AdvanceCommit`) / `PersistFollowerWal` + `ConfirmWal` |
+| 7b | `begin_wal` | `begin_wal_write` | None (0 wire pkts) | `BeginFollowerWal` (when the write replaces durable entries; 0-step otherwise) |
 | 8 | `recv_vote_req` | `handle_net_vote_req` | `accept_wire_recv` + `emit_wire_sends` (stale reject or 0 wire pkts) | `RecvVoteReq` (+ `ExposeHardState` when `!rejected_early`) |
 | 9 | `recv_vote_resp` | `handle_net_vote_resp` | `accept_wire_recv` + `emit_wire_sends` (Leader Heartbeats on promote) | `RecvVoteResp` (+ `ExposeHardState` on step-down) |
 | 10 | `recv_append_req` | `handle_net_append_req` | `accept_wire_recv` + `emit_wire_sends` (when `!hs_needed`; `SafeHalt` returns early) | `RecvHeartbeat` / `RecvAppendReq` (stale, Case a fast-durable, Case b accepted + `ExposeWal`, Case c backpressure/reject) + optional `ExposeHardState` |
@@ -118,7 +119,7 @@ Five edge-case/hardening findings were surfaced in `crates/unanime-kernel` while
 
 ## Negative Controls (Phase 8 — All 5 Verified as `outcome: "violation"`)
 
-All 5 required negative controls were executed on isolated mutant copies via `runner verifier verus --profile reflex --expect violation --crate-manifest Cargo.toml --cpu 16 --threads 16 --memory 12Gi --rlimit 20`. Every single mutant compiled cleanly, produced `report.schema_ok: true` and `no_cheating: true`, and failed with `outcome: "violation"` (zero `spec_error`, zero `incomplete`).
+All 5 required negative controls were executed on isolated mutant copies of `v0.1.4` via `runner verifier verus --profile reflex --expect violation --crate-manifest Cargo.toml --cpu 16 --threads 16 --memory 12Gi --rlimit 20`. Every single mutant compiled cleanly, produced `report.schema_ok: true` and `no_cheating: true`, and failed with `outcome: "violation"` (zero `spec_error`, zero `incomplete`).
 
 | # | Control | Mutation | Run ID | Outcome | Errors / Verified | Elapsed | Caught Obligation / Diagnostic |
 |---|---|---|---|---|---|---|---|

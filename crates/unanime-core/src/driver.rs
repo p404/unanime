@@ -24,7 +24,8 @@ use unanime_kernel::{
     ClientId, ClockInterval, ClockMode, Digest, Effect, EntryKind, EntryMeta, Input, KernelConfig,
     KeyId, LogIndex, MAX_PEERS, NetMsg, NodeId, NodeSet, NodeState, PersistAckKind, PersistId,
     PersistedState, ProposeError, ReadAuth, Role, SafeHaltReason, SeqNo, SnapshotAnchor, Term,
-    authorize_read, build_local_snapshot_anchor as kernel_build_local_snapshot_anchor,
+    authorize_read, begin_wal_write,
+    build_local_snapshot_anchor as kernel_build_local_snapshot_anchor,
     compaction_needed_for_members as kernel_compaction_needed_for_members, crash_recover, step,
 };
 use unanime_net::{
@@ -150,12 +151,12 @@ impl RemovalLatch {
 /// `persist_snapshots` from the same `ReadyWork` batch so pre-snapshot entries are reflected
 /// before local checkpoints and are never re-applied on top of a newly installed follower snapshot.
 ///
-/// # One WAL Write at a Time
+/// # Overlapping WAL Writes
 ///
-/// After taking `persist_wal`, hosts MUST write, sync and acknowledge those entries before they
-/// give the replica any other input: a message, a tick, a proposal or a snapshot acknowledgement.
-/// While a write that replaces older entries is unacknowledged, the replica still counts on the
-/// older entries. If its term changes in that time, a restart can lose a committed entry.
+/// Hosts may give the replica other input while WAL writes are running. They MUST run and
+/// acknowledge the WAL work of successive `ReadyWork` values in the order they took it.
+/// Once `take_ready` returns a write that replaces older entries, the replica no longer counts on
+/// those entries, because the disk can lose them at any time.
 ///
 /// A write that fails with `StorageError::WalCapacityExceeded` has changed nothing on disk. The
 /// host may acknowledge the writes before it, compact, and try again. It must drop the write if
@@ -238,6 +239,12 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     control_evicted_count: u64,
     /// WAL persistence items withheld until `state.persisted.term >= entry.term`.
     deferred_wal_persists: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
+    /// Hashes of the entries above the end of `persisted.log` that the disk may hold, because
+    /// the host took their writes.
+    unlisted_writes: BTreeMap<LogIndex, Digest>,
+    /// First slot of a taken write that removes older entries. The host can drop that write, so
+    /// until it is acknowledged the older entries may still be on disk.
+    unfinished_cut: Option<LogIndex>,
     /// Index of the last durable commit hint, or `None` if the host does not store hints.
     durable_hint: Option<LogIndex>,
     /// Term and target of a takeover requested after `propose_end_lease`.
@@ -338,6 +345,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             pending_probes: BTreeMap::new(),
             control_evicted_count: 0,
             deferred_wal_persists: Vec::new(),
+            unlisted_writes: BTreeMap::new(),
+            unfinished_cut: None,
             durable_hint: None,
             pending_takeover: None,
             ready: ReadyWork::default(),
@@ -1145,6 +1154,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     pub fn take_ready(&mut self) -> ReadyWork {
         self.prune_superseded_ready_wal();
         let mut work = std::mem::take(&mut self.ready);
+        self.begin_wal_writes(&mut work);
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
             // P1-10 & D-39: Suppress all outbound zombie I/O once permanently removed or halted!
             self.router.clear_all();
@@ -1169,6 +1179,40 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             }
         }
         work
+    }
+
+    /// The host can run the taken WAL work at any time from now on. So the kernel must stop
+    /// counting on the entries that it replaces, and a write that replaces an entry the kernel
+    /// does not list (its write was taken, but never acknowledged) must truncate what follows.
+    fn begin_wal_writes(&mut self, work: &mut ReadyWork) {
+        if let Some(keep) = work.truncate_wal_suffix_above {
+            self.unlisted_writes.retain(|&index, _| index <= keep);
+            self.unfinished_cut = None;
+        }
+        // `persisted.log` ended below the cut, so the cut is acknowledged once it reaches it.
+        let listed = self.state.persisted.log.last_index();
+        self.unfinished_cut = self.unfinished_cut.filter(|&from| listed < from);
+        for (_, entry, _, truncate_suffix) in &mut work.persist_wal {
+            let listed = self.state.persisted.log.last_index();
+            begin_wal_write(&mut self.state, *entry);
+            let unlisted = self.unlisted_writes.get(&entry.index).copied();
+            let replaces = self.state.persisted.log.last_index() < listed
+                || unlisted.is_some_and(|hash| hash != entry.entry_hash);
+            // A repair of a listed slot never truncates.
+            let unlisted_slot = entry.index > self.state.persisted.log.last_index();
+            let again = self.unfinished_cut.is_some_and(|from| entry.index <= from);
+            *truncate_suffix |= replaces || (unlisted_slot && again);
+            if *truncate_suffix && unlisted_slot {
+                let from = self.unfinished_cut.unwrap_or(entry.index);
+                self.unfinished_cut = Some(from.min(entry.index));
+            }
+            if *truncate_suffix && unlisted != Some(entry.entry_hash) {
+                self.unlisted_writes.split_off(&entry.index);
+            }
+            self.unlisted_writes.insert(entry.index, entry.entry_hash);
+        }
+        let listed = self.state.persisted.log.last_index();
+        self.unlisted_writes.retain(|&index, _| index > listed);
     }
 
     fn sync_liveness_to_kernel(&mut self) {
@@ -1406,7 +1450,15 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         // before acknowledgement; emitting a deferred shrink after `3'` in a
         // `[3', 4']` replacement batch would otherwise erase acknowledged `4'`.
         let new_persisted_last = self.state.persisted.log.last_index();
-        if !is_wal_ack && new_persisted_last < prev_persisted_last {
+        let base = self.state.persisted.log.anchor.index;
+        let cut_left = self.unfinished_cut.is_some_and(|from| base >= from)
+            && self
+                .unlisted_writes
+                .range(base.saturating_add(1)..)
+                .next()
+                .is_none();
+        if !is_wal_ack && (new_persisted_last < prev_persisted_last || cut_left) {
+            self.unfinished_cut = self.unfinished_cut.filter(|_| !cut_left);
             self.ready.truncate_wal_suffix_above =
                 Some(match self.ready.truncate_wal_suffix_above {
                     Some(cur) => cur.min(new_persisted_last),

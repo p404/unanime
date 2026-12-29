@@ -766,7 +766,7 @@ def log_window.LogWindow.truncate_tail_to
     else ok self
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 0:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop0.body
@@ -788,7 +788,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop0.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 0:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop0
@@ -803,7 +803,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop0
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 1:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop1.body
@@ -825,7 +825,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop1.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 1:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop1
@@ -840,7 +840,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop1
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 2:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop2.body
@@ -862,7 +862,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop2.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 2:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop2
@@ -877,7 +877,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop2
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 3:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop3.body
@@ -899,7 +899,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop3.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 3:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop3
@@ -914,7 +914,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop3
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 4:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop4.body
@@ -936,7 +936,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop4.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 4:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop4
@@ -951,7 +951,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop4
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 5:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop5.body
@@ -973,7 +973,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop5.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 5:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop5
@@ -988,7 +988,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop5
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 6:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop6.body
@@ -1010,7 +1010,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop6.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 6:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop6
@@ -1025,7 +1025,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop6
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 7:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop7.body
@@ -1047,7 +1047,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop7.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 7:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop7
@@ -1062,7 +1062,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop7
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 8:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop8.body
@@ -1084,7 +1084,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop8.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 8:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop8
@@ -1099,7 +1099,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop8
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 9:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop9.body
@@ -1121,7 +1121,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop9.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 9:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop9
@@ -1136,7 +1136,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop9
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 10:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop10.body
@@ -1158,7 +1158,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop10.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 10:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop10
@@ -1173,7 +1173,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop10
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 11:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop11.body
@@ -1195,7 +1195,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop11.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 11:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop11
@@ -1210,7 +1210,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop11
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 12:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop12.body
@@ -1232,7 +1232,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop12.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 12:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop12
@@ -1247,7 +1247,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop12
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 13:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop13.body
@@ -1269,7 +1269,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop13.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 13:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop13
@@ -1284,7 +1284,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop13
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 14:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop14.body
@@ -1306,7 +1306,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop14.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 14:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop14
@@ -1321,7 +1321,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop14
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 15:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop15.body
@@ -1343,7 +1343,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop15.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 15:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop15
@@ -1358,7 +1358,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop15
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 16:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop16.body
@@ -1380,7 +1380,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop16.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 16:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop16
@@ -1395,7 +1395,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop16
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 17:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop17.body
@@ -1417,7 +1417,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop17.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 17:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop17
@@ -1432,7 +1432,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop17
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 18:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop18.body
@@ -1454,7 +1454,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop18.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 18:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop18
@@ -1469,7 +1469,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop18
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 19:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop19.body
@@ -1491,7 +1491,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop19.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 19:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop19
@@ -1506,7 +1506,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop19
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 20:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop20.body
@@ -1528,7 +1528,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop20.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 20:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop20
@@ -1543,7 +1543,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop20
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 21:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop21.body
@@ -1565,7 +1565,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop21.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 21:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop21
@@ -1580,7 +1580,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop21
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 22:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop22.body
@@ -1602,7 +1602,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop22.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 22:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop22
@@ -1617,7 +1617,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop22
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 23:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop23.body
@@ -1639,7 +1639,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop23.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 23:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop23
@@ -1654,7 +1654,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop23
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 24:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop24.body
@@ -1676,7 +1676,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop24.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 24:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop24
@@ -1691,7 +1691,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop24
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 25:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop25.body
@@ -1713,7 +1713,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop25.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 25:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop25
@@ -1728,7 +1728,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop25
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 26:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop26.body
@@ -1750,7 +1750,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop26.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 26:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop26
@@ -1765,7 +1765,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop26
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 27:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop27.body
@@ -1787,7 +1787,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop27.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 27:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop27
@@ -1802,7 +1802,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop27
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 28:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop28.body
@@ -1824,7 +1824,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop28.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 28:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop28
@@ -1839,7 +1839,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop28
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 29:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop29.body
@@ -1861,7 +1861,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop29.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 29:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop29
@@ -1876,7 +1876,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop29
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 30:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop30.body
@@ -1898,7 +1898,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop30.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 30:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop30
@@ -1913,7 +1913,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop30
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 31:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop31.body
@@ -1935,7 +1935,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop31.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 31:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop31
@@ -1950,7 +1950,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop31
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 32:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop32.body
@@ -1972,7 +1972,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop32.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 32:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop32
@@ -1987,7 +1987,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop32
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 33:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop33.body
@@ -2009,7 +2009,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop33.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 33:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop33
@@ -2024,7 +2024,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop33
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 34:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop34.body
@@ -2046,7 +2046,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop34.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 34:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop34
@@ -2061,7 +2061,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop34
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 35:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop35.body
@@ -2083,7 +2083,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop35.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 35:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop35
@@ -2098,7 +2098,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop35
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 36:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop36.body
@@ -2120,7 +2120,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop36.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 36:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop36
@@ -2135,7 +2135,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop36
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 37:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop37.body
@@ -2157,7 +2157,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop37.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 37:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop37
@@ -2172,7 +2172,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop37
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 38:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop38.body
@@ -2194,7 +2194,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop38.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 38:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop38
@@ -2209,7 +2209,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop38
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 39:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop39.body
@@ -2231,7 +2231,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop39.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 39:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop39
@@ -2246,7 +2246,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop39
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 40:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop40.body
@@ -2268,7 +2268,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop40.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 40:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop40
@@ -2283,7 +2283,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop40
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 41:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop41.body
@@ -2305,7 +2305,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop41.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 41:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop41
@@ -2320,7 +2320,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop41
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 42:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop42.body
@@ -2342,7 +2342,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop42.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 42:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop42
@@ -2357,7 +2357,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop42
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 43:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop43.body
@@ -2379,7 +2379,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop43.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 43:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop43
@@ -2394,7 +2394,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop43
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 44:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop44.body
@@ -2416,7 +2416,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop44.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 44:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop44
@@ -2431,7 +2431,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop44
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 45:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop45.body
@@ -2453,7 +2453,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop45.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 45:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop45
@@ -2468,7 +2468,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop45
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 46:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop46.body
@@ -2490,7 +2490,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop46.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 46:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop46
@@ -2505,7 +2505,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop46
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 47:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop47.body
@@ -2527,7 +2527,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop47.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 47:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop47
@@ -2542,7 +2542,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop47
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 48:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop48.body
@@ -2564,7 +2564,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop48.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 48:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop48
@@ -2579,7 +2579,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop48
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 49:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop49.body
@@ -2601,7 +2601,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop49.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 49:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop49
@@ -2616,7 +2616,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop49
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 50:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop50.body
@@ -2638,7 +2638,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop50.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 50:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop50
@@ -2653,7 +2653,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop50
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 51:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop51.body
@@ -2675,7 +2675,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop51.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 51:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop51
@@ -2690,7 +2690,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop51
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 52:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop52.body
@@ -2712,7 +2712,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop52.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 52:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop52
@@ -2727,7 +2727,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop52
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 53:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop53.body
@@ -2749,7 +2749,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop53.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 53:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop53
@@ -2764,7 +2764,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop53
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 54:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop54.body
@@ -2786,7 +2786,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop54.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 54:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop54
@@ -2801,7 +2801,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop54
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 55:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop55.body
@@ -2823,7 +2823,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop55.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 55:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop55
@@ -2838,7 +2838,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop55
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 56:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop56.body
@@ -2860,7 +2860,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop56.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 56:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop56
@@ -2875,7 +2875,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop56
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 57:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop57.body
@@ -2897,7 +2897,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop57.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 57:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop57
@@ -2912,7 +2912,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop57
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 58:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop58.body
@@ -2934,7 +2934,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop58.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 58:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop58
@@ -2949,7 +2949,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop58
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 59:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop59.body
@@ -2971,7 +2971,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop59.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 59:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop59
@@ -2986,7 +2986,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop59
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 60:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop60.body
@@ -3008,7 +3008,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop60.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 60:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop60
@@ -3023,7 +3023,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop60
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 61:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop61.body
@@ -3045,7 +3045,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop61.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 61:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop61
@@ -3060,7 +3060,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop61
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 62:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop62.body
@@ -3082,7 +3082,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop62.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 62:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop62
@@ -3097,7 +3097,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop62
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 63:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop63.body
@@ -3119,7 +3119,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop63.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 63:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop63
@@ -3134,7 +3134,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop63
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 64:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop64.body
@@ -3156,7 +3156,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop64.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 64:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop64
@@ -3171,7 +3171,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop64
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 65:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop65.body
@@ -3193,7 +3193,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop65.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 65:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop65
@@ -3208,7 +3208,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop65
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 66:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop66.body
@@ -3230,7 +3230,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop66.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 66:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop66
@@ -3245,7 +3245,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop66
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 67:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop67.body
@@ -3267,7 +3267,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop67.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 67:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop67
@@ -3282,7 +3282,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop67
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 68:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop68.body
@@ -3304,7 +3304,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop68.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 68:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop68
@@ -3319,7 +3319,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop68
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 69:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop69.body
@@ -3341,7 +3341,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop69.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 69:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop69
@@ -3356,7 +3356,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop69
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 70:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop70.body
@@ -3378,7 +3378,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop70.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 70:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop70
@@ -3393,7 +3393,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop70
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 71:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop71.body
@@ -3415,7 +3415,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop71.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 71:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop71
@@ -3430,7 +3430,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop71
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 72:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop72.body
@@ -3452,7 +3452,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop72.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 72:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop72
@@ -3467,7 +3467,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop72
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 73:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop73.body
@@ -3489,7 +3489,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop73.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 73:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop73
@@ -3504,7 +3504,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop73
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 74:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop74.body
@@ -3526,7 +3526,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop74.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 74:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop74
@@ -3541,7 +3541,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop74
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 75:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop75.body
@@ -3563,7 +3563,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop75.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 75:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop75
@@ -3578,7 +3578,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop75
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 76:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop76.body
@@ -3600,7 +3600,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop76.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 76:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop76
@@ -3615,7 +3615,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop76
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 77:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop77.body
@@ -3637,7 +3637,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop77.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 77:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop77
@@ -3652,7 +3652,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop77
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 78:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop78.body
@@ -3674,7 +3674,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop78.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 78:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop78
@@ -3689,7 +3689,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop78
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 79:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop79.body
@@ -3711,7 +3711,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop79.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 79:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop79
@@ -3726,7 +3726,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop79
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 80:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop80.body
@@ -3748,7 +3748,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop80.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 80:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop80
@@ -3763,7 +3763,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop80
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 81:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop81.body
@@ -3785,7 +3785,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop81.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 81:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop81
@@ -3800,7 +3800,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop81
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 82:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop82.body
@@ -3822,7 +3822,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop82.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 82:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop82
@@ -3837,7 +3837,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop82
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 83:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop83.body
@@ -3859,7 +3859,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop83.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 83:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop83
@@ -3874,7 +3874,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop83
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 84:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop84.body
@@ -3896,7 +3896,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop84.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 84:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop84
@@ -3911,7 +3911,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop84
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 85:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop85.body
@@ -3933,7 +3933,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop85.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 85:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop85
@@ -3948,7 +3948,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop85
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 86:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop86.body
@@ -3970,7 +3970,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop86.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 86:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop86
@@ -3985,7 +3985,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop86
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 87:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop87.body
@@ -4007,7 +4007,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop87.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 87:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop87
@@ -4022,7 +4022,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop87
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 88:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop88.body
@@ -4044,7 +4044,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop88.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 88:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop88
@@ -4059,7 +4059,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop88
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 89:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop89.body
@@ -4081,7 +4081,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop89.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 89:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop89
@@ -4096,7 +4096,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop89
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 90:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop90.body
@@ -4118,7 +4118,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop90.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 90:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop90
@@ -4133,7 +4133,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop90
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 91:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop91.body
@@ -4155,7 +4155,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop91.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 91:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop91
@@ -4170,7 +4170,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop91
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 92:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop92.body
@@ -4192,7 +4192,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop92.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 92:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop92
@@ -4207,7 +4207,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop92
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 93:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop93.body
@@ -4229,7 +4229,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop93.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 93:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop93
@@ -4244,7 +4244,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop93
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 94:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop94.body
@@ -4266,7 +4266,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop94.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 94:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop94
@@ -4281,7 +4281,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop94
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 95:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop95.body
@@ -4303,7 +4303,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop95.body
   else ok (done pred_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 95:
-    Source: 'src/log_window.rs', lines 946:8-952:9
+    Source: 'src/log_window.rs', lines 1030:8-1036:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop95
@@ -4318,7 +4318,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop95
     (pred_ok, pred_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 96:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop96.body
@@ -4340,7 +4340,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop96.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 96:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop96
@@ -4355,7 +4355,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop96
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 97:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop97.body
@@ -4377,7 +4377,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop97.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 97:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop97
@@ -4392,7 +4392,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop97
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 98:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop98.body
@@ -4414,7 +4414,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop98.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 98:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop98
@@ -4429,7 +4429,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop98
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop body 99:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.can_repair_faulty_slot_loop99.body
@@ -4451,7 +4451,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop99.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]: loop 99:
-    Source: 'src/log_window.rs', lines 978:8-984:9
+    Source: 'src/log_window.rs', lines 1062:8-1068:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.can_repair_faulty_slot_loop99
@@ -4466,7 +4466,7 @@ def log_window.LogWindow.can_repair_faulty_slot_loop99
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::can_repair_faulty_slot]:
-    Source: 'src/log_window.rs', lines 904:4-986:5
+    Source: 'src/log_window.rs', lines 988:4-1070:5
     Visibility: public -/
 def log_window.LogWindow.can_repair_faulty_slot
   (self : log_window.LogWindow) (entry : types.EntryMeta) : Result Bool := do
@@ -5370,7 +5370,7 @@ def log_window.LogWindow.can_repair_faulty_slot
   else ok false
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::repair_faulty_slot]:
-    Source: 'src/log_window.rs', lines 1001:4-1018:5
+    Source: 'src/log_window.rs', lines 1085:4-1102:5
     Visibility: public -/
 def log_window.LogWindow.repair_faulty_slot
   (self : log_window.LogWindow) (entry : types.EntryMeta) :
@@ -5390,7 +5390,7 @@ def log_window.LogWindow.repair_faulty_slot
   else ok (false, self)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::repair_faulty_slot_with_ts]:
-    Source: 'src/log_window.rs', lines 1030:4-1039:5
+    Source: 'src/log_window.rs', lines 1114:4-1123:5
     Visibility: public -/
 def log_window.LogWindow.repair_faulty_slot_with_ts
   (self : log_window.LogWindow) (entry : types.EntryMeta) (local_now : Std.U64)
@@ -5754,8 +5754,103 @@ def log_window.LogWindow.leads_to_term
     log_window.LogWindow.leads_to_term_loop self entry.index term
       entry.entry_hash 0#usize
 
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::forget_slot]:
+    Source: 'src/log_window.rs', lines 960:4-976:5 -/
+def log_window.LogWindow.forget_slot
+  (self : log_window.LogWindow) (offset : Std.Usize) :
+  Result log_window.LogWindow
+  := do
+  let em ← Array.index_usize self.entries offset
+  let em1 ← types.EntryMeta.ZERO
+  let a ← Array.update self.entries offset { em1 with index := em.index }
+  let i ← 1#u64 <<< offset
+  let i1 ← lift (self.faulty_bits ||| i)
+  ok { self with entries := a, faulty_bits := i1 }
+
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::distrust_slot]:
+    Source: 'src/log_window.rs', lines 941:4-948:5 -/
+def log_window.LogWindow.distrust_slot
+  (self : log_window.LogWindow) (offset : Std.Usize) (after_lost_slot : Bool)
+  (term : Std.U64) :
+  Result (Bool × log_window.LogWindow)
+  := do
+  let e ← Array.index_usize self.entries offset
+  let self1 ←
+    if after_lost_slot
+    then
+      do
+      let b ← log_window.LogWindow.leads_to_term self e term
+      if b
+      then ok self
+      else log_window.LogWindow.forget_slot self offset
+    else ok self
+  if after_lost_slot
+  then ok (true, self1)
+  else ok (e.term = 0#u64, self1)
+
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::distrust_behind_lost_slots]: loop body 0:
+    Source: 'src/log_window.rs', lines 924:8-927:9
+    Visibility: public -/
+@[rust_loop_body]
+def log_window.LogWindow.distrust_behind_lost_slots_loop.body
+  (term : Std.U64) (self : log_window.LogWindow) (after_lost_slot : Bool)
+  (i : Std.Usize) :
+  Result (ControlFlow (log_window.LogWindow × Bool × Std.Usize)
+    (types.SnapshotAnchor × (Array types.EntryMeta 64#usize) × (Array Std.U64
+    64#usize) × Std.Usize × Std.U64 × (Option Std.U64) × Std.U64))
+  := do
+  if i < self.len
+  then
+    let (after_lost_slot1, self1) ←
+      log_window.LogWindow.distrust_slot self i after_lost_slot term
+    let i1 ← i + 1#usize
+    ok (cont (self1, after_lost_slot1, i1))
+  else
+    ok (done (self.anchor, self.entries, self.local_ts, self.len,
+      self.faulty_bits, self.anchor_local_ts, self.max_compacted_local_ts))
+
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::distrust_behind_lost_slots]: loop 0:
+    Source: 'src/log_window.rs', lines 924:8-927:9
+    Visibility: public -/
+@[rust_loop]
+def log_window.LogWindow.distrust_behind_lost_slots_loop
+  (self : log_window.LogWindow) (term : Std.U64) (after_lost_slot : Bool)
+  (i : Std.Usize) :
+  Result (types.SnapshotAnchor × (Array types.EntryMeta 64#usize) × (Array
+    Std.U64 64#usize) × Std.Usize × Std.U64 × (Option Std.U64) × Std.U64)
+  := do
+  loop
+    (fun (self1, after_lost_slot1, i1) =>
+      log_window.LogWindow.distrust_behind_lost_slots_loop.body term self1
+      after_lost_slot1 i1)
+    (self, after_lost_slot, i)
+
+/-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::distrust_behind_lost_slots]:
+    Source: 'src/log_window.rs', lines 909:4-928:5
+    Visibility: public -/
+def log_window.LogWindow.distrust_behind_lost_slots
+  (self : log_window.LogWindow) (term : Std.U64) :
+  Result log_window.LogWindow
+  := do
+  if self.faulty_bits = 0#u64
+  then ok self
+  else
+    let (sa, a, a1, i, i1, o, i2) ←
+      log_window.LogWindow.distrust_behind_lost_slots_loop self term false
+        0#usize
+    ok
+      {
+        anchor := sa,
+        entries := a,
+        local_ts := a1,
+        len := i,
+        faulty_bits := i1,
+        anchor_local_ts := o,
+        max_compacted_local_ts := i2
+      }
+
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]: loop body 0:
-    Source: 'src/log_window.rs', lines 1134:16-1140:17
+    Source: 'src/log_window.rs', lines 1218:16-1224:17
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.snapshot_compatible_with_suffix_loop.body
@@ -5777,7 +5872,7 @@ def log_window.LogWindow.snapshot_compatible_with_suffix_loop.body
   else ok (done succ_ok)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]: loop 0:
-    Source: 'src/log_window.rs', lines 1134:16-1140:17
+    Source: 'src/log_window.rs', lines 1218:16-1224:17
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.snapshot_compatible_with_suffix_loop
@@ -5792,7 +5887,7 @@ def log_window.LogWindow.snapshot_compatible_with_suffix_loop
     (succ_ok, scan_off)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::snapshot_compatible_with_suffix]:
-    Source: 'src/log_window.rs', lines 1053:4-1144:5
+    Source: 'src/log_window.rs', lines 1137:4-1228:5
     Visibility: public -/
 def log_window.LogWindow.snapshot_compatible_with_suffix
   (self : log_window.LogWindow) (new_anchor : types.SnapshotAnchor) :
@@ -5879,7 +5974,7 @@ def log_window.LogWindow.snapshot_compatible_with_suffix
     else ok false
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 0:
-    Source: 'src/log_window.rs', lines 1198:8-1208:9 -/
+    Source: 'src/log_window.rs', lines 1282:8-1292:9 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop0.body
   (i : Std.U64) (a : Array Std.U64 64#usize) (i1 : Std.Usize) (i2 : Std.U64)
@@ -5905,7 +6000,7 @@ def log_window.LogWindow.install_snapshot_inner_loop0.body
   else ok (done compacted_local)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 0:
-    Source: 'src/log_window.rs', lines 1198:8-1208:9 -/
+    Source: 'src/log_window.rs', lines 1282:8-1292:9 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop0
   (i : Std.U64) (a : Array Std.U64 64#usize) (i1 : Std.Usize) (i2 : Std.U64)
@@ -5919,7 +6014,7 @@ def log_window.LogWindow.install_snapshot_inner_loop0
     (compacted_local, scan)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 1:
-    Source: 'src/log_window.rs', lines 1250:12-1260:13 -/
+    Source: 'src/log_window.rs', lines 1334:12-1344:13 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop1.body
   (shift : Std.Usize) (i : Std.U64) (shift1 : Std.Usize) (keep : Std.Usize)
@@ -5955,7 +6050,7 @@ def log_window.LogWindow.install_snapshot_inner_loop1.body
   else ok (done (a, a1, new_faulty))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 1:
-    Source: 'src/log_window.rs', lines 1250:12-1260:13 -/
+    Source: 'src/log_window.rs', lines 1334:12-1344:13 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop1
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
@@ -5971,7 +6066,7 @@ def log_window.LogWindow.install_snapshot_inner_loop1
     (a, a1, new_faulty, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 2:
-    Source: 'src/log_window.rs', lines 1268:12-1272:13 -/
+    Source: 'src/log_window.rs', lines 1352:12-1356:13 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop2.body
   (i : Std.Usize) (a : Array types.EntryMeta 64#usize)
@@ -5990,7 +6085,7 @@ def log_window.LogWindow.install_snapshot_inner_loop2.body
   else ok (done (a, a1))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 2:
-    Source: 'src/log_window.rs', lines 1268:12-1272:13 -/
+    Source: 'src/log_window.rs', lines 1352:12-1356:13 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop2
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
@@ -6003,7 +6098,7 @@ def log_window.LogWindow.install_snapshot_inner_loop2
     (a, a1, z)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 3:
-    Source: 'src/log_window.rs', lines 1250:12-1260:13 -/
+    Source: 'src/log_window.rs', lines 1334:12-1344:13 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop3.body
   (shift : Std.Usize) (i : Std.U64) (shift1 : Std.Usize) (keep : Std.Usize)
@@ -6039,7 +6134,7 @@ def log_window.LogWindow.install_snapshot_inner_loop3.body
   else ok (done (a, a1, new_faulty))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 3:
-    Source: 'src/log_window.rs', lines 1250:12-1260:13 -/
+    Source: 'src/log_window.rs', lines 1334:12-1344:13 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop3
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
@@ -6055,7 +6150,7 @@ def log_window.LogWindow.install_snapshot_inner_loop3
     (a, a1, new_faulty, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 4:
-    Source: 'src/log_window.rs', lines 1268:12-1272:13 -/
+    Source: 'src/log_window.rs', lines 1352:12-1356:13 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop4.body
   (i : Std.Usize) (a : Array types.EntryMeta 64#usize)
@@ -6074,7 +6169,7 @@ def log_window.LogWindow.install_snapshot_inner_loop4.body
   else ok (done (a, a1))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 4:
-    Source: 'src/log_window.rs', lines 1268:12-1272:13 -/
+    Source: 'src/log_window.rs', lines 1352:12-1356:13 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop4
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
@@ -6087,7 +6182,7 @@ def log_window.LogWindow.install_snapshot_inner_loop4
     (a, a1, z)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop body 5:
-    Source: 'src/log_window.rs', lines 1285:12-1289:13 -/
+    Source: 'src/log_window.rs', lines 1369:12-1373:13 -/
 @[rust_loop_body]
 def log_window.LogWindow.install_snapshot_inner_loop5.body
   (shift : Std.Usize) (a : Array types.EntryMeta 64#usize)
@@ -6106,7 +6201,7 @@ def log_window.LogWindow.install_snapshot_inner_loop5.body
   else ok (done (a, a1))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]: loop 5:
-    Source: 'src/log_window.rs', lines 1285:12-1289:13 -/
+    Source: 'src/log_window.rs', lines 1369:12-1373:13 -/
 @[rust_loop]
 def log_window.LogWindow.install_snapshot_inner_loop5
   (a : Array types.EntryMeta 64#usize) (a1 : Array Std.U64 64#usize)
@@ -6119,7 +6214,7 @@ def log_window.LogWindow.install_snapshot_inner_loop5
     (a, a1, z)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::install_snapshot_inner]:
-    Source: 'src/log_window.rs', lines 1176:4-1295:5 -/
+    Source: 'src/log_window.rs', lines 1260:4-1379:5 -/
 def log_window.LogWindow.install_snapshot_inner
   (self : log_window.LogWindow) (new_anchor : types.SnapshotAnchor)
   (bug_keep_tail : Bool) (local_now : Std.U64) :
@@ -6218,7 +6313,7 @@ def log_window.LogWindow.install_snapshot_inner
           }
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]: loop body 0:
-    Source: 'src/log_window.rs', lines 1327:8-1336:9
+    Source: 'src/log_window.rs', lines 1411:8-1420:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_prior_term_ts_latest_loop.body
@@ -6246,7 +6341,7 @@ def log_window.LogWindow.max_prior_term_ts_latest_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]: loop 0:
-    Source: 'src/log_window.rs', lines 1327:8-1336:9
+    Source: 'src/log_window.rs', lines 1411:8-1420:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_prior_term_ts_latest_loop
@@ -6260,7 +6355,7 @@ def log_window.LogWindow.max_prior_term_ts_latest_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_ts_latest]:
-    Source: 'src/log_window.rs', lines 1310:4-1338:5
+    Source: 'src/log_window.rs', lines 1394:4-1422:5
     Visibility: public -/
 def log_window.LogWindow.max_prior_term_ts_latest
   (self : log_window.LogWindow) (current_term : Std.U64) :
@@ -6277,7 +6372,7 @@ def log_window.LogWindow.max_prior_term_ts_latest
     current_term best 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]: loop body 0:
-    Source: 'src/log_window.rs', lines 1368:8-1377:9
+    Source: 'src/log_window.rs', lines 1452:8-1461:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_prior_term_local_ts_loop.body
@@ -6307,7 +6402,7 @@ def log_window.LogWindow.max_prior_term_local_ts_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]: loop 0:
-    Source: 'src/log_window.rs', lines 1368:8-1377:9
+    Source: 'src/log_window.rs', lines 1452:8-1461:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_prior_term_local_ts_loop
@@ -6322,7 +6417,7 @@ def log_window.LogWindow.max_prior_term_local_ts_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_prior_term_local_ts]:
-    Source: 'src/log_window.rs', lines 1351:4-1379:5
+    Source: 'src/log_window.rs', lines 1435:4-1463:5
     Visibility: public -/
 def log_window.LogWindow.max_prior_term_local_ts
   (self : log_window.LogWindow) (current_term : Std.U64) :
@@ -6339,7 +6434,7 @@ def log_window.LogWindow.max_prior_term_local_ts
     self.len current_term best 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]: loop body 0:
-    Source: 'src/log_window.rs', lines 1408:8-1423:9
+    Source: 'src/log_window.rs', lines 1492:8-1507:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.last_prior_term_index_loop.body
@@ -6358,7 +6453,7 @@ def log_window.LogWindow.last_prior_term_index_loop.body
   else ok (done last)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]: loop 0:
-    Source: 'src/log_window.rs', lines 1408:8-1423:9
+    Source: 'src/log_window.rs', lines 1492:8-1507:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.last_prior_term_index_loop
@@ -6372,7 +6467,7 @@ def log_window.LogWindow.last_prior_term_index_loop
     (last, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_prior_term_index]:
-    Source: 'src/log_window.rs', lines 1391:4-1425:5
+    Source: 'src/log_window.rs', lines 1475:4-1509:5
     Visibility: public -/
 def log_window.LogWindow.last_prior_term_index
   (self : log_window.LogWindow) (current_term : Std.U64) : Result Std.U64 := do
@@ -6392,7 +6487,7 @@ def log_window.LogWindow.last_prior_term_index
 @[global_simps, irreducible] def types.MAX_LIMBO_KEYS : Std.Usize := 64#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop body 1:
-    Source: 'src/log_window.rs', lines 1485:20-1490:21
+    Source: 'src/log_window.rs', lines 1569:20-1574:21
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.limbo_keys_loop0_loop0.body
@@ -6411,7 +6506,7 @@ def log_window.LogWindow.limbo_keys_loop0_loop0.body
   else ok (done seen)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop 1:
-    Source: 'src/log_window.rs', lines 1485:20-1490:21
+    Source: 'src/log_window.rs', lines 1569:20-1574:21
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.limbo_keys_loop0_loop0
@@ -6425,7 +6520,7 @@ def log_window.LogWindow.limbo_keys_loop0_loop0
     (seen, j)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop body 0:
-    Source: 'src/log_window.rs', lines 1467:8-1535:9
+    Source: 'src/log_window.rs', lines 1551:8-1619:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.limbo_keys_loop0.body
@@ -6469,7 +6564,7 @@ def log_window.LogWindow.limbo_keys_loop0.body
   else ok (done (keys, count, overflowed))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]: loop 0:
-    Source: 'src/log_window.rs', lines 1467:8-1535:9
+    Source: 'src/log_window.rs', lines 1551:8-1619:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.limbo_keys_loop0
@@ -6485,7 +6580,7 @@ def log_window.LogWindow.limbo_keys_loop0
     (keys, count, overflowed, i)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::limbo_keys]:
-    Source: 'src/log_window.rs', lines 1442:4-1559:5
+    Source: 'src/log_window.rs', lines 1526:4-1643:5
     Visibility: public -/
 def log_window.LogWindow.limbo_keys
   (self : log_window.LogWindow) (commit_index : Std.U64)
@@ -6499,7 +6594,7 @@ def log_window.LogWindow.limbo_keys
     last_prior 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]: loop body 0:
-    Source: 'src/log_window.rs', lines 1574:8-1584:5
+    Source: 'src/log_window.rs', lines 1658:8-1668:5
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.has_conf_change_after_loop.body
@@ -6527,7 +6622,7 @@ def log_window.LogWindow.has_conf_change_after_loop.body
   else ok (done false)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]: loop 0:
-    Source: 'src/log_window.rs', lines 1574:8-1584:5
+    Source: 'src/log_window.rs', lines 1658:8-1668:5
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.has_conf_change_after_loop
@@ -6540,7 +6635,7 @@ def log_window.LogWindow.has_conf_change_after_loop
     i
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::has_conf_change_after]:
-    Source: 'src/log_window.rs', lines 1566:4-1584:5
+    Source: 'src/log_window.rs', lines 1650:4-1668:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.has_conf_change_after
@@ -6548,7 +6643,7 @@ def log_window.LogWindow.has_conf_change_after
   log_window.LogWindow.has_conf_change_after_loop self after_index 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]: loop body 0:
-    Source: 'src/log_window.rs', lines 1599:8-1605:9
+    Source: 'src/log_window.rs', lines 1683:8-1689:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.last_conf_change_index_loop.body
@@ -6574,7 +6669,7 @@ def log_window.LogWindow.last_conf_change_index_loop.body
   else ok (done last)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]: loop 0:
-    Source: 'src/log_window.rs', lines 1599:8-1605:9
+    Source: 'src/log_window.rs', lines 1683:8-1689:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.last_conf_change_index_loop
@@ -6588,7 +6683,7 @@ def log_window.LogWindow.last_conf_change_index_loop
     (last, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::last_conf_change_index]:
-    Source: 'src/log_window.rs', lines 1590:4-1607:5
+    Source: 'src/log_window.rs', lines 1674:4-1691:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.last_conf_change_index
@@ -6597,7 +6692,7 @@ def log_window.LogWindow.last_conf_change_index
     self.anchor.index 0#usize
 
 /-- [unanime_kernel::log_window::entry_membership_or]:
-    Source: 'src/log_window.rs', lines 1789:0-1794:1 -/
+    Source: 'src/log_window.rs', lines 1873:0-1878:1 -/
 def log_window.entry_membership_or
   (kind : types.EntryKind) (fallback : types.Membership) :
   Result types.Membership
@@ -6610,7 +6705,7 @@ def log_window.entry_membership_or
   | types.EntryKind.LeaveJoint cfg => ok cfg
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]: loop body 0:
-    Source: 'src/log_window.rs', lines 1625:8-1637:9
+    Source: 'src/log_window.rs', lines 1709:8-1721:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.membership_at_loop.body
@@ -6630,7 +6725,7 @@ def log_window.LogWindow.membership_at_loop.body
   else ok (done m)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]: loop 0:
-    Source: 'src/log_window.rs', lines 1625:8-1637:9
+    Source: 'src/log_window.rs', lines 1709:8-1721:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.membership_at_loop
@@ -6644,7 +6739,7 @@ def log_window.LogWindow.membership_at_loop
     (m, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::membership_at]:
-    Source: 'src/log_window.rs', lines 1615:4-1639:5
+    Source: 'src/log_window.rs', lines 1699:4-1723:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.membership_at
@@ -6740,7 +6835,7 @@ def types.NodeSet.raw (self : types.NodeSet) : Result Std.U16 := do
 def types.NodeSet.EMPTY : types.NodeSet := { bits := 0#u16 }
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]: loop body 0:
-    Source: 'src/log_window.rs', lines 1674:8-1695:9 -/
+    Source: 'src/log_window.rs', lines 1758:8-1779:9 -/
 @[rust_loop_body]
 def log_window.LogWindow.committed_departures_loop.body
   (a : Array types.EntryMeta 64#usize) (i : Std.Usize) (upto_index : Std.U64)
@@ -6785,7 +6880,7 @@ def log_window.LogWindow.committed_departures_loop.body
       leave_index))
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]: loop 0:
-    Source: 'src/log_window.rs', lines 1674:8-1695:9 -/
+    Source: 'src/log_window.rs', lines 1758:8-1779:9 -/
 @[rust_loop]
 def log_window.LogWindow.committed_departures_loop
   (a : Array types.EntryMeta 64#usize) (i : Std.Usize) (upto_index : Std.U64)
@@ -6804,7 +6899,7 @@ def log_window.LogWindow.committed_departures_loop
       i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_departures]:
-    Source: 'src/log_window.rs', lines 1661:4-1707:5 -/
+    Source: 'src/log_window.rs', lines 1745:4-1791:5 -/
 def log_window.LogWindow.committed_departures
   (self : log_window.LogWindow) (upto_index : Std.U64) :
   Result (Std.U64 × types.NodeSet)
@@ -6839,7 +6934,7 @@ def log_window.LogWindow.committed_departures
     ok (leave_index, departures)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::committed_removal_transitioned_out]:
-    Source: 'src/log_window.rs', lines 1649:4-1655:5
+    Source: 'src/log_window.rs', lines 1733:4-1739:5
     Visibility: public -/
 def log_window.LogWindow.committed_removal_transitioned_out
   (self : log_window.LogWindow) (upto_index : Std.U64) (self_id : Std.U16) :
@@ -6849,7 +6944,7 @@ def log_window.LogWindow.committed_removal_transitioned_out
   types.NodeSet.contains ns self_id
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]: loop body 0:
-    Source: 'src/log_window.rs', lines 1722:8-1728:9
+    Source: 'src/log_window.rs', lines 1806:8-1812:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.max_ts_latest_upto_loop.body
@@ -6871,7 +6966,7 @@ def log_window.LogWindow.max_ts_latest_upto_loop.body
   else ok (done best)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]: loop 0:
-    Source: 'src/log_window.rs', lines 1722:8-1728:9
+    Source: 'src/log_window.rs', lines 1806:8-1812:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.max_ts_latest_upto_loop
@@ -6885,7 +6980,7 @@ def log_window.LogWindow.max_ts_latest_upto_loop
     (best, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::max_ts_latest_upto]:
-    Source: 'src/log_window.rs', lines 1713:4-1730:5
+    Source: 'src/log_window.rs', lines 1797:4-1814:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.max_ts_latest_upto
@@ -6894,7 +6989,7 @@ def log_window.LogWindow.max_ts_latest_upto
     self.anchor.max_compacted_ts_latest 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]: loop body 0:
-    Source: 'src/log_window.rs', lines 1748:8-1758:9
+    Source: 'src/log_window.rs', lines 1832:8-1842:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.latest_membership_loop.body
@@ -6911,7 +7006,7 @@ def log_window.LogWindow.latest_membership_loop.body
   else ok (done m)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]: loop 0:
-    Source: 'src/log_window.rs', lines 1748:8-1758:9
+    Source: 'src/log_window.rs', lines 1832:8-1842:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.latest_membership_loop
@@ -6925,7 +7020,7 @@ def log_window.LogWindow.latest_membership_loop
     (m, i1)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::latest_membership]:
-    Source: 'src/log_window.rs', lines 1738:4-1760:5
+    Source: 'src/log_window.rs', lines 1822:4-1844:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.latest_membership
@@ -6934,7 +7029,7 @@ def log_window.LogWindow.latest_membership
     self.anchor.membership 0#usize
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]: loop body 0:
-    Source: 'src/log_window.rs', lines 1775:8-1780:9
+    Source: 'src/log_window.rs', lines 1859:8-1864:9
     Visibility: public -/
 @[rust_loop_body]
 def log_window.LogWindow.uncommitted_payload_bytes_loop.body
@@ -6957,7 +7052,7 @@ def log_window.LogWindow.uncommitted_payload_bytes_loop.body
   else ok (done total)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]: loop 0:
-    Source: 'src/log_window.rs', lines 1775:8-1780:9
+    Source: 'src/log_window.rs', lines 1859:8-1864:9
     Visibility: public -/
 @[rust_loop]
 def log_window.LogWindow.uncommitted_payload_bytes_loop
@@ -6972,7 +7067,7 @@ def log_window.LogWindow.uncommitted_payload_bytes_loop
     (total, i)
 
 /-- [unanime_kernel::log_window::{unanime_kernel::log_window::LogWindow}::uncommitted_payload_bytes]:
-    Source: 'src/log_window.rs', lines 1766:4-1782:5
+    Source: 'src/log_window.rs', lines 1850:4-1866:5
     Visibility: public -/
 @[reducible]
 def log_window.LogWindow.uncommitted_payload_bytes
@@ -7506,7 +7601,7 @@ def types.Role.Insts.CoreCmpPartialEqRole.eq
   ok (self1 = other1)
 
 /-- [unanime_kernel::machine::ctrl_query_min_term]:
-    Source: 'src/machine.rs', lines 1947:0-1964:1 -/
+    Source: 'src/machine.rs', lines 1994:0-2011:1 -/
 def machine.ctrl_query_min_term
   (state : machine.NodeState) (index : Std.U64) : Result Std.U64 := do
   let (pers_max, pers_unbounded) ←
@@ -7536,7 +7631,7 @@ def machine.ctrl_query_min_term
       else ok max_t
 
 /-- [unanime_kernel::machine::refresh_recovery_role]:
-    Source: 'src/machine.rs', lines 2050:0-2073:1 -/
+    Source: 'src/machine.rs', lines 2097:0-2120:1 -/
 def machine.refresh_recovery_role
   (state : machine.NodeState) : Result machine.NodeState := do
   let o ← log_window.LogWindow.lowest_faulty_index state.persisted.log
@@ -7606,7 +7701,7 @@ def machine.refresh_recovery_role
       else ok state
 
 /-- [unanime_kernel::machine::failover_rank]:
-    Source: 'src/machine.rs', lines 767:0-775:1
+    Source: 'src/machine.rs', lines 814:0-822:1
     Visibility: public -/
 def machine.failover_rank
   (self_id : Std.U16) (prev_term : Std.U64) (voters : types.NodeSet) :
@@ -7771,8 +7866,39 @@ def machine.crash_recover
           }
       }
 
+/-- [unanime_kernel::machine::begin_wal_write]:
+    Source: 'src/machine.rs', lines 768:0-781:1
+    Visibility: public -/
+def machine.begin_wal_write
+  (state : machine.NodeState) (entry : types.EntryMeta) :
+  Result machine.NodeState
+  := do
+  let b ← log_window.LogWindow.is_faulty state.persisted.log entry.index
+  let replaces ←
+    if b
+    then
+      do
+      let b1 ←
+        log_window.LogWindow.can_repair_faulty_slot state.persisted.log entry
+      ok (¬ b1)
+    else
+      do
+      let o ← log_window.LogWindow.get state.persisted.log entry.index
+      match o with
+      | none => ok false
+      | some old =>
+        if old.term != entry.term
+        then ok true
+        else ok (old.entry_hash != entry.entry_hash)
+  if replaces
+  then
+    let i ← lift (core.num.U64.saturating_sub entry.index 1#u64)
+    let log ← log_window.LogWindow.truncate_tail_to state.persisted.log i
+    ok { state with persisted := { state.persisted with log } }
+  else ok state
+
 /-- [unanime_kernel::machine::next_owned_term]:
-    Source: 'src/machine.rs', lines 749:0-760:1
+    Source: 'src/machine.rs', lines 796:0-807:1
     Visibility: public -/
 def machine.next_owned_term
   (self_id : Std.U16) (base : Std.U64) (_voter_count : Std.Usize) :
@@ -7875,7 +8001,7 @@ def types.DedupRing.record
         ok { self with entries := a, cursor := i1 }
 
 /-- [unanime_kernel::machine::replay_dedup_range]: loop body 0:
-    Source: 'src/machine.rs', lines 815:4-825:5 -/
+    Source: 'src/machine.rs', lines 862:4-872:5 -/
 @[rust_loop_body]
 def machine.replay_dedup_range_loop.body
   (log : log_window.LogWindow) (upto_index : Std.U64) (ring : types.DedupRing)
@@ -7904,7 +8030,7 @@ def machine.replay_dedup_range_loop.body
       else ok (cont (ring1, ok2, idx, true))
 
 /-- [unanime_kernel::machine::replay_dedup_range]: loop 0:
-    Source: 'src/machine.rs', lines 815:4-825:5 -/
+    Source: 'src/machine.rs', lines 862:4-872:5 -/
 @[rust_loop]
 def machine.replay_dedup_range_loop
   (ring : types.DedupRing) (log : log_window.LogWindow) (upto_index : Std.U64)
@@ -7917,7 +8043,7 @@ def machine.replay_dedup_range_loop
     (ring, ok1, idx, done1)
 
 /-- [unanime_kernel::machine::replay_dedup_range]:
-    Source: 'src/machine.rs', lines 796:0-827:1 -/
+    Source: 'src/machine.rs', lines 843:0-874:1 -/
 def machine.replay_dedup_range
   (ring : types.DedupRing) (log : log_window.LogWindow) (from_index : Std.U64)
   (upto_index : Std.U64) :
@@ -7933,7 +8059,7 @@ def machine.replay_dedup_range
     else ok none
 
 /-- [unanime_kernel::machine::build_local_snapshot_anchor]:
-    Source: 'src/machine.rs', lines 843:0-913:1
+    Source: 'src/machine.rs', lines 890:0-960:1
     Visibility: public -/
 def machine.build_local_snapshot_anchor
   (state : machine.NodeState) (anchor_index : Std.U64) :
@@ -8071,7 +8197,7 @@ impl_def types.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq types.Role
 }
 
 /-- [unanime_kernel::machine::compaction_needed_for_members]:
-    Source: 'src/machine.rs', lines 925:0-962:1
+    Source: 'src/machine.rs', lines 972:0-1009:1
     Visibility: public -/
 def machine.compaction_needed_for_members
   (state : machine.NodeState) : Result (Option Std.U64) := do
@@ -8122,7 +8248,7 @@ inductive messages.ProposeError where
 | InvalidMembership : messages.ProposeError
 
 /-- [unanime_kernel::messages::Effect]
-    Source: 'src/messages.rs', lines 322:0-389:1
+    Source: 'src/messages.rs', lines 322:0-390:1
     Visibility: public -/
 @[discriminant isize]
 inductive messages.Effect where
@@ -8141,14 +8267,14 @@ inductive messages.Effect where
 | SafeHalt : messages.SafeHaltReason → messages.Effect
 
 /-- [unanime_kernel::messages::StepEffects]
-    Source: 'src/messages.rs', lines 424:0-431:1
+    Source: 'src/messages.rs', lines 425:0-432:1
     Visibility: public -/
 structure messages.StepEffects where
   effects : Array messages.Effect 32#usize
   len : Std.Usize
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::push]:
-    Source: 'src/messages.rs', lines 471:4-479:5
+    Source: 'src/messages.rs', lines 472:4-480:5
     Visibility: public -/
 def messages.StepEffects.push
   (self : messages.StepEffects) (effect : messages.Effect) :
@@ -8162,14 +8288,14 @@ def messages.StepEffects.push
   else ok (false, self)
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::has_room]:
-    Source: 'src/messages.rs', lines 455:4-457:5
+    Source: 'src/messages.rs', lines 456:4-458:5
     Visibility: public -/
 def messages.StepEffects.has_room
   (self : messages.StepEffects) : Result Bool := do
   ok (self.len < types.MAX_STEP_EFFECTS)
 
 /-- [unanime_kernel::machine::alloc_persist_id]:
-    Source: 'src/machine.rs', lines 1361:0-1365:1 -/
+    Source: 'src/machine.rs', lines 1408:0-1412:1 -/
 def machine.alloc_persist_id
   (state : machine.NodeState) : Result (Std.U64 × machine.NodeState) := do
   let i ←
@@ -8178,7 +8304,7 @@ def machine.alloc_persist_id
     { state with volatile := { state.volatile with next_persist_id := i } })
 
 /-- [unanime_kernel::machine::stage_membership_snapshot]:
-    Source: 'src/machine.rs', lines 979:0-993:1 -/
+    Source: 'src/machine.rs', lines 1026:0-1040:1 -/
 def machine.stage_membership_snapshot
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -8214,7 +8340,7 @@ def machine.stage_membership_snapshot
   else ok (state, out)
 
 /-- [unanime_kernel::machine::log_at_least_as_up_to_date]:
-    Source: 'src/machine.rs', lines 1000:0-1002:1
+    Source: 'src/machine.rs', lines 1047:0-1049:1
     Visibility: public -/
 def machine.log_at_least_as_up_to_date
   (t1 : Std.U64) (i1 : Std.U64) (t2 : Std.U64) (i2 : Std.U64) :
@@ -8236,7 +8362,7 @@ inductive types.ReadAuth where
 | NoLease : types.ReadAuth
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 0:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop0.body
@@ -8255,7 +8381,7 @@ def machine.authorize_read_loop0.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 0:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop0
@@ -8270,7 +8396,7 @@ def machine.authorize_read_loop0
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 1:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop1.body
@@ -8289,7 +8415,7 @@ def machine.authorize_read_loop1.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 1:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop1
@@ -8304,7 +8430,7 @@ def machine.authorize_read_loop1
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 2:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop2.body
@@ -8323,7 +8449,7 @@ def machine.authorize_read_loop2.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 2:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop2
@@ -8338,7 +8464,7 @@ def machine.authorize_read_loop2
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 3:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop3.body
@@ -8357,7 +8483,7 @@ def machine.authorize_read_loop3.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 3:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop3
@@ -8372,7 +8498,7 @@ def machine.authorize_read_loop3
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 4:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop4.body
@@ -8391,7 +8517,7 @@ def machine.authorize_read_loop4.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 4:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop4
@@ -8406,7 +8532,7 @@ def machine.authorize_read_loop4
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 5:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop5.body
@@ -8425,7 +8551,7 @@ def machine.authorize_read_loop5.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 5:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop5
@@ -8440,7 +8566,7 @@ def machine.authorize_read_loop5
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 6:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop6.body
@@ -8459,7 +8585,7 @@ def machine.authorize_read_loop6.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 6:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop6
@@ -8474,7 +8600,7 @@ def machine.authorize_read_loop6
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 7:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop7.body
@@ -8493,7 +8619,7 @@ def machine.authorize_read_loop7.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 7:
-    Source: 'src/machine.rs', lines 1150:12-1215:1
+    Source: 'src/machine.rs', lines 1197:12-1262:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop7
@@ -8508,7 +8634,7 @@ def machine.authorize_read_loop7
     i1
 
 /-- [unanime_kernel::machine::authorize_read]:
-    Source: 'src/machine.rs', lines 1053:0-1215:1
+    Source: 'src/machine.rs', lines 1100:0-1262:1
     Visibility: public -/
 def machine.authorize_read
   (state : machine.NodeState) (key : Std.U64) (now : types.ClockInterval) :
@@ -9059,7 +9185,7 @@ def machine.authorize_read
                         else ok types.ReadAuth.NoLease
 
 /-- [unanime_kernel::messages::EMPTY_EFFECT]
-    Source: 'src/messages.rs', lines 418:0-418:67 -/
+    Source: 'src/messages.rs', lines 419:0-419:67 -/
 @[global_simps, irreducible]
 def messages.EMPTY_EFFECT : messages.Effect :=
   messages.Effect.TruncateWal 0#u64
@@ -9080,7 +9206,7 @@ def messages.Effect.Insts.CoreCloneClone : core.clone.Clone messages.Effect
 }
 
 /-- [unanime_kernel::messages::{unanime_kernel::messages::StepEffects}::new]:
-    Source: 'src/messages.rs', lines 439:4-448:5
+    Source: 'src/messages.rs', lines 440:4-449:5
     Visibility: public -/
 def messages.StepEffects.new : Result messages.StepEffects := do
   let a := Array.repeat 32#usize messages.EMPTY_EFFECT
@@ -9132,7 +9258,7 @@ inductive messages.Input where
 | TriggerCanaryRotation : types.ClockInterval → messages.Input
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop body 0:
-    Source: 'src/machine.rs', lines 3298:4-3307:5 -/
+    Source: 'src/machine.rs', lines 3345:4-3354:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_voters_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -9167,7 +9293,7 @@ def machine.broadcast_to_voters_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop 0:
-    Source: 'src/machine.rs', lines 3298:4-3307:5 -/
+    Source: 'src/machine.rs', lines 3345:4-3354:5 -/
 @[rust_loop]
 def machine.broadcast_to_voters_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -9180,7 +9306,7 @@ def machine.broadcast_to_voters_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]:
-    Source: 'src/machine.rs', lines 3264:0-3308:1 -/
+    Source: 'src/machine.rs', lines 3311:0-3355:1 -/
 def machine.broadcast_to_voters
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -9190,7 +9316,7 @@ def machine.broadcast_to_voters
   machine.broadcast_to_voters_loop state is_control msg out voters 1#u16
 
 /-- [unanime_kernel::machine::pending_wal_write_is_live]:
-    Source: 'src/machine.rs', lines 2295:0-2317:1 -/
+    Source: 'src/machine.rs', lines 2342:0-2364:1 -/
 def machine.pending_wal_write_is_live
   (state : machine.NodeState) (pw : machine.PendingWalWrite) :
   Result Bool
@@ -9218,7 +9344,7 @@ def machine.pending_wal_write_is_live
           else ok (cur.entry_hash = pw.entry.entry_hash)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 0:
-    Source: 'src/machine.rs', lines 1827:4-1847:5 -/
+    Source: 'src/machine.rs', lines 1874:4-1894:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop0.body
   (stale_id : Std.U64) (old_len : Std.Usize)
@@ -9247,7 +9373,7 @@ def machine.drop_pending_sends_exact_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 0:
-    Source: 'src/machine.rs', lines 1827:4-1847:5 -/
+    Source: 'src/machine.rs', lines 1874:4-1894:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop0
   (a : Array machine.PendingSend 16#usize) (stale_id : Std.U64)
@@ -9260,7 +9386,7 @@ def machine.drop_pending_sends_exact_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 1:
-    Source: 'src/machine.rs', lines 1864:4-1867:5 -/
+    Source: 'src/machine.rs', lines 1911:4-1914:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9276,7 +9402,7 @@ def machine.drop_pending_sends_exact_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 1:
-    Source: 'src/machine.rs', lines 1864:4-1867:5 -/
+    Source: 'src/machine.rs', lines 1911:4-1914:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9288,7 +9414,7 @@ def machine.drop_pending_sends_exact_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]:
-    Source: 'src/machine.rs', lines 1809:0-1876:1 -/
+    Source: 'src/machine.rs', lines 1856:0-1923:1 -/
 def machine.drop_pending_sends_exact
   (state : machine.NodeState) (stale_id : Std.U64) :
   Result machine.NodeState
@@ -9312,7 +9438,7 @@ def machine.drop_pending_sends_exact
     }
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2375:4-2407:5 -/
+    Source: 'src/machine.rs', lines 2422:4-2454:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop0.body
   (old_len : Std.Usize) (state : machine.NodeState) (kept_len : Std.Usize)
@@ -9351,7 +9477,7 @@ def machine.prune_pending_wal_writes_loop0.body
   else ok (done (state, kept_len))
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2375:4-2407:5 -/
+    Source: 'src/machine.rs', lines 2422:4-2454:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop0
   (state : machine.NodeState) (old_len : Std.Usize) (kept_len : Std.Usize)
@@ -9364,7 +9490,7 @@ def machine.prune_pending_wal_writes_loop0
     (state, kept_len, i)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 2428:4-2437:5 -/
+    Source: 'src/machine.rs', lines 2475:4-2484:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (state : machine.NodeState) (z : Std.Usize) :
@@ -9381,7 +9507,7 @@ def machine.prune_pending_wal_writes_loop1.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 2428:4-2437:5 -/
+    Source: 'src/machine.rs', lines 2475:4-2484:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop1
   (state : machine.NodeState) (old_len : Std.Usize) (z : Std.Usize) :
@@ -9393,7 +9519,7 @@ def machine.prune_pending_wal_writes_loop1
     (state, z)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2344:0-2445:1 -/
+    Source: 'src/machine.rs', lines 2391:0-2492:1 -/
 def machine.prune_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   if state.volatile.pending_wal_writes_len = 0#usize
@@ -9414,7 +9540,7 @@ def machine.prune_pending_wal_writes
       }
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop body 0:
-    Source: 'src/machine.rs', lines 1907:4-1924:5 -/
+    Source: 'src/machine.rs', lines 1954:4-1971:5 -/
 @[rust_loop_body]
 def machine.drop_pending_append_acks_from_loop0.body
   (corrupt_index : Std.U64) (old_len : Std.Usize)
@@ -9463,7 +9589,7 @@ def machine.drop_pending_append_acks_from_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop 0:
-    Source: 'src/machine.rs', lines 1907:4-1924:5 -/
+    Source: 'src/machine.rs', lines 1954:4-1971:5 -/
 @[rust_loop]
 def machine.drop_pending_append_acks_from_loop0
   (a : Array machine.PendingSend 16#usize) (corrupt_index : Std.U64)
@@ -9477,7 +9603,7 @@ def machine.drop_pending_append_acks_from_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop body 1:
-    Source: 'src/machine.rs', lines 1926:4-1929:5 -/
+    Source: 'src/machine.rs', lines 1973:4-1976:5 -/
 @[rust_loop_body]
 def machine.drop_pending_append_acks_from_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9493,7 +9619,7 @@ def machine.drop_pending_append_acks_from_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop 1:
-    Source: 'src/machine.rs', lines 1926:4-1929:5 -/
+    Source: 'src/machine.rs', lines 1973:4-1976:5 -/
 @[rust_loop]
 def machine.drop_pending_append_acks_from_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9506,7 +9632,7 @@ def machine.drop_pending_append_acks_from_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]:
-    Source: 'src/machine.rs', lines 1903:0-1931:1 -/
+    Source: 'src/machine.rs', lines 1950:0-1978:1 -/
 def machine.drop_pending_append_acks_from
   (state : machine.NodeState) (corrupt_index : Std.U64) :
   Result machine.NodeState
@@ -9530,7 +9656,7 @@ def machine.drop_pending_append_acks_from
     }
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop body 0:
-    Source: 'src/machine.rs', lines 1883:4-1893:5 -/
+    Source: 'src/machine.rs', lines 1930:4-1940:5 -/
 @[rust_loop_body]
 def machine.drop_pending_election_sends_loop0.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9570,7 +9696,7 @@ def machine.drop_pending_election_sends_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop 0:
-    Source: 'src/machine.rs', lines 1883:4-1893:5 -/
+    Source: 'src/machine.rs', lines 1930:4-1940:5 -/
 @[rust_loop]
 def machine.drop_pending_election_sends_loop0
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9583,7 +9709,7 @@ def machine.drop_pending_election_sends_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop body 1:
-    Source: 'src/machine.rs', lines 1895:4-1898:5 -/
+    Source: 'src/machine.rs', lines 1942:4-1945:5 -/
 @[rust_loop_body]
 def machine.drop_pending_election_sends_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9599,7 +9725,7 @@ def machine.drop_pending_election_sends_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop 1:
-    Source: 'src/machine.rs', lines 1895:4-1898:5 -/
+    Source: 'src/machine.rs', lines 1942:4-1945:5 -/
 @[rust_loop]
 def machine.drop_pending_election_sends_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9612,7 +9738,7 @@ def machine.drop_pending_election_sends_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]:
-    Source: 'src/machine.rs', lines 1879:0-1900:1 -/
+    Source: 'src/machine.rs', lines 1926:0-1947:1 -/
 def machine.drop_pending_election_sends
   (state : machine.NodeState) : Result machine.NodeState := do
   let (a, kept_len) ←
@@ -9634,7 +9760,7 @@ def machine.drop_pending_election_sends
     }
 
 /-- [unanime_kernel::machine::handle_local_corrupt_slot]:
-    Source: 'src/machine.rs', lines 9277:0-9342:1 -/
+    Source: 'src/machine.rs', lines 9332:0-9397:1 -/
 def machine.handle_local_corrupt_slot
   (state : machine.NodeState) (index : Std.U64) (is_proven_torn_tail : Bool)
   (out : messages.StepEffects) :
@@ -9757,7 +9883,7 @@ def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
   ok self.len
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop body 0:
-    Source: 'src/machine.rs', lines 9891:4-9945:5 -/
+    Source: 'src/machine.rs', lines 9946:4-10000:5 -/
 @[rust_loop_body]
 def machine.drain_committed_applies_loop.body
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (target : Std.U64)
@@ -9808,7 +9934,7 @@ def machine.drain_committed_applies_loop.body
   else ok (done (i, i1, dr, out))
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop 0:
-    Source: 'src/machine.rs', lines 9891:4-9945:5 -/
+    Source: 'src/machine.rs', lines 9946:4-10000:5 -/
 @[rust_loop]
 def machine.drain_committed_applies_loop
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (i : Std.U64)
@@ -9822,7 +9948,7 @@ def machine.drain_committed_applies_loop
     (i, i1, dr, out)
 
 /-- [unanime_kernel::machine::drain_committed_applies]:
-    Source: 'src/machine.rs', lines 9838:0-9978:1 -/
+    Source: 'src/machine.rs', lines 9893:0-10033:1 -/
 def machine.drain_committed_applies
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -10100,7 +10226,7 @@ def types.NodeSet.remove
   else ok self
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 9779:4-9789:5 -/
+    Source: 'src/machine.rs', lines 9834:4-9844:5 -/
 @[rust_loop_body]
 def machine.update_departure_notices_loop.body
   (members : types.NodeSet) (departed : types.NodeSet) (index : Std.U64)
@@ -10156,7 +10282,7 @@ def machine.update_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 9779:4-9789:5 -/
+    Source: 'src/machine.rs', lines 9834:4-9844:5 -/
 @[rust_loop]
 def machine.update_departure_notices_loop
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10169,7 +10295,7 @@ def machine.update_departure_notices_loop
     (state, id)
 
 /-- [unanime_kernel::machine::update_departure_notices]:
-    Source: 'src/machine.rs', lines 9765:0-9790:1 -/
+    Source: 'src/machine.rs', lines 9820:0-9845:1 -/
 @[reducible]
 def machine.update_departure_notices
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10179,7 +10305,7 @@ def machine.update_departure_notices
   machine.update_departure_notices_loop state members departed index 1#u16
 
 /-- [unanime_kernel::machine::can_commit_under_lease_guard]:
-    Source: 'src/machine.rs', lines 9362:0-9399:1 -/
+    Source: 'src/machine.rs', lines 9417:0-9454:1 -/
 def machine.can_commit_under_lease_guard
   (state : machine.NodeState) (now : types.ClockInterval) : Result Bool := do
   if state.volatile.end_lease_committed_term > 0#u64
@@ -10353,7 +10479,7 @@ def types.EntryMeta.compute_full_hash
 def types.LOG_WINDOW_CONTROL_HEADROOM : Std.Usize := 8#usize
 
 /-- [unanime_kernel::machine::inflight_bytes_ok]:
-    Source: 'src/machine.rs', lines 3386:0-3394:1 -/
+    Source: 'src/machine.rs', lines 3433:0-3441:1 -/
 def machine.inflight_bytes_ok
   (inflight : Std.U64) (max_bytes : Std.U64) : Result Bool := do
   if inflight = 0#u64
@@ -10363,7 +10489,7 @@ def machine.inflight_bytes_ok
        else ok false
 
 /-- [unanime_kernel::machine::replication_members]:
-    Source: 'src/machine.rs', lines 2633:0-2648:1 -/
+    Source: 'src/machine.rs', lines 2680:0-2695:1 -/
 def machine.replication_members
   (state : machine.NodeState) : Result types.NodeSet := do
   let m ←
@@ -10375,7 +10501,7 @@ def machine.replication_members
   types.NodeSet.union ns ns1
 
 /-- [unanime_kernel::machine::leader_commit_for_peer]:
-    Source: 'src/machine.rs', lines 2613:0-2624:1 -/
+    Source: 'src/machine.rs', lines 2660:0-2671:1 -/
 def machine.leader_commit_for_peer
   (state : machine.NodeState) (peer : Std.U16) : Result Std.U64 := do
   if state.volatile.commit_index = 0#u64
@@ -10396,7 +10522,7 @@ def machine.leader_commit_for_peer
 @[global_simps, irreducible] def types.MAX_PENDING_WAL : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::emit_or_defer_wal_write]:
-    Source: 'src/machine.rs', lines 2258:0-2286:1 -/
+    Source: 'src/machine.rs', lines 2305:0-2333:1 -/
 def machine.emit_or_defer_wal_write
   (state : machine.NodeState) (persist_id : Std.U64) (entry : types.EntryMeta)
   (truncate_suffix : Bool) (out : messages.StepEffects) :
@@ -10453,7 +10579,7 @@ def machine.emit_or_defer_wal_write
     else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 0:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop0.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10534,7 +10660,7 @@ def machine.handle_propose_loop0.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 0:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop0
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10554,7 +10680,7 @@ def machine.handle_propose_loop0
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 1:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop1.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10635,7 +10761,7 @@ def machine.handle_propose_loop1.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 1:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop1
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10655,7 +10781,7 @@ def machine.handle_propose_loop1
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 2:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop2.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10736,7 +10862,7 @@ def machine.handle_propose_loop2.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 2:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop2
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10756,7 +10882,7 @@ def machine.handle_propose_loop2
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 3:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop3.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10837,7 +10963,7 @@ def machine.handle_propose_loop3.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 3:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop3
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10857,7 +10983,7 @@ def machine.handle_propose_loop3
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 4:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop4.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10938,7 +11064,7 @@ def machine.handle_propose_loop4.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 4:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop4
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10958,7 +11084,7 @@ def machine.handle_propose_loop4
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 5:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop5.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -11039,7 +11165,7 @@ def machine.handle_propose_loop5.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 5:
-    Source: 'src/machine.rs', lines 4321:4-4344:5 -/
+    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
 @[rust_loop]
 def machine.handle_propose_loop5
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -11059,7 +11185,7 @@ def machine.handle_propose_loop5
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]:
-    Source: 'src/machine.rs', lines 4090:0-4350:1 -/
+    Source: 'src/machine.rs', lines 4137:0-4397:1 -/
 def machine.handle_propose
   (state : machine.NodeState) (client_id : Std.U64) (seq_no : Std.U64)
   (key_hint : Std.U64) (payload_digest : Std.U128) (payload_bytes : Std.U32)
@@ -11955,7 +12081,7 @@ def machine.handle_propose
                        }, out1)
 
 /-- [unanime_kernel::machine::reset_election_deadline]:
-    Source: 'src/machine.rs', lines 2671:0-2687:1 -/
+    Source: 'src/machine.rs', lines 2718:0-2734:1 -/
 def machine.reset_election_deadline
   (state : machine.NodeState) (now : Std.U64) (retry_jitter : Std.U64) :
   Result machine.NodeState
@@ -11981,7 +12107,7 @@ def machine.reset_election_deadline
     }
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2147:4-2180:5 -/
+    Source: 'src/machine.rs', lines 2194:4-2227:5 -/
 @[rust_loop_body]
 def machine.clear_pending_wal_writes_loop.body
   (old_len : Std.Usize) (state : machine.NodeState) (i : Std.Usize) :
@@ -12016,7 +12142,7 @@ def machine.clear_pending_wal_writes_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2147:4-2180:5 -/
+    Source: 'src/machine.rs', lines 2194:4-2227:5 -/
 @[rust_loop]
 def machine.clear_pending_wal_writes_loop
   (state : machine.NodeState) (old_len : Std.Usize) (i : Std.Usize) :
@@ -12028,7 +12154,7 @@ def machine.clear_pending_wal_writes_loop
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2124:0-2188:1 -/
+    Source: 'src/machine.rs', lines 2171:0-2235:1 -/
 def machine.clear_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   let state1 ←
@@ -12042,7 +12168,7 @@ def machine.clear_pending_wal_writes
     }
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop body 0:
-    Source: 'src/machine.rs', lines 2094:4-2097:5 -/
+    Source: 'src/machine.rs', lines 2141:4-2144:5 -/
 @[rust_loop_body]
 def machine.clear_pending_sends_loop.body
   (state : machine.NodeState) (i : Std.Usize) :
@@ -12089,7 +12215,7 @@ def machine.clear_pending_sends_loop.body
       state.volatile.dedup, state.volatile.ctrl_query, state.volatile.halted))
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop 0:
-    Source: 'src/machine.rs', lines 2094:4-2097:5 -/
+    Source: 'src/machine.rs', lines 2141:4-2144:5 -/
 @[rust_loop]
 def machine.clear_pending_sends_loop
   (state : machine.NodeState) (i : Std.Usize) :
@@ -12109,7 +12235,7 @@ def machine.clear_pending_sends_loop
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_sends]:
-    Source: 'src/machine.rs', lines 2084:0-2103:1 -/
+    Source: 'src/machine.rs', lines 2131:0-2150:1 -/
 def machine.clear_pending_sends
   (state : machine.NodeState) : Result machine.NodeState := do
   let (kc, ps, r, i, i1, lw, a, a1, i2, i3, i4, i5, i6, i7, a2, a3, ns, ns1,
@@ -12165,7 +12291,7 @@ def machine.clear_pending_sends
     }
 
 /-- [unanime_kernel::machine::become_follower]:
-    Source: 'src/machine.rs', lines 2738:0-2786:1 -/
+    Source: 'src/machine.rs', lines 2785:0-2833:1 -/
 def machine.become_follower
   (state : machine.NodeState) (new_term : Std.U64) (leader : Std.U16)
   (now : Std.U64) :
@@ -12243,7 +12369,7 @@ def machine.become_follower
     } now 0#u64
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 1:
-    Source: 'src/machine.rs', lines 9609:12-9627:13 -/
+    Source: 'src/machine.rs', lines 9664:12-9682:13 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12271,7 +12397,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   else ok (done replicated)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 1:
-    Source: 'src/machine.rs', lines 9609:12-9627:13 -/
+    Source: 'src/machine.rs', lines 9664:12-9682:13 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12285,7 +12411,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0
     (replicated, id)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 0:
-    Source: 'src/machine.rs', lines 9587:4-9633:5 -/
+    Source: 'src/machine.rs', lines 9642:4-9688:5 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0.body
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12313,7 +12439,7 @@ def machine.try_advance_commit_and_apply_inner_loop0.body
   else ok (done candidate_commit)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 0:
-    Source: 'src/machine.rs', lines 9587:4-9633:5 -/
+    Source: 'src/machine.rs', lines 9642:4-9688:5 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12328,7 +12454,7 @@ def machine.try_advance_commit_and_apply_inner_loop0
     (candidate_commit, idx)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 2:
-    Source: 'src/machine.rs', lines 9676:8-9704:9 -/
+    Source: 'src/machine.rs', lines 9731:8-9759:9 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop1.body
   (candidate_commit : Std.U64) (state : machine.NodeState)
@@ -12374,7 +12500,7 @@ def machine.try_advance_commit_and_apply_inner_loop1.body
   else ok (done (state, pending_leave))
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 2:
-    Source: 'src/machine.rs', lines 9676:8-9704:9 -/
+    Source: 'src/machine.rs', lines 9731:8-9759:9 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop1
   (state : machine.NodeState) (candidate_commit : Std.U64)
@@ -12388,7 +12514,7 @@ def machine.try_advance_commit_and_apply_inner_loop1
     (state, pending_leave, scan)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]:
-    Source: 'src/machine.rs', lines 9544:0-9758:1 -/
+    Source: 'src/machine.rs', lines 9599:0-9813:1 -/
 def machine.try_advance_commit_and_apply_inner
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) (drain_applies : Bool) :
@@ -12493,7 +12619,7 @@ def machine.try_advance_commit_and_apply_inner
     else ok (state, out)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply]:
-    Source: 'src/machine.rs', lines 9470:0-9472:1 -/
+    Source: 'src/machine.rs', lines 9525:0-9527:1 -/
 def machine.try_advance_commit_and_apply
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -12502,7 +12628,7 @@ def machine.try_advance_commit_and_apply
   machine.try_advance_commit_and_apply_inner state now out true
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop body 0:
-    Source: 'src/machine.rs', lines 8268:4-8300:5 -/
+    Source: 'src/machine.rs', lines 8323:4-8355:5 -/
 @[rust_loop_body]
 def machine.find_persisted_divergence_loop.body
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12693,7 +12819,7 @@ def machine.find_persisted_divergence_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop 0:
-    Source: 'src/machine.rs', lines 8268:4-8300:5 -/
+    Source: 'src/machine.rs', lines 8323:4-8355:5 -/
 @[rust_loop]
 def machine.find_persisted_divergence_loop
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12710,7 +12836,7 @@ def machine.find_persisted_divergence_loop
     scan
 
 /-- [unanime_kernel::machine::find_persisted_divergence]:
-    Source: 'src/machine.rs', lines 8227:0-8302:1 -/
+    Source: 'src/machine.rs', lines 8282:0-8357:1 -/
 def machine.find_persisted_divergence
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (scan_limit : Std.U64) :
@@ -12726,7 +12852,7 @@ def machine.find_persisted_divergence
     pers_log.max_compacted_local_ts vol_log scan_limit scan
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 8560:4-8602:5 -/
+    Source: 'src/machine.rs', lines 8615:4-8657:5 -/
 @[rust_loop_body]
 def machine.sync_persisted_log_to_wal_loop.body
   (vol_log : log_window.LogWindow) (target : Std.U64)
@@ -12760,7 +12886,7 @@ def machine.sync_persisted_log_to_wal_loop.body
   else ok (done (pers_log, now))
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop 0:
-    Source: 'src/machine.rs', lines 8560:4-8602:5 -/
+    Source: 'src/machine.rs', lines 8615:4-8657:5 -/
 @[rust_loop]
 def machine.sync_persisted_log_to_wal_loop
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
@@ -12775,7 +12901,7 @@ def machine.sync_persisted_log_to_wal_loop
     (pers_log, now, idx, sync_ok)
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]:
-    Source: 'src/machine.rs', lines 8439:0-8618:1 -/
+    Source: 'src/machine.rs', lines 8494:0-8673:1 -/
 def machine.sync_persisted_log_to_wal
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (durable_index : Std.U64) (now : types.ClockInterval) :
@@ -12852,7 +12978,7 @@ def machine.sync_persisted_log_to_wal
     ok pers_log5
 
 /-- [unanime_kernel::machine::emit_pending_send]:
-    Source: 'src/machine.rs', lines 1468:0-1480:1 -/
+    Source: 'src/machine.rs', lines 1515:0-1527:1 -/
 def machine.emit_pending_send
   (ps : machine.PendingSend) (out : messages.StepEffects) :
   Result messages.StepEffects
@@ -12869,7 +12995,7 @@ def machine.emit_pending_send
     ok out1
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 1722:4-1762:5 -/
+    Source: 'src/machine.rs', lines 1769:4-1809:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop0.body
   (ps : machine.PersistedState) (acked_id : Std.U64) (old_len : Std.Usize)
@@ -12908,7 +13034,7 @@ def machine.flush_pending_sends_after_wal_loop0.body
   else ok (done (ps, a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 0:
-    Source: 'src/machine.rs', lines 1722:4-1762:5 -/
+    Source: 'src/machine.rs', lines 1769:4-1809:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop0
   (ps : machine.PersistedState) (a : Array machine.PendingSend 16#usize)
@@ -12924,7 +13050,7 @@ def machine.flush_pending_sends_after_wal_loop0
     (a, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 1:
-    Source: 'src/machine.rs', lines 1779:4-1782:5 -/
+    Source: 'src/machine.rs', lines 1826:4-1829:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -12940,7 +13066,7 @@ def machine.flush_pending_sends_after_wal_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 1:
-    Source: 'src/machine.rs', lines 1779:4-1782:5 -/
+    Source: 'src/machine.rs', lines 1826:4-1829:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -12953,7 +13079,7 @@ def machine.flush_pending_sends_after_wal_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]:
-    Source: 'src/machine.rs', lines 1686:0-1790:1 -/
+    Source: 'src/machine.rs', lines 1733:0-1837:1 -/
 def machine.flush_pending_sends_after_wal
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -12980,7 +13106,7 @@ def machine.flush_pending_sends_after_wal
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_wal]:
-    Source: 'src/machine.rs', lines 8770:0-8872:1 -/
+    Source: 'src/machine.rs', lines 8825:0-8927:1 -/
 def machine.handle_persist_ack_wal
   (state : machine.NodeState) (persist_id : Std.U64) (durable_index : Std.U64)
   (durable_term : Std.U64) (now : types.ClockInterval)
@@ -13217,7 +13343,7 @@ def machine.handle_persist_ack_wal
     ok (state1, out)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop body 0:
-    Source: 'src/machine.rs', lines 3367:4-3376:5 -/
+    Source: 'src/machine.rs', lines 3414:4-3423:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_all_members_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -13252,7 +13378,7 @@ def machine.broadcast_to_all_members_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop 0:
-    Source: 'src/machine.rs', lines 3367:4-3376:5 -/
+    Source: 'src/machine.rs', lines 3414:4-3423:5 -/
 @[rust_loop]
 def machine.broadcast_to_all_members_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -13265,7 +13391,7 @@ def machine.broadcast_to_all_members_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]:
-    Source: 'src/machine.rs', lines 3333:0-3377:1 -/
+    Source: 'src/machine.rs', lines 3380:0-3424:1 -/
 def machine.broadcast_to_all_members
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -13275,7 +13401,7 @@ def machine.broadcast_to_all_members
   machine.broadcast_to_all_members_loop state is_control msg out members 1#u16
 
 /-- [unanime_kernel::machine::become_leader]: loop body 0:
-    Source: 'src/machine.rs', lines 3210:4-3227:5 -/
+    Source: 'src/machine.rs', lines 3257:4-3274:5 -/
 @[rust_loop_body]
 def machine.become_leader_loop.body
   (i : Std.U16) (now : Std.U64) (last_idx : Std.U64)
@@ -13307,7 +13433,7 @@ def machine.become_leader_loop.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::become_leader]: loop 0:
-    Source: 'src/machine.rs', lines 3210:4-3227:5 -/
+    Source: 'src/machine.rs', lines 3257:4-3274:5 -/
 @[rust_loop]
 def machine.become_leader_loop
   (i : Std.U16) (a : Array machine.PeerProgress 7#usize) (now : Std.U64)
@@ -13319,7 +13445,7 @@ def machine.become_leader_loop
     (a, id)
 
 /-- [unanime_kernel::machine::become_leader]:
-    Source: 'src/machine.rs', lines 3121:0-3239:1 -/
+    Source: 'src/machine.rs', lines 3168:0-3286:1 -/
 def machine.become_leader
   (state : machine.NodeState) (now : Std.U64) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -13380,7 +13506,7 @@ def machine.become_leader
      }, out1)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2519:4-2560:5 -/
+    Source: 'src/machine.rs', lines 2566:4-2607:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop0.body
   (old_len : Std.Usize) (state : machine.NodeState)
@@ -13447,7 +13573,7 @@ def machine.flush_pending_wal_writes_loop0.body
   else ok (done (state, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2519:4-2560:5 -/
+    Source: 'src/machine.rs', lines 2566:4-2607:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop0
   (state : machine.NodeState) (out : messages.StepEffects)
@@ -13461,7 +13587,7 @@ def machine.flush_pending_wal_writes_loop0
     (state, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 2581:4-2590:5 -/
+    Source: 'src/machine.rs', lines 2628:4-2637:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (state : machine.NodeState) (z : Std.Usize) :
@@ -13478,7 +13604,7 @@ def machine.flush_pending_wal_writes_loop1.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 2581:4-2590:5 -/
+    Source: 'src/machine.rs', lines 2628:4-2637:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop1
   (state : machine.NodeState) (old_len : Std.Usize) (z : Std.Usize) :
@@ -13490,7 +13616,7 @@ def machine.flush_pending_wal_writes_loop1
     (state, z)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2482:0-2598:1 -/
+    Source: 'src/machine.rs', lines 2529:0-2645:1 -/
 def machine.flush_pending_wal_writes
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -13513,7 +13639,7 @@ def machine.flush_pending_wal_writes
        }, out1)
 
 /-- [unanime_kernel::machine::hardstate_barrier_met]:
-    Source: 'src/machine.rs', lines 1487:0-1495:1 -/
+    Source: 'src/machine.rs', lines 1534:0-1542:1 -/
 def machine.hardstate_barrier_met
   (pid : Std.U64) (acked_id : Std.U64) : Result Bool := do
   if pid = acked_id
@@ -13523,7 +13649,7 @@ def machine.hardstate_barrier_met
        else ok false
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 0:
-    Source: 'src/machine.rs', lines 1582:4-1619:5 -/
+    Source: 'src/machine.rs', lines 1629:4-1666:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop0.body
   (i : Std.U64) (acked_id : Std.U64) (block_elections : Bool)
@@ -13617,7 +13743,7 @@ def machine.flush_pending_sends_after_hardstate_loop0.body
   else ok (done (a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 0:
-    Source: 'src/machine.rs', lines 1582:4-1619:5 -/
+    Source: 'src/machine.rs', lines 1629:4-1666:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop0
   (i : Std.U64) (a : Array machine.PendingSend 16#usize) (acked_id : Std.U64)
@@ -13633,7 +13759,7 @@ def machine.flush_pending_sends_after_hardstate_loop0
     (a, out, kept_len, i1)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 1:
-    Source: 'src/machine.rs', lines 1636:4-1639:5 -/
+    Source: 'src/machine.rs', lines 1683:4-1686:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -13649,7 +13775,7 @@ def machine.flush_pending_sends_after_hardstate_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 1:
-    Source: 'src/machine.rs', lines 1636:4-1639:5 -/
+    Source: 'src/machine.rs', lines 1683:4-1686:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -13662,7 +13788,7 @@ def machine.flush_pending_sends_after_hardstate_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]:
-    Source: 'src/machine.rs', lines 1536:0-1649:1 -/
+    Source: 'src/machine.rs', lines 1583:0-1696:1 -/
 def machine.flush_pending_sends_after_hardstate
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -13695,7 +13821,7 @@ def machine.flush_pending_sends_after_hardstate
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_hardstate]:
-    Source: 'src/machine.rs', lines 8136:0-8202:1 -/
+    Source: 'src/machine.rs', lines 8191:0-8257:1 -/
 def machine.handle_persist_ack_hardstate
   (state : machine.NodeState) (persist_id : Std.U64) (term : Std.U64)
   (voted_for : Std.U16) (now : types.ClockInterval)
@@ -13751,7 +13877,7 @@ def machine.handle_persist_ack_hardstate
 def types.MAX_PENDING_SENDS : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::gated_msg_term]:
-    Source: 'src/machine.rs', lines 1370:0-1377:1 -/
+    Source: 'src/machine.rs', lines 1417:0-1424:1 -/
 def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   match msg with
   | messages.NetMsg.PreVoteReq _ _ _ _ => ok 0#u64
@@ -13766,7 +13892,7 @@ def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   | messages.NetMsg.CtrlRepairResp _ _ _ => ok 0#u64
 
 /-- [unanime_kernel::machine::queue_pending_send]:
-    Source: 'src/machine.rs', lines 1409:0-1449:1 -/
+    Source: 'src/machine.rs', lines 1456:0-1496:1 -/
 def machine.queue_pending_send
   (state : machine.NodeState) (persist_id : Std.U64) («to» : Std.U16)
   (is_control : Bool) (msg : messages.NetMsg) :
@@ -13791,7 +13917,7 @@ def machine.queue_pending_send
   else ok state
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 0:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop0.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13814,7 +13940,7 @@ def machine.handle_persist_ack_loop0.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 0:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop0
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13827,7 +13953,7 @@ def machine.handle_persist_ack_loop0
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 1:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop1.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13850,7 +13976,7 @@ def machine.handle_persist_ack_loop1.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 1:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop1
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13863,7 +13989,7 @@ def machine.handle_persist_ack_loop1
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 2:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop2.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13886,7 +14012,7 @@ def machine.handle_persist_ack_loop2.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 2:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop2
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13899,7 +14025,7 @@ def machine.handle_persist_ack_loop2
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 3:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop3.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13922,7 +14048,7 @@ def machine.handle_persist_ack_loop3.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 3:
-    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
+    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop3
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13935,7 +14061,7 @@ def machine.handle_persist_ack_loop3
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]:
-    Source: 'src/machine.rs', lines 9099:0-9275:1 -/
+    Source: 'src/machine.rs', lines 9154:0-9330:1 -/
 def machine.handle_persist_ack
   (state : machine.NodeState) (persist_id : Std.U64)
   (kind : messages.PersistAckKind) (now : types.ClockInterval)
@@ -16207,7 +16333,7 @@ def types.NodeSet.Insts.CoreCmpPartialEqNodeSet.eq
   ok (self.bits = other.bits)
 
 /-- [unanime_kernel::machine::handle_net_append_resp]:
-    Source: 'src/machine.rs', lines 6826:0-6947:1 -/
+    Source: 'src/machine.rs', lines 6877:0-6998:1 -/
 def machine.handle_net_append_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (success : Bool) (match_idx : Std.U64) (conflict_idx : Std.U64)
@@ -16734,7 +16860,7 @@ def machine.handle_net_append_resp
           else ok (state, out)
 
 /-- [unanime_kernel::machine::find_pending_wal_write]: loop body 0:
-    Source: 'src/machine.rs', lines 2209:4-2224:1 -/
+    Source: 'src/machine.rs', lines 2256:4-2271:1 -/
 @[rust_loop_body]
 def machine.find_pending_wal_write_loop.body
   (state : machine.NodeState) (entry : types.EntryMeta) (i : Std.Usize) :
@@ -16758,7 +16884,7 @@ def machine.find_pending_wal_write_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_pending_wal_write]: loop 0:
-    Source: 'src/machine.rs', lines 2209:4-2224:1 -/
+    Source: 'src/machine.rs', lines 2256:4-2271:1 -/
 @[rust_loop]
 def machine.find_pending_wal_write_loop
   (state : machine.NodeState) (entry : types.EntryMeta) (i : Std.Usize) :
@@ -16769,7 +16895,7 @@ def machine.find_pending_wal_write_loop
     i
 
 /-- [unanime_kernel::machine::find_pending_wal_write]:
-    Source: 'src/machine.rs', lines 2202:0-2224:1 -/
+    Source: 'src/machine.rs', lines 2249:0-2271:1 -/
 @[reducible]
 def machine.find_pending_wal_write
   (state : machine.NodeState) (entry : types.EntryMeta) :
@@ -16778,7 +16904,7 @@ def machine.find_pending_wal_write
   machine.find_pending_wal_write_loop state entry 0#usize
 
 /-- [unanime_kernel::machine::stage_follower_wal_persist_id]:
-    Source: 'src/machine.rs', lines 5301:0-5384:1 -/
+    Source: 'src/machine.rs', lines 5348:0-5431:1 -/
 def machine.stage_follower_wal_persist_id
   (state : machine.NodeState) (e : types.EntryMeta) (hs_pid : Std.U64)
   (was_matching_duplicate : Bool) (truncated_conflict : Bool)
@@ -16802,7 +16928,7 @@ def machine.stage_follower_wal_persist_id
   | some pid => ok (pid, state1, out)
 
 /-- [unanime_kernel::machine::handle_net_append_entry_stage_wal]:
-    Source: 'src/machine.rs', lines 5494:0-5657:1 -/
+    Source: 'src/machine.rs', lines 5541:0-5704:1 -/
 def machine.handle_net_append_entry_stage_wal
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (e : types.EntryMeta)
@@ -16883,7 +17009,7 @@ def machine.handle_net_append_entry_stage_wal
   else ok (state2, out1)
 
 /-- [unanime_kernel::machine::follower_headroom_blocks_append]:
-    Source: 'src/machine.rs', lines 4548:0-4615:1 -/
+    Source: 'src/machine.rs', lines 4595:0-4662:1 -/
 def machine.follower_headroom_blocks_append
   (log : log_window.LogWindow) (rpc_term : Std.U64) (leader_commit : Std.U64)
   (commit_index : Std.U64) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -17219,7 +17345,7 @@ def machine.follower_headroom_blocks_append
             else ok false
 
 /-- [unanime_kernel::machine::handle_net_append_entry]:
-    Source: 'src/machine.rs', lines 5885:0-6129:1 -/
+    Source: 'src/machine.rs', lines 5932:0-6176:1 -/
 def machine.handle_net_append_entry
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19108,7 +19234,7 @@ def machine.handle_net_append_entry
           else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_heartbeat]:
-    Source: 'src/machine.rs', lines 5155:0-5228:1 -/
+    Source: 'src/machine.rs', lines 5202:0-5275:1 -/
 def machine.handle_net_append_heartbeat
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19202,7 +19328,7 @@ def machine.handle_net_append_heartbeat
   else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_req]:
-    Source: 'src/machine.rs', lines 6458:0-6687:1 -/
+    Source: 'src/machine.rs', lines 6505:0-6738:1 -/
 def machine.handle_net_append_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19412,16 +19538,18 @@ def machine.handle_net_append_req
           } «from» term prev_idx prev_term prev_hash leader_commit hs_pid
           out1
       | some e =>
+        let lw1 ← log_window.LogWindow.distrust_behind_lost_slots lw term
+        let lw2 ← log_window.LogWindow.distrust_behind_lost_slots ps.log term
         machine.handle_net_append_entry
           {
             cfg := kc,
-            persisted := ps,
+            persisted := { ps with log := lw2 },
             volatile :=
               {
                 role := r,
                 staged_term := i2,
                 staged_voted_for := i3,
-                vol_log := lw,
+                vol_log := lw1,
                 pending_sends := a,
                 pending_sends_len := i4,
                 pending_wal_writes := a1,
@@ -19674,16 +19802,19 @@ def machine.handle_net_append_req
               } «from» term prev_idx prev_term prev_hash leader_commit hs_pid
               out1
           | some e =>
+            let lw1 ← log_window.LogWindow.distrust_behind_lost_slots lw term
+            let lw2 ←
+              log_window.LogWindow.distrust_behind_lost_slots ps.log term
             machine.handle_net_append_entry
               {
                 cfg := kc,
-                persisted := ps,
+                persisted := { ps with log := lw2 },
                 volatile :=
                   {
                     role := r,
                     staged_term := i2,
                     staged_voted_for := i3,
-                    vol_log := lw,
+                    vol_log := lw1,
                     pending_sends := a,
                     pending_sends_len := i4,
                     pending_wal_writes := a1,
@@ -19917,16 +20048,19 @@ def machine.handle_net_append_req
             } «from» term prev_idx prev_term prev_hash leader_commit hs_pid
             out1
         | some e =>
+          let lw1 ← log_window.LogWindow.distrust_behind_lost_slots lw term
+          let lw2 ←
+            log_window.LogWindow.distrust_behind_lost_slots ps.log term
           machine.handle_net_append_entry
             {
               cfg := kc,
-              persisted := ps,
+              persisted := { ps with log := lw2 },
               volatile :=
                 {
                   role := r,
                   staged_term := i2,
                   staged_voted_for := i3,
-                  vol_log := lw,
+                  vol_log := lw1,
                   pending_sends := a,
                   pending_sends_len := i4,
                   pending_wal_writes := a1,
@@ -19967,7 +20101,7 @@ def machine.handle_net_append_req
             { earliest := i, latest := i1 } out1
 
 /-- [unanime_kernel::machine::advance_observed_clock]:
-    Source: 'src/machine.rs', lines 1341:0-1345:1 -/
+    Source: 'src/machine.rs', lines 1388:0-1392:1 -/
 def machine.advance_observed_clock
   (state : machine.NodeState) (ts : Std.U64) : Result machine.NodeState := do
   if ts > state.volatile.observed_max_clock
@@ -19978,7 +20112,7 @@ def machine.advance_observed_clock
   else ok state
 
 /-- [unanime_kernel::machine::handle_net_vote_resp]:
-    Source: 'src/machine.rs', lines 5005:0-5057:1 -/
+    Source: 'src/machine.rs', lines 5052:0-5104:1 -/
 def machine.handle_net_vote_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (granted : Bool) (voter_clock : Std.U64) (now : types.ClockInterval)
@@ -20038,7 +20172,7 @@ def machine.handle_net_vote_resp
         else ok (state1, out)
 
 /-- [unanime_kernel::machine::can_grant_vote]:
-    Source: 'src/machine.rs', lines 3401:0-3409:1 -/
+    Source: 'src/machine.rs', lines 3448:0-3456:1 -/
 def machine.can_grant_vote
   (voted_for : Std.U16) (cand : Std.U16) : Result Bool := do
   if voted_for = 0#u16
@@ -20048,7 +20182,7 @@ def machine.can_grant_vote
        else ok false
 
 /-- [unanime_kernel::machine::handle_net_vote_req]:
-    Source: 'src/machine.rs', lines 4749:0-4862:1 -/
+    Source: 'src/machine.rs', lines 4796:0-4909:1 -/
 def machine.handle_net_vote_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (last_log_term : Std.U64) (last_log_idx : Std.U64) (force_transfer : Bool)
@@ -20144,7 +20278,7 @@ def machine.handle_net_vote_req
             ok (state3, out1)
 
 /-- [unanime_kernel::machine::start_real_election]: loop body 0:
-    Source: 'src/machine.rs', lines 3034:4-3045:5 -/
+    Source: 'src/machine.rs', lines 3081:4-3092:5 -/
 @[rust_loop_body]
 def machine.start_real_election_loop.body
   (persist_id : Std.U64) (target_term : Std.U64) (i : Std.U64) (i1 : Std.U64)
@@ -20171,7 +20305,7 @@ def machine.start_real_election_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::start_real_election]: loop 0:
-    Source: 'src/machine.rs', lines 3034:4-3045:5 -/
+    Source: 'src/machine.rs', lines 3081:4-3092:5 -/
 @[rust_loop]
 def machine.start_real_election_loop
   (state : machine.NodeState) (persist_id : Std.U64) (target_term : Std.U64)
@@ -20185,7 +20319,7 @@ def machine.start_real_election_loop
     (state, id)
 
 /-- [unanime_kernel::machine::start_real_election]:
-    Source: 'src/machine.rs', lines 2924:0-3056:1 -/
+    Source: 'src/machine.rs', lines 2971:0-3103:1 -/
 def machine.start_real_election
   (state : machine.NodeState) (target_term : Std.U64) (force_transfer : Bool)
   (out : messages.StepEffects) :
@@ -20247,7 +20381,7 @@ def machine.start_real_election
   else ok (state, out)
 
 /-- [unanime_kernel::machine::start_pre_vote]:
-    Source: 'src/machine.rs', lines 2801:0-2853:1 -/
+    Source: 'src/machine.rs', lines 2848:0-2900:1 -/
 def machine.start_pre_vote
   (state : machine.NodeState) (_now : Std.U64) (bypass_stickiness : Bool)
   (out : messages.StepEffects) :
@@ -20352,7 +20486,7 @@ def machine.start_pre_vote
         else ok (state, out)
 
 /-- [unanime_kernel::machine::can_fill_lost_header]:
-    Source: 'src/machine.rs', lines 1984:0-2001:1 -/
+    Source: 'src/machine.rs', lines 2031:0-2048:1 -/
 def machine.can_fill_lost_header
   (state : machine.NodeState) (e : types.EntryMeta) : Result Bool := do
   let own_hash ←
@@ -20366,7 +20500,7 @@ def machine.can_fill_lost_header
       state.persisted.term
 
 /-- [unanime_kernel::machine::handle_net_recv]:
-    Source: 'src/machine.rs', lines 7486:0-8009:1 -/
+    Source: 'src/machine.rs', lines 7537:0-8064:1 -/
 def machine.handle_net_recv
   (state : machine.NodeState) («from» : Std.U16) (msg : messages.NetMsg)
   (now : types.ClockInterval) (out : messages.StepEffects) :
@@ -20879,6 +21013,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -20886,10 +21026,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -20944,6 +21087,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -20951,10 +21100,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -21109,6 +21260,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21116,10 +21273,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -21174,6 +21333,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21181,10 +21346,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -21404,6 +21571,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21411,10 +21584,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -21469,6 +21644,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21476,10 +21657,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -21634,6 +21817,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21641,10 +21830,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -21699,6 +21890,12 @@ def machine.handle_net_recv
                             halted := o
                           }
                       }
+                  let lw1 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.persisted.log term
+                  let lw2 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.volatile.vol_log term
                   let (_, out2) ←
                     messages.StepEffects.push out1
                       (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21706,10 +21903,12 @@ def machine.handle_net_recv
                     ({
                        state2
                          with
+                         persisted := { state2.persisted with log := lw1 },
                          volatile :=
                            {
                              state2.volatile
                                with
+                               vol_log := lw2,
                                staged_snapshot_id := persist_id,
                                staged_snapshot_anchor := anchor,
                                staged_snapshot_from := «from»
@@ -21816,6 +22015,12 @@ def machine.handle_net_recv
                           halted := o
                         }
                     }
+                let lw1 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.persisted.log term
+                let lw2 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.volatile.vol_log term
                 let (_, out2) ←
                   messages.StepEffects.push out1
                     (messages.Effect.PersistSnapshot persist_id anchor)
@@ -21823,10 +22028,12 @@ def machine.handle_net_recv
                   ({
                      state2
                        with
+                       persisted := { state2.persisted with log := lw1 },
                        volatile :=
                          {
                            state2.volatile
                              with
+                             vol_log := lw2,
                              staged_snapshot_id := persist_id,
                              staged_snapshot_anchor := anchor,
                              staged_snapshot_from := «from»
@@ -21881,6 +22088,12 @@ def machine.handle_net_recv
                         halted := o
                       }
                   }
+              let lw1 ←
+                log_window.LogWindow.distrust_behind_lost_slots
+                  state2.persisted.log term
+              let lw2 ←
+                log_window.LogWindow.distrust_behind_lost_slots
+                  state2.volatile.vol_log term
               let (_, out2) ←
                 messages.StepEffects.push out1 (messages.Effect.PersistSnapshot
                   persist_id anchor)
@@ -21888,10 +22101,12 @@ def machine.handle_net_recv
                 ({
                    state2
                      with
+                     persisted := { state2.persisted with log := lw1 },
                      volatile :=
                        {
                          state2.volatile
                            with
+                           vol_log := lw2,
                            staged_snapshot_id := persist_id,
                            staged_snapshot_anchor := anchor,
                            staged_snapshot_from := «from»
@@ -22141,6 +22356,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -22149,10 +22370,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -22207,6 +22431,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -22215,10 +22445,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -22373,6 +22606,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -22381,10 +22620,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -22439,6 +22681,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -22447,10 +22695,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -22671,6 +22922,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -22679,10 +22936,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -22737,6 +22997,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -22745,10 +23011,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -22903,6 +23172,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -22911,10 +23186,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -22969,6 +23247,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -22977,10 +23261,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -23087,6 +23374,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -23094,10 +23387,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -23152,6 +23448,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -23159,10 +23461,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -23346,6 +23650,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -23354,10 +23664,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -23412,6 +23725,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -23420,10 +23739,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -23578,6 +23900,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -23586,10 +23914,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -23644,6 +23975,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -23652,10 +23989,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -23875,6 +24215,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -23883,10 +24229,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -23941,6 +24290,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -23949,10 +24304,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -24107,6 +24465,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -24115,10 +24479,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -24173,6 +24540,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -24180,10 +24553,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -24290,6 +24666,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -24297,10 +24679,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -24355,6 +24739,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -24362,10 +24752,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -24549,6 +24941,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -24557,10 +24955,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -24615,6 +25016,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -24623,10 +25030,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -24781,6 +25191,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -24789,10 +25205,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -24847,6 +25266,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -24854,10 +25279,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -25077,6 +25505,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -25085,10 +25519,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -25143,6 +25580,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -25150,10 +25593,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -25308,6 +25754,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -25315,10 +25767,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -25373,6 +25828,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -25380,10 +25841,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -25490,6 +25953,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -25497,10 +25966,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -25555,6 +26026,12 @@ def machine.handle_net_recv
                             halted := o
                           }
                       }
+                  let lw1 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.persisted.log term
+                  let lw2 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.volatile.vol_log term
                   let (_, out2) ←
                     messages.StepEffects.push out1
                       (messages.Effect.PersistSnapshot persist_id anchor)
@@ -25562,10 +26039,12 @@ def machine.handle_net_recv
                     ({
                        state2
                          with
+                         persisted := { state2.persisted with log := lw1 },
                          volatile :=
                            {
                              state2.volatile
                                with
+                               vol_log := lw2,
                                staged_snapshot_id := persist_id,
                                staged_snapshot_anchor := anchor,
                                staged_snapshot_from := «from»
@@ -25899,6 +26378,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -25907,10 +26392,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -25965,6 +26453,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -25973,10 +26467,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -26131,6 +26628,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -26139,10 +26642,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -26197,6 +26703,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26204,10 +26716,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -26427,6 +26942,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -26435,10 +26956,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -26493,6 +27017,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26500,10 +27030,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -26658,6 +27191,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26665,10 +27204,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -26723,6 +27265,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26730,10 +27278,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -26840,6 +27390,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26847,10 +27403,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -26905,6 +27463,12 @@ def machine.handle_net_recv
                             halted := o
                           }
                       }
+                  let lw1 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.persisted.log term
+                  let lw2 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.volatile.vol_log term
                   let (_, out2) ←
                     messages.StepEffects.push out1
                       (messages.Effect.PersistSnapshot persist_id anchor)
@@ -26912,10 +27476,12 @@ def machine.handle_net_recv
                     ({
                        state2
                          with
+                         persisted := { state2.persisted with log := lw1 },
                          volatile :=
                            {
                              state2.volatile
                                with
+                               vol_log := lw2,
                                staged_snapshot_id := persist_id,
                                staged_snapshot_anchor := anchor,
                                staged_snapshot_from := «from»
@@ -27166,6 +27732,12 @@ def machine.handle_net_recv
                                               halted := o
                                             }
                                         }
+                                    let lw1 ←
+                                      log_window.LogWindow.distrust_behind_lost_slots
+                                        state2.persisted.log term
+                                    let lw2 ←
+                                      log_window.LogWindow.distrust_behind_lost_slots
+                                        state2.volatile.vol_log term
                                     let (_, out2) ←
                                       messages.StepEffects.push out1
                                         (messages.Effect.PersistSnapshot
@@ -27174,10 +27746,14 @@ def machine.handle_net_recv
                                       ({
                                          state2
                                            with
+                                           persisted :=
+                                             { state2.persisted with log := lw1
+                                             },
                                            volatile :=
                                              {
                                                state2.volatile
                                                  with
+                                                 vol_log := lw2,
                                                  staged_snapshot_id :=
                                                    persist_id,
                                                  staged_snapshot_anchor :=
@@ -27235,6 +27811,12 @@ def machine.handle_net_recv
                                             halted := o
                                           }
                                       }
+                                  let lw1 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.persisted.log term
+                                  let lw2 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.volatile.vol_log term
                                   let (_, out2) ←
                                     messages.StepEffects.push out1
                                       (messages.Effect.PersistSnapshot
@@ -27243,10 +27825,13 @@ def machine.handle_net_recv
                                     ({
                                        state2
                                          with
+                                         persisted :=
+                                           { state2.persisted with log := lw1 },
                                          volatile :=
                                            {
                                              state2.volatile
                                                with
+                                               vol_log := lw2,
                                                staged_snapshot_id := persist_id,
                                                staged_snapshot_anchor := anchor,
                                                staged_snapshot_from := «from»
@@ -27401,6 +27986,12 @@ def machine.handle_net_recv
                                             halted := o
                                           }
                                       }
+                                  let lw1 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.persisted.log term
+                                  let lw2 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.volatile.vol_log term
                                   let (_, out2) ←
                                     messages.StepEffects.push out1
                                       (messages.Effect.PersistSnapshot
@@ -27409,10 +28000,13 @@ def machine.handle_net_recv
                                     ({
                                        state2
                                          with
+                                         persisted :=
+                                           { state2.persisted with log := lw1 },
                                          volatile :=
                                            {
                                              state2.volatile
                                                with
+                                               vol_log := lw2,
                                                staged_snapshot_id := persist_id,
                                                staged_snapshot_anchor := anchor,
                                                staged_snapshot_from := «from»
@@ -27467,6 +28061,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -27475,10 +28075,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -27699,6 +28302,12 @@ def machine.handle_net_recv
                                             halted := o
                                           }
                                       }
+                                  let lw1 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.persisted.log term
+                                  let lw2 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.volatile.vol_log term
                                   let (_, out2) ←
                                     messages.StepEffects.push out1
                                       (messages.Effect.PersistSnapshot
@@ -27707,10 +28316,13 @@ def machine.handle_net_recv
                                     ({
                                        state2
                                          with
+                                         persisted :=
+                                           { state2.persisted with log := lw1 },
                                          volatile :=
                                            {
                                              state2.volatile
                                                with
+                                               vol_log := lw2,
                                                staged_snapshot_id := persist_id,
                                                staged_snapshot_anchor := anchor,
                                                staged_snapshot_from := «from»
@@ -27765,6 +28377,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -27773,10 +28391,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -27931,6 +28552,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -27939,10 +28566,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -27997,6 +28627,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -28005,10 +28641,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -28115,6 +28754,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -28123,10 +28768,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -28181,6 +28829,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -28189,10 +28843,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -28378,6 +29035,12 @@ def machine.handle_net_recv
                                             halted := o
                                           }
                                       }
+                                  let lw1 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.persisted.log term
+                                  let lw2 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.volatile.vol_log term
                                   let (_, out2) ←
                                     messages.StepEffects.push out1
                                       (messages.Effect.PersistSnapshot
@@ -28386,10 +29049,13 @@ def machine.handle_net_recv
                                     ({
                                        state2
                                          with
+                                         persisted :=
+                                           { state2.persisted with log := lw1 },
                                          volatile :=
                                            {
                                              state2.volatile
                                                with
+                                               vol_log := lw2,
                                                staged_snapshot_id := persist_id,
                                                staged_snapshot_anchor := anchor,
                                                staged_snapshot_from := «from»
@@ -28444,6 +29110,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -28452,10 +29124,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -28610,6 +29285,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -28618,10 +29299,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -28676,6 +29360,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -28684,10 +29374,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -28908,6 +29601,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -28916,10 +29615,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -28974,6 +29676,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -28982,10 +29690,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -29140,6 +29851,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -29148,10 +29865,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -29206,6 +29926,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -29214,10 +29940,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -29324,6 +30053,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -29332,10 +30067,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -29390,6 +30128,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -29397,10 +30141,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -29585,6 +30332,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -29593,10 +30346,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -29651,6 +30407,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -29659,10 +30421,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -29817,6 +30582,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -29825,10 +30596,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -29883,6 +30657,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -29891,10 +30671,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -30115,6 +30898,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -30123,10 +30912,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -30181,6 +30973,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -30189,10 +30987,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -30347,6 +31148,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -30355,10 +31162,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -30413,6 +31223,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -30421,10 +31237,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -30531,6 +31350,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -30538,10 +31363,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -30596,6 +31424,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -30603,10 +31437,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -30925,6 +31761,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -30933,10 +31775,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -30991,6 +31836,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -30998,10 +31849,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -31156,6 +32010,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31163,10 +32023,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -31221,6 +32084,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31228,10 +32097,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -31451,6 +32322,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31458,10 +32335,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -31516,6 +32396,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31523,10 +32409,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -31681,6 +32569,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31688,10 +32582,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -31746,6 +32642,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31753,10 +32655,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -31863,6 +32767,12 @@ def machine.handle_net_recv
                             halted := o
                           }
                       }
+                  let lw1 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.persisted.log term
+                  let lw2 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.volatile.vol_log term
                   let (_, out2) ←
                     messages.StepEffects.push out1
                       (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31870,10 +32780,12 @@ def machine.handle_net_recv
                     ({
                        state2
                          with
+                         persisted := { state2.persisted with log := lw1 },
                          volatile :=
                            {
                              state2.volatile
                                with
+                               vol_log := lw2,
                                staged_snapshot_id := persist_id,
                                staged_snapshot_anchor := anchor,
                                staged_snapshot_from := «from»
@@ -31928,6 +32840,12 @@ def machine.handle_net_recv
                           halted := o
                         }
                     }
+                let lw1 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.persisted.log term
+                let lw2 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.volatile.vol_log term
                 let (_, out2) ←
                   messages.StepEffects.push out1
                     (messages.Effect.PersistSnapshot persist_id anchor)
@@ -31935,10 +32853,12 @@ def machine.handle_net_recv
                   ({
                      state2
                        with
+                       persisted := { state2.persisted with log := lw1 },
                        volatile :=
                          {
                            state2.volatile
                              with
+                             vol_log := lw2,
                              staged_snapshot_id := persist_id,
                              staged_snapshot_anchor := anchor,
                              staged_snapshot_from := «from»
@@ -32189,6 +33109,12 @@ def machine.handle_net_recv
                                             halted := o
                                           }
                                       }
+                                  let lw1 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.persisted.log term
+                                  let lw2 ←
+                                    log_window.LogWindow.distrust_behind_lost_slots
+                                      state2.volatile.vol_log term
                                   let (_, out2) ←
                                     messages.StepEffects.push out1
                                       (messages.Effect.PersistSnapshot
@@ -32197,10 +33123,13 @@ def machine.handle_net_recv
                                     ({
                                        state2
                                          with
+                                         persisted :=
+                                           { state2.persisted with log := lw1 },
                                          volatile :=
                                            {
                                              state2.volatile
                                                with
+                                               vol_log := lw2,
                                                staged_snapshot_id := persist_id,
                                                staged_snapshot_anchor := anchor,
                                                staged_snapshot_from := «from»
@@ -32255,6 +33184,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -32263,10 +33198,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -32421,6 +33359,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -32429,10 +33373,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -32487,6 +33434,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -32495,10 +33448,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -32719,6 +33675,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -32727,10 +33689,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -32785,6 +33750,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -32793,10 +33764,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -32951,6 +33925,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -32959,10 +33939,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -33017,6 +34000,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -33025,10 +34014,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -33135,6 +34127,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -33143,10 +34141,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -33201,6 +34202,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -33208,10 +34215,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -33396,6 +34406,12 @@ def machine.handle_net_recv
                                           halted := o
                                         }
                                     }
+                                let lw1 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.persisted.log term
+                                let lw2 ←
+                                  log_window.LogWindow.distrust_behind_lost_slots
+                                    state2.volatile.vol_log term
                                 let (_, out2) ←
                                   messages.StepEffects.push out1
                                     (messages.Effect.PersistSnapshot persist_id
@@ -33404,10 +34420,13 @@ def machine.handle_net_recv
                                   ({
                                      state2
                                        with
+                                       persisted :=
+                                         { state2.persisted with log := lw1 },
                                        volatile :=
                                          {
                                            state2.volatile
                                              with
+                                             vol_log := lw2,
                                              staged_snapshot_id := persist_id,
                                              staged_snapshot_anchor := anchor,
                                              staged_snapshot_from := «from»
@@ -33462,6 +34481,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -33470,10 +34495,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -33628,6 +34656,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -33636,10 +34670,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -33694,6 +34731,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -33702,10 +34745,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -33926,6 +34972,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -33934,10 +34986,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -33992,6 +35047,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -34000,10 +35061,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -34158,6 +35222,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -34166,10 +35236,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -34224,6 +35297,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -34232,10 +35311,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -34342,6 +35424,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -34349,10 +35437,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -34407,6 +35498,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -34414,10 +35511,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -34601,6 +35700,12 @@ def machine.handle_net_recv
                                         halted := o
                                       }
                                   }
+                              let lw1 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.persisted.log term
+                              let lw2 ←
+                                log_window.LogWindow.distrust_behind_lost_slots
+                                  state2.volatile.vol_log term
                               let (_, out2) ←
                                 messages.StepEffects.push out1
                                   (messages.Effect.PersistSnapshot persist_id
@@ -34609,10 +35714,13 @@ def machine.handle_net_recv
                                 ({
                                    state2
                                      with
+                                     persisted :=
+                                       { state2.persisted with log := lw1 },
                                      volatile :=
                                        {
                                          state2.volatile
                                            with
+                                           vol_log := lw2,
                                            staged_snapshot_id := persist_id,
                                            staged_snapshot_anchor := anchor,
                                            staged_snapshot_from := «from»
@@ -34667,6 +35775,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -34675,10 +35789,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -34833,6 +35950,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -34841,10 +35964,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -34899,6 +36025,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -34907,10 +36039,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -35130,6 +36265,12 @@ def machine.handle_net_recv
                                       halted := o
                                     }
                                 }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
                             let (_, out2) ←
                               messages.StepEffects.push out1
                                 (messages.Effect.PersistSnapshot persist_id
@@ -35138,10 +36279,13 @@ def machine.handle_net_recv
                               ({
                                  state2
                                    with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
                                    volatile :=
                                      {
                                        state2.volatile
                                          with
+                                         vol_log := lw2,
                                          staged_snapshot_id := persist_id,
                                          staged_snapshot_anchor := anchor,
                                          staged_snapshot_from := «from»
@@ -35196,6 +36340,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -35204,10 +36354,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -35362,6 +36515,12 @@ def machine.handle_net_recv
                                     halted := o
                                   }
                               }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
                           let (_, out2) ←
                             messages.StepEffects.push out1
                               (messages.Effect.PersistSnapshot persist_id
@@ -35370,10 +36529,13 @@ def machine.handle_net_recv
                             ({
                                state2
                                  with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
                                  volatile :=
                                    {
                                      state2.volatile
                                        with
+                                       vol_log := lw2,
                                        staged_snapshot_id := persist_id,
                                        staged_snapshot_anchor := anchor,
                                        staged_snapshot_from := «from»
@@ -35428,6 +36590,12 @@ def machine.handle_net_recv
                                   halted := o
                                 }
                             }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
                         let (_, out2) ←
                           messages.StepEffects.push out1
                             (messages.Effect.PersistSnapshot persist_id anchor)
@@ -35435,10 +36603,13 @@ def machine.handle_net_recv
                           ({
                              state2
                                with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
                                volatile :=
                                  {
                                    state2.volatile
                                      with
+                                     vol_log := lw2,
                                      staged_snapshot_id := persist_id,
                                      staged_snapshot_anchor := anchor,
                                      staged_snapshot_from := «from»
@@ -35545,6 +36716,12 @@ def machine.handle_net_recv
                                 halted := o
                               }
                           }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
                       let (_, out2) ←
                         messages.StepEffects.push out1
                           (messages.Effect.PersistSnapshot persist_id anchor)
@@ -35552,10 +36729,12 @@ def machine.handle_net_recv
                         ({
                            state2
                              with
+                             persisted := { state2.persisted with log := lw1 },
                              volatile :=
                                {
                                  state2.volatile
                                    with
+                                   vol_log := lw2,
                                    staged_snapshot_id := persist_id,
                                    staged_snapshot_anchor := anchor,
                                    staged_snapshot_from := «from»
@@ -35610,6 +36789,12 @@ def machine.handle_net_recv
                               halted := o
                             }
                         }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
                     let (_, out2) ←
                       messages.StepEffects.push out1
                         (messages.Effect.PersistSnapshot persist_id anchor)
@@ -35617,10 +36802,12 @@ def machine.handle_net_recv
                       ({
                          state2
                            with
+                           persisted := { state2.persisted with log := lw1 },
                            volatile :=
                              {
                                state2.volatile
                                  with
+                                 vol_log := lw2,
                                  staged_snapshot_id := persist_id,
                                  staged_snapshot_anchor := anchor,
                                  staged_snapshot_from := «from»
@@ -36327,7 +37514,7 @@ def machine.handle_net_recv
         else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_takeover_handoff_request]:
-    Source: 'src/machine.rs', lines 4484:0-4524:1 -/
+    Source: 'src/machine.rs', lines 4531:0-4571:1 -/
 def machine.handle_takeover_handoff_request
   (state : machine.NodeState) (target : Std.U16) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -36382,7 +37569,7 @@ def machine.handle_takeover_handoff_request
       else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose_reconfig]:
-    Source: 'src/machine.rs', lines 4352:0-4482:1 -/
+    Source: 'src/machine.rs', lines 4399:0-4529:1 -/
 def machine.handle_propose_reconfig
   (state : machine.NodeState) (target_voters : types.NodeSet)
   (target_learners : types.NodeSet) (now : types.ClockInterval)
@@ -36581,7 +37768,7 @@ def machine.handle_propose_reconfig
           ok (state, out1)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 0:
-    Source: 'src/machine.rs', lines 3589:16-3597:17 -/
+    Source: 'src/machine.rs', lines 3636:16-3644:17 -/
 @[rust_loop_body]
 def machine.handle_tick_loop0.body
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -36618,7 +37805,7 @@ def machine.handle_tick_loop0.body
   else ok (done (now, alive))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 0:
-    Source: 'src/machine.rs', lines 3589:16-3597:17 -/
+    Source: 'src/machine.rs', lines 3636:16-3644:17 -/
 @[rust_loop]
 def machine.handle_tick_loop0
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -36632,7 +37819,7 @@ def machine.handle_tick_loop0
     (now, alive, id)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 1:
-    Source: 'src/machine.rs', lines 3778:12-3959:13 -/
+    Source: 'src/machine.rs', lines 3825:12-4006:13 -/
 @[rust_loop_body]
 def machine.handle_tick_loop1.body
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -37451,7 +38638,7 @@ def machine.handle_tick_loop1.body
   else ok (done (kc, lw, a3, ns4, out))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 1:
-    Source: 'src/machine.rs', lines 3778:12-3959:13 -/
+    Source: 'src/machine.rs', lines 3825:12-4006:13 -/
 @[rust_loop]
 def machine.handle_tick_loop1
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -37480,7 +38667,7 @@ def machine.handle_tick_loop1
     (a2, ns, out, id)
 
 /-- [unanime_kernel::machine::handle_tick]:
-    Source: 'src/machine.rs', lines 3542:0-3992:1 -/
+    Source: 'src/machine.rs', lines 3589:0-4039:1 -/
 def machine.handle_tick
   (state : machine.NodeState) (now : types.ClockInterval)
   (retry_jitter : Std.U64) (out : messages.StepEffects) :
@@ -37703,7 +38890,7 @@ def machine.handle_tick
     machine.drain_committed_applies state1 out2
 
 /-- [unanime_kernel::machine::handle_canary_rotation]:
-    Source: 'src/machine.rs', lines 2652:0-2662:1 -/
+    Source: 'src/machine.rs', lines 2699:0-2709:1 -/
 def machine.handle_canary_rotation
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -37735,7 +38922,7 @@ def machine.handle_canary_rotation
         machine.start_pre_vote state1 now.earliest true out
 
 /-- [unanime_kernel::machine::step]:
-    Source: 'src/machine.rs', lines 1230:0-1329:1
+    Source: 'src/machine.rs', lines 1277:0-1376:1
     Visibility: public -/
 def machine.step
   (state : machine.NodeState) (input : messages.Input) :

@@ -230,6 +230,9 @@ pub enum UnanimeLabel {
     PersistFollowerWal { durable_index: nat, new_commit: nat },
     /// Stale WAL `PersistAck`: drops held `pending_wal_sends` bound to an obsolete WAL write (P1-4, zero wire sends).
     DropStaleWal,
+    /// The host takes a WAL write that replaces `pers_log[keep]`: the disk may lose that entry and
+    /// all after it from now on, so `pers_log` stops listing them before the `PersistAck`.
+    BeginFollowerWal { keep: nat },
     /// Leader receives positive `AppendResp(match_idx >= 1)` and monotonically advances `match_index[from]`.
     RecvAppendResp {
         from: int,
@@ -1324,6 +1327,16 @@ pub open spec fn unanime_action_holds(
                 clock: s_.clock,
                 ..s
             }
+        }
+
+        // 10c. BeginFollowerWal (host takes a write that replaces pers_log[keep..], zero wire sends)
+        UnanimeLabel::BeginFollowerWal { keep } => {
+            &&& sent == Seq::<AbsMsg>::empty()
+            &&& s.role != AbsRole::Leader
+            &&& keep < s.pers_log.len()
+            &&& keep < s.vol_log.len()
+            &&& s.pers_log[keep as int].term != s.vol_log[keep as int].term
+            &&& s_ == AbsNodeState { pers_log: s.pers_log.take(keep as int), ..s }
         }
 
         // 11. RecvAppendResp
@@ -3374,6 +3387,108 @@ proof fn lemma_step_drop_stale_wal(
     }
 }
 
+/// Entries that a WAL write replaces can leave `pers_log` before the write is acknowledged.
+/// Everything that node `i` acknowledged agrees with both `pers_log` and `vol_log`, so it lies
+/// below `keep`, the first slot that the write replaces.
+#[verifier::spinoff_prover]
+proof fn lemma_step_begin_follower_wal(
+    cfg: UnanimeCfg,
+    ds: UnanimeDState,
+    ds_: UnanimeDState,
+    i: int,
+    s_: AbsNodeState,
+    keep: nat,
+    sent: Seq<AbsMsg>,
+    new_pkts: Set<AbsPkt>,
+)
+    requires
+        unanime_dinv(cfg, ds),
+        0 <= i < cfg.n,
+        unanime_action_holds(
+            UnanimeLabel::BeginFollowerWal { keep },
+            ds.nodes[i],
+            s_,
+            UnanimeConsts { id: i, n: cfg.n, lease_delta: cfg.lease_delta },
+            sent,
+        ),
+        forall|p: AbsPkt| #[trigger] new_pkts.contains(p) ==>
+            exists|idx: int| 0 <= idx < sent.len() && sent[idx] == p.msg,
+        ds_ == unanime_dstep_raw(cfg, ds, i, s_, UnanimeLabel::BeginFollowerWal { keep }, new_pkts),
+    ensures
+        unanime_dinv(cfg, ds_),
+{
+    let s = ds.nodes[i];
+    lemma_empty_pkts_from_empty_sent(i, new_pkts, sent);
+    assert(ds_.net =~= ds.net);
+    assert(ds_.net == ds.net);
+    lemma_frame_node_only(cfg, ds, ds_, i);
+    assert(inv_acked_persistence(cfg, ds_)) by {
+        reveal(inv_acked_persistence);
+        assert forall|t_c: nat, idx: nat, p: int|
+            #![trigger durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, idx, p)]
+            0 <= p < cfg.n
+            && durably_acked(ds_.net, ds_.term_leader, ds_.term_log, ds_.leader_durable_max, t_c, idx, p)
+            && (forall|t_m: nat| t_c < t_m && #[trigger] ds_.term_log.contains_key(t_m) ==>
+                term_contains_prefix(ds_.term_log, t_m, t_c, idx))
+        implies idx <= ds_.nodes[p].pers_log.len()
+            && ds_.nodes[p].pers_log.take(idx as int) =~= ds_.term_log[t_c].take(idx as int)
+            && idx <= ds_.nodes[p].vol_log.len()
+            && ds_.nodes[p].vol_log.take(idx as int) =~= ds_.term_log[t_c].take(idx as int) by {
+            assert(durably_acked(ds.net, ds.term_leader, ds.term_log, ds.leader_durable_max, t_c, idx, p));
+            if p == i {
+                assert(s.pers_log.take(idx as int) =~= ds.term_log[t_c].take(idx as int));
+                assert(s.vol_log.take(idx as int) =~= ds.term_log[t_c].take(idx as int));
+                if idx > keep {
+                    assert(s.pers_log.take(idx as int)[keep as int] == s.vol_log.take(idx as int)[keep as int]);
+                    assert(false);
+                }
+                assert(s_.pers_log.take(idx as int) =~= s.pers_log.take(idx as int));
+            }
+        }
+    }
+    assert(inv_node_basic(cfg, ds_, i)) by {
+        assert(inv_node_basic(cfg, ds, i));
+        reveal(inv_node_basic);
+        lemma_log_refines_take(s.pers_log, keep as int, ds.term_log);
+        assert(ds.term_log.contains_key(s.vol_term));
+        let tlog = ds.term_log[s.vol_term];
+        assert(pers_matches_vol_in_term(s_.pers_log, s_.vol_log, tlog)) by {
+            reveal(pers_matches_vol_in_term);
+            assert forall|k: nat| 1 <= k <= s_.pers_log.len() && k <= tlog.len()
+                && (#[trigger] s_.pers_log.take(k as int)) =~= tlog.take(k as int)
+            implies k <= s_.vol_log.len() && s_.vol_log.take(k as int) =~= tlog.take(k as int) by {
+                assert(s_.pers_log.take(k as int) =~= s.pers_log.take(k as int));
+            }
+        }
+        assert forall|j: int| 0 <= j < s_.commit_index && j < s_.pers_log.len()
+        implies ds_.committed.contains(((j + 1) as nat, s_.pers_log[j]))
+            && committed_at_or_before(ds_.commit_quorums, ds_.term_log, s_.vol_term, (j + 1) as nat, s_.pers_log[j]) by {
+            assert(s_.pers_log[j] == s.pers_log[j]);
+        }
+        assert forall|m: AbsMsg| #[trigger] s_.pending_hs_sends.contains(m) implies match m {
+            AbsMsg::AppendResp { match_idx, .. } =>
+                match_idx <= keep && s_.pers_log.take(match_idx as int) =~= s.pers_log.take(match_idx as int),
+            _ => true,
+        } by {
+            assert(s.pending_hs_sends.contains(m));
+            if let AbsMsg::AppendResp { term, match_idx, .. } = m {
+                assert(s.pers_log.take(match_idx as int) =~= ds.term_log[term].take(match_idx as int));
+                assert(s.vol_log.take(match_idx as int) =~= ds.term_log[term].take(match_idx as int));
+                if match_idx > keep {
+                    assert(s.pers_log.take(match_idx as int)[keep as int]
+                        == s.vol_log.take(match_idx as int)[keep as int]);
+                    assert(false);
+                }
+            }
+        }
+        assert forall|t0: nat, v: int| #[trigger] s_.pending_hs_reqs.contains((t0, v))
+            && v != -1 && (t0 > s_.pers_term || (t0 == s_.pers_term && s_.pers_voted_for == -1))
+        implies staged_vote_fresh(ds_, i, t0, v) by {
+            lemma_staged_vote_fresh_same_acks(ds, ds_, i, t0, v);
+        }
+    }
+}
+
 /// Reusable fast frame lemma when ONLY `ds_.net` grew by non-`AppendResp` packets
 /// while `nodes` and all ghost history maps are identical.
 proof fn lemma_frame_net_no_append_resp(
@@ -3921,6 +4036,9 @@ pub proof fn lemma_dstep_ok(
         }
         UnanimeLabel::DropStaleWal => {
             lemma_step_drop_stale_wal(cfg, ds, ds_, i, s_, sent, new_pkts);
+        }
+        UnanimeLabel::BeginFollowerWal { keep } => {
+            lemma_step_begin_follower_wal(cfg, ds, ds_, i, s_, keep, sent, new_pkts);
         }
         UnanimeLabel::PersistLeaderWal { durable_index } => {
             lemma_step_persist_leader_wal(cfg, ds, ds_, i, s_, durable_index, sent, new_pkts);
@@ -9360,6 +9478,7 @@ proof fn lemma_persist_fwal_inv_nodes(
 }
 
 #[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
 proof fn lemma_persist_fwal_inv_acked(
     cfg: UnanimeCfg,
     ds: UnanimeDState,
@@ -9478,6 +9597,7 @@ proof fn lemma_persist_fwal_inv_acked(
 }
 
 #[verifier::spinoff_prover]
+#[verifier::rlimit(60)]
 proof fn lemma_step_persist_follower_wal(
     cfg: UnanimeCfg,
     ds: UnanimeDState,

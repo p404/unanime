@@ -31,7 +31,7 @@ use vstd::prelude::*;
 
 use crate::log_window::LogWindow;
 use crate::machine::{
-    NodeState, PendingSend, PersistedState, crash_recover, handle_net_append_req,
+    NodeState, PendingSend, PersistedState, begin_wal_write, crash_recover, handle_net_append_req,
     handle_net_append_resp, handle_net_vote_req, handle_net_vote_resp,
     handle_persist_ack_hardstate, handle_persist_ack_wal, handle_propose, handle_tick,
     next_owned_term, spec_at_most_one_net_send, spec_drop_sends_exact, spec_effect_is_net_send,
@@ -3058,6 +3058,77 @@ impl VerifiedKernelNode {
                 Entry::<UnanimeProto>::Tick,
                 self.recvd@@,
             );
+        }
+    }
+
+    /// **Host takes a WAL write (`BeginFollowerWal`):**
+    /// Calls `begin_wal_write` for a write that `vol_log` still holds, and records
+    /// `BeginFollowerWal` if it replaces durable entries (zero wire I/O).
+    #[verifier::spinoff_prover]
+    pub fn begin_wal(&mut self, entry: EntryMeta)
+        requires
+            old(self).node_inv(),
+            1 <= entry.index as int <= old(self).spec_state().volatile.spec_vol_log().spec_len(),
+            old(self).spec_state().volatile.spec_vol_log().spec_entries()[entry.index as int - 1] == entry,
+        ensures
+            final(self).node_inv(),
+            final(self).cluster_n() == old(self).cluster_n(),
+            final(self).cluster_voters() == old(self).cluster_voters(),
+            final(self).cluster_lease_delta() == old(self).cluster_lease_delta(),
+            grows(old(self).glog_seq(), final(self).glog_seq()),
+            sent_same(old(self).sent_seq(), final(self).sent_seq()),
+            recvd_same(old(self).recvd_seq(), final(self).recvd_seq()),
+    {
+        let ghost old_view = self.view_state();
+        let ghost old_st = self.state;
+        let ghost old_log = self.glog@@;
+        let ghost n = self.n@;
+        let ghost id = self.node_id();
+        let ghost keep = entry.index as int - 1;
+        let ghost replaces = keep < old_st.persisted.log.spec_len()
+            && old_st.persisted.log.spec_entries()[keep].term != entry.term;
+        begin_wal_write(&mut self.state, entry);
+
+        proof {
+            if replaces {
+                let old_pers = old_st.persisted.log;
+                let pers = self.state.persisted.log;
+                assert(old_st.volatile.role != Role::Leader);
+                assert(self.state.volatile == old_st.volatile);
+                assert forall|j: int| 0 <= j < pers.spec_len() implies
+                    #[trigger] pers.spec_entries()[j] == old_pers.spec_entries()[j] by {}
+                lemma_view_match_index_eq(&old_st, &self.state, n);
+                lemma_view_pending_sends_eq(&old_st, &self.state, self.book@@.hs_pids, self.book@@.hs_pids, true);
+                lemma_view_pending_sends_eq(&old_st, &self.state, self.book@@.hs_pids, self.book@@.hs_pids, false);
+                assert(pending_sends_wf(&self.state, self.book@@, n)) by { reveal(pending_sends_wf); }
+
+                let s_ = self.view_state();
+                assert(old_view.pers_log[keep] == LogWindow::spec_abs_entry(old_pers.spec_entries()[keep]));
+                assert(old_view.vol_log[keep] == LogWindow::spec_abs_entry(entry));
+                assert(s_ == AbsNodeState { pers_log: old_view.pers_log.take(keep), ..old_view });
+                let label = UnanimeLabel::BeginFollowerWal { keep: keep as nat };
+                assert(unanime_action_holds(label, old_view, s_, self.consts(), Seq::empty()));
+                record_zero_send_segment(
+                    self.glog.borrow_mut(),
+                    Entry::<UnanimeProto>::Tick,
+                    label,
+                    s_,
+                    Seq::empty(),
+                    Seq::empty(),
+                );
+                lemma_sends_recorded_mono(self.cfg(), id, old_log, self.glog@@, self.sent@@);
+                lemma_recvs_read_after_segment(
+                    self.cfg(),
+                    id,
+                    old_log,
+                    self.glog@@,
+                    Entry::<UnanimeProto>::Tick,
+                    self.recvd@@,
+                );
+            } else {
+                assert(self.state == old_st);
+                lemma_grows_refl(self.glog@@);
+            }
         }
     }
 

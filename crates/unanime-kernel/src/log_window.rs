@@ -891,6 +891,90 @@ impl LogWindow {
         false
     }
 
+    /// Forgets the known entries behind a slot whose header was lost, except those that are
+    /// certainly in the log of the leader of `term`.
+    ///
+    /// The others can be left over from before a lost write, and their slots can have held entries
+    /// that this replica acknowledged later. A conflict with such a leftover must not truncate
+    /// the lost slots above it, so its slot counts as lost too. Call this only when that leader
+    /// has sent an entry or a snapshot: until then, the copy here can be the last one.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires old(self).spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            final(self).spec_len() == old(self).spec_len(),
+            old(self).spec_faulty_bits() == 0u64 ==> *final(self) == *old(self),
+    ))]
+    pub fn distrust_behind_lost_slots(&mut self, term: Term) {
+        if self.faulty_bits == 0 {
+            return;
+        }
+        let mut after_lost_slot = false;
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                self.anchor == old(self).anchor,
+                self.len == old(self).len,
+                old(self).spec_faulty_bits() != 0u64,
+                i <= self.len,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            after_lost_slot = self.distrust_slot(i, after_lost_slot, term);
+            i += 1;
+        }
+    }
+
+    /// Does the work of `distrust_behind_lost_slots` for one slot. Returns whether a lost slot is
+    /// at `offset` or before it.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            offset < old(self).len,
+        ensures
+            final(self).spec_wf(),
+            final(self).anchor == old(self).anchor,
+            final(self).len == old(self).len,
+    ))]
+    fn distrust_slot(&mut self, offset: usize, after_lost_slot: bool, term: Term) -> bool {
+        let e = self.entries[offset];
+        // The parent hash of a lost slot can come from an entry that was just forgotten.
+        if after_lost_slot && !self.leads_to_term(e, term) {
+            self.forget_slot(offset);
+        }
+        after_lost_slot || e.term == 0
+    }
+
+    /// Makes the slot at `offset` a `.faulty` slot with unknown contents.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            offset < old(self).len,
+        ensures
+            final(self).spec_wf(),
+            final(self).anchor == old(self).anchor,
+            final(self).len == old(self).len,
+    ))]
+    fn forget_slot(&mut self, offset: usize) {
+        self.entries[offset] = EntryMeta {
+            index: self.entries[offset].index,
+            ..EntryMeta::ZERO
+        };
+        self.faulty_bits |= 1u64 << offset;
+        #[cfg(verus_keep_ghost)]
+        vstd::prelude::proof! {
+            assert forall|i: int| 0 <= i < self.spec_len() implies
+                (#[trigger] self.spec_entries()[i]).index == (self.anchor.index as int + 1 + i) as u64 by {
+                assert(old(self).spec_entries()[i].index == (self.anchor.index as int + 1 + i) as u64);
+                if i != offset as int {
+                    assert(self.spec_entries()[i] == old(self).spec_entries()[i]);
+                }
+            }
+        }
+    }
+
     /// Pure predicate checking whether `entry` validly repairs the `.faulty` slot at
     /// `entry.index` without breaking known metadata, predecessor chain, or intact successor.
     #[allow(clippy::needless_bool)]
