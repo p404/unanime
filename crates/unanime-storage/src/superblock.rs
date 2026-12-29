@@ -60,6 +60,73 @@ const RECORD_BYTES: usize = SUPERBLOCK_RECORD_BYTES;
 const _: () = assert!(SUPERBLOCK_RECORD_BYTES <= SECTOR_SIZE);
 const _: () = assert!(SECTOR_SIZE - SUPERBLOCK_RECORD_BYTES >= 1800);
 
+/// The commit hint follows the record in the same sector, outside the record's CRC. Versions
+/// up to 0.1.4 ignore these bytes and write zeros over them.
+const HINT_OFFSET: usize = RECORD_BYTES;
+const HINT_MAGIC: [u8; 8] = *b"UNANCMT1";
+const HINT_BYTES: usize = 52;
+const _: () = assert!(HINT_OFFSET + HINT_BYTES <= SECTOR_SIZE);
+
+/// Durable note that this replica knew the log was committed up to `index`.
+///
+/// It lets a restarted replica apply and compact its log without first committing a new entry.
+/// It is only an optimisation of what a later leader would report: a missing hint is safe, and
+/// a hint must never be stored in a record whose term is below `learned_in_term`.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommitHint {
+    /// Highest log index known to be committed.
+    pub index: u64,
+    /// Term of the entry at `index`.
+    pub term: Term,
+    /// Hash-chain digest of the entry at `index`.
+    pub entry_hash: Digest,
+    /// Term this replica was in when it learned of the commit. With this term durable, the
+    /// replica rejects any older leader that could still overwrite the entry.
+    pub learned_in_term: Term,
+}
+
+impl CommitHint {
+    fn encode(&self) -> [u8; HINT_BYTES] {
+        let mut raw = [0u8; HINT_BYTES];
+        write_u64(&mut raw, 0, u64::from_le_bytes(HINT_MAGIC));
+        write_u64(&mut raw, 8, self.index);
+        write_u64(&mut raw, 16, self.term);
+        write_u128(&mut raw, 24, self.entry_hash);
+        write_u64(&mut raw, 40, self.learned_in_term);
+        let crc = raw.get(..HINT_BYTES - 4).map_or(0, crc32c);
+        write_u32(&mut raw, HINT_BYTES - 4, crc);
+        raw
+    }
+
+    fn decode(sector: &[u8; SECTOR_SIZE]) -> Option<Self> {
+        let raw = sector.get(HINT_OFFSET..HINT_OFFSET + HINT_BYTES)?;
+        let crc = crc32c(raw.get(..HINT_BYTES - 4)?);
+        if raw.get(..8)? != HINT_MAGIC || read_u32(raw, HINT_BYTES - 4)? != crc {
+            return None;
+        }
+        Some(Self {
+            index: read_u64(raw, 8)?,
+            term: read_u64(raw, 16)?,
+            entry_hash: read_u128(raw, 24)?,
+            learned_in_term: read_u64(raw, 40)?,
+        })
+    }
+}
+
+fn encode_copy(
+    record: &SuperblockRecord,
+    hint: Option<CommitHint>,
+    copy: u16,
+    sector: &mut [u8; SECTOR_SIZE],
+) {
+    record.encode_sector(copy, sector);
+    if let Some(hint) = hint
+        && let Some(raw) = sector.get_mut(HINT_OFFSET..HINT_OFFSET + HINT_BYTES)
+    {
+        raw.copy_from_slice(&hint.encode());
+    }
+}
+
 /// Logical durable superblock record persisted across 5 redundant sectors.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct SuperblockRecord {
@@ -351,19 +418,22 @@ pub struct SuperblockStore<D: BlockDevice> {
     /// Sticky fail-closed poison set after any failed write/sync so a caller cannot
     /// retry a different record at the same sequence and create a split-brain fork.
     poisoned: bool,
+    /// Commit hint stored beside `current`.
+    hint: Option<CommitHint>,
 }
 
 impl<D: BlockDevice> SuperblockStore<D> {
     /// Formats a fresh 5-copy superblock on `dev`, writes copies 0→4 serially with
     /// per-copy `fdatasync`, verifies `4/5` distinct read-back copies, and syncs parent dir.
     pub fn format(mut dev: D, initial: SuperblockRecord) -> Result<Self, StorageError> {
-        let verified_tags = write_and_verify_quorum(&mut dev, &initial)?;
+        let verified_tags = write_and_verify_quorum(&mut dev, &initial, None)?;
         dev.sync_parent_dir()?;
         Ok(Self {
             dev,
             current: initial,
             unrepaired_mask: ALL_COPIES_MASK ^ verified_tags,
             poisoned: false,
+            hint: None,
         })
     }
 
@@ -385,6 +455,7 @@ impl<D: BlockDevice> SuperblockStore<D> {
             [None; SUPERBLOCK_COPIES];
         let mut hashes: [Option<Digest>; SUPERBLOCK_COPIES] = [None; SUPERBLOCK_COPIES];
         let mut sector = [0u8; SECTOR_SIZE];
+        let mut hints: [Option<CommitHint>; SUPERBLOCK_COPIES] = [None; SUPERBLOCK_COPIES];
 
         // Phase 1: Read and decode all physical copies.
         for copy_idx in 0..SUPERBLOCK_COPIES {
@@ -392,6 +463,9 @@ impl<D: BlockDevice> SuperblockStore<D> {
             if dev.read_at(offset, &mut sector).is_ok()
                 && let Some((rec, stored_copy)) = SuperblockRecord::decode_sector(&sector)
             {
+                if let Some(slot) = hints.get_mut(copy_idx) {
+                    *slot = CommitHint::decode(&sector);
+                }
                 let h = rec.self_hash();
                 if let Some(slot) = decoded.get_mut(copy_idx) {
                     *slot = Some((rec, stored_copy));
@@ -450,6 +524,20 @@ impl<D: BlockDevice> SuperblockStore<D> {
             });
         };
 
+        // Every hint was true when written and stays true, so take the highest one that sits
+        // beside the winning record.
+        let mut hint: Option<CommitHint> = None;
+        for ((copy, copy_hash), copy_hint) in decoded.iter().zip(&hashes).zip(&hints) {
+            if let (Some((record, _)), Some(h)) = (copy, copy_hint)
+                && record.sequence == winner.sequence
+                && *copy_hash == Some(winner_hash)
+                && h.learned_in_term <= winner.term
+                && hint.is_none_or(|best| h.index > best.index)
+            {
+                hint = Some(*h);
+            }
+        }
+
         // Phase 3: Audit every physical copy against `winner` & parent/child chain, building
         // the serial repair plan for damaged, stale, or misdirected sectors.
         // Bug 14: A winning quorum (`>= 2` distinct copies, and `>= 3` once committed) beats a
@@ -458,6 +546,8 @@ impl<D: BlockDevice> SuperblockStore<D> {
         // `winner` (`winner.sequence + 1`), or any copy `>= 2` generations ahead (`D-17c`)
         // fails closed!
         let mut damaged_mask = 0u8;
+        // Copies whose record is intact but whose hint is not. They still count for the quorum.
+        let mut stale_hint_mask = 0u8;
         let mut audited_non_winners = BTreeSet::new();
         let mut child_tags: BTreeMap<Digest, u8> = BTreeMap::new();
         let mut stray_anomaly_count = 0usize;
@@ -473,6 +563,8 @@ impl<D: BlockDevice> SuperblockStore<D> {
                     if rec.sequence == winner.sequence && h == winner_hash {
                         if (stored_copy as usize) != copy_idx {
                             damaged_mask |= bit;
+                        } else if hints.get(copy_idx) != Some(&hint) {
+                            stale_hint_mask |= bit;
                         }
                         continue;
                     }
@@ -606,11 +698,11 @@ impl<D: BlockDevice> SuperblockStore<D> {
                         if !eligible {
                             continue;
                         }
-                        winner.encode_sector(copy_idx as u16, &mut sector);
+                        encode_copy(&winner, hint, copy_idx as u16, &mut sector);
                         let offset = (copy_idx * SECTOR_SIZE) as u64;
                         if dev.write_at(offset, &sector).is_ok() {
                             dev.sync_data()?;
-                            if verify_copy_on_disk(&dev, copy_idx, &winner, winner_hash) {
+                            if verify_copy_on_disk(&dev, copy_idx, &winner, winner_hash, hint) {
                                 damaged_mask &= !bit;
                                 intact_count += 1;
                                 if let Some(old_t) = cur_tag
@@ -641,12 +733,14 @@ impl<D: BlockDevice> SuperblockStore<D> {
             }
         }
 
+        damaged_mask |= stale_hint_mask;
         Ok((
             Self {
                 dev,
                 current: winner,
                 unrepaired_mask: damaged_mask,
                 poisoned: false,
+                hint,
             },
             RepairPlan { damaged_mask },
         ))
@@ -679,6 +773,30 @@ impl<D: BlockDevice> SuperblockStore<D> {
      */
     #[allow(rustdoc::broken_intra_doc_links)]
     pub fn commit_update(&mut self, next: SuperblockRecord) -> Result<(), StorageError> {
+        self.commit_update_with_hint(next, None)
+    }
+
+    /// Commit hint stored beside the current record, if any.
+    pub const fn commit_hint(&self) -> Option<CommitHint> {
+        self.hint
+    }
+
+    /// Commits `next` with a commit hint in the same writes. The stored hint stays if `hint`
+    /// is `None` or lower.
+    pub fn commit_update_with_hint(
+        &mut self,
+        next: SuperblockRecord,
+        hint: Option<CommitHint>,
+    ) -> Result<(), StorageError> {
+        if hint.is_some_and(|h| h.learned_in_term > next.term) {
+            return Err(StorageError::MalformedRecord {
+                reason: "commit hint is newer than the record's term",
+            });
+        }
+        let hint = match (self.hint, hint) {
+            (Some(stored), Some(new)) if new.index <= stored.index => Some(stored),
+            (stored, new) => new.or(stored),
+        };
         if self.poisoned {
             return Err(StorageError::SuperblockWriteQuorumLost {
                 verified: 0,
@@ -697,9 +815,10 @@ impl<D: BlockDevice> SuperblockStore<D> {
         if self.unrepaired_mask != 0 {
             self.repair_current_before_advance()?;
         }
-        match write_and_verify_quorum(&mut self.dev, &next) {
+        match write_and_verify_quorum(&mut self.dev, &next, hint) {
             Ok(verified_tags) => {
                 self.current = next;
+                self.hint = hint;
                 self.unrepaired_mask = ALL_COPIES_MASK ^ verified_tags;
                 Ok(())
             }
@@ -729,14 +848,20 @@ impl<D: BlockDevice> SuperblockStore<D> {
         let mut sector = [0u8; SECTOR_SIZE];
         for copy_idx in 0..SUPERBLOCK_COPIES {
             if plan.needs_repair(copy_idx) {
-                self.current.encode_sector(copy_idx as u16, &mut sector);
+                encode_copy(&self.current, self.hint, copy_idx as u16, &mut sector);
                 let offset = (copy_idx * SECTOR_SIZE) as u64;
                 if self.dev.write_at(offset, &sector).is_ok() {
                     if let Err(e) = self.dev.sync_data() {
                         self.poisoned = true;
                         return Err(e);
                     }
-                    if verify_copy_on_disk(&self.dev, copy_idx, &self.current, expected_hash) {
+                    if verify_copy_on_disk(
+                        &self.dev,
+                        copy_idx,
+                        &self.current,
+                        expected_hash,
+                        self.hint,
+                    ) {
                         self.unrepaired_mask &= !(1u8 << copy_idx);
                     }
                 }
@@ -759,14 +884,20 @@ impl<D: BlockDevice> SuperblockStore<D> {
         for copy_idx in 0..SUPERBLOCK_COPIES {
             let bit = 1u8 << copy_idx;
             if (self.unrepaired_mask & bit) != 0 {
-                self.current.encode_sector(copy_idx as u16, &mut sector);
+                encode_copy(&self.current, self.hint, copy_idx as u16, &mut sector);
                 let offset = (copy_idx * SECTOR_SIZE) as u64;
                 if self.dev.write_at(offset, &sector).is_ok() {
                     if let Err(e) = self.dev.sync_data() {
                         self.poisoned = true;
                         return Err(e);
                     }
-                    if verify_copy_on_disk(&self.dev, copy_idx, &self.current, expected_hash) {
+                    if verify_copy_on_disk(
+                        &self.dev,
+                        copy_idx,
+                        &self.current,
+                        expected_hash,
+                        self.hint,
+                    ) {
                         self.unrepaired_mask &= !bit;
                     }
                 }
@@ -799,6 +930,7 @@ fn verify_copy_on_disk<D: BlockDevice>(
     copy_idx: usize,
     expected: &SuperblockRecord,
     expected_hash: Digest,
+    expected_hint: Option<CommitHint>,
 ) -> bool {
     let offset = (copy_idx * SECTOR_SIZE) as u64;
     let mut readback = [0u8; SECTOR_SIZE];
@@ -811,6 +943,7 @@ fn verify_copy_on_disk<D: BlockDevice>(
             if (stored_copy as usize) == copy_idx
                 && decoded.sequence == expected.sequence
                 && decoded.self_hash() == expected_hash
+                && CommitHint::decode(&readback) == expected_hint
     )
 }
 
@@ -821,6 +954,7 @@ fn verify_copy_on_disk<D: BlockDevice>(
 fn write_and_verify_quorum<D: BlockDevice>(
     dev: &mut D,
     record: &SuperblockRecord,
+    hint: Option<CommitHint>,
 ) -> Result<u8, StorageError> {
     let expected_hash = record.self_hash();
     let mut sector = [0u8; SECTOR_SIZE];
@@ -828,7 +962,7 @@ fn write_and_verify_quorum<D: BlockDevice>(
 
     // Phase 1: Serial write + fdatasync per copy (0 -> 1 -> 2 -> 3 -> 4)
     for copy_idx in 0..SUPERBLOCK_COPIES {
-        record.encode_sector(copy_idx as u16, &mut sector);
+        encode_copy(record, hint, copy_idx as u16, &mut sector);
         let offset = (copy_idx * SECTOR_SIZE) as u64;
         if dev.write_at(offset, &sector).is_ok() {
             dev.sync_data()?;
@@ -845,7 +979,7 @@ fn write_and_verify_quorum<D: BlockDevice>(
     // Phase 2: Serial read-back verify copy 0 -> 1 -> 2 -> 3 -> 4 with distinct copy tags
     let mut verified_tags: u8 = 0;
     for copy_idx in 0..SUPERBLOCK_COPIES {
-        if verify_copy_on_disk(dev, copy_idx, record, expected_hash) {
+        if verify_copy_on_disk(dev, copy_idx, record, expected_hash, hint) {
             verified_tags |= 1u8 << copy_idx;
         }
     }

@@ -187,9 +187,12 @@ For a local read, call `authorize_read` on the leader. If it returns
 The host transfers snapshot data separately from the snapshot anchor.
 Acknowledge installation only after both are durable. Compact applied entries
 proactively with `build_local_snapshot_anchor`, `complete_local_compaction`,
-and `TwoRingWal::recycle_upto` before filling the 56-entry normal log window;
-a newly elected leader can call `propose_noop` to commit prior-term entries
-without waiting for a client write. See `ReadyWork` in the API documentation
+and `TwoRingWal::recycle_upto` before filling the 56-entry normal log window.
+Another thread can store the checkpoint and the superblock while writes go on, as
+the `background_compaction` example shows. A newly elected leader should call
+`propose_noop` to commit prior-term entries without waiting for a client write.
+Turn on commit hints with `enable_commit_hints` so that repeated restarts before
+a compaction cannot fill the window. See `ReadyWork` in the API documentation
 (`cargo doc --workspace --locked --no-deps --open`) for the full persistence
 order.
 

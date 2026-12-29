@@ -240,7 +240,7 @@ fn blackbox_3node_real_tcp_os_disk_commit_and_ctrl_bitflip_self_repair() {
             .open(&prep_path)
             .unwrap();
         let mut byte = [0u8; 1];
-        // Flip a byte inside slot 1's payload (offset 200 > PREPARE_PREFIX_SIZE=140)
+        // Flip a byte inside slot 1's payload (offset 200 > PREPARE_PREFIX_SIZE=152)
         f.read_exact_at(&mut byte, 200).unwrap();
         byte[0] ^= 0xFF;
         f.write_all_at(&byte, 200).unwrap();

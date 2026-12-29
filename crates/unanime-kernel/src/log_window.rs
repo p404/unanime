@@ -411,8 +411,8 @@ impl LogWindow {
     }
 
     /// Maximum known entry term across `[from_index ..= last_index()]`, plus a flag
-    /// indicating whether the highest slot(s) at or above `from_index` have unknown
-    /// (`term == 0`) lost headers with no intact higher-index entry bounding their term
+    /// indicating whether any slot in that range has a lost header (`term == 0`). Its entry
+    /// can have a later term than all known ones: slots above it may be stale.
     /// (Prevents CTRL NACK truncation of committed entries across cluster sizes.)
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         requires self.spec_wf(),
@@ -432,11 +432,8 @@ impl LogWindow {
             if e.index >= from_index {
                 if e.term == 0 {
                     unbounded_unknown = true;
-                } else {
-                    if e.term > max_t {
-                        max_t = e.term;
-                    }
-                    unbounded_unknown = false;
+                } else if e.term > max_t {
+                    max_t = e.term;
                 }
             }
             i += 1;
@@ -859,6 +856,39 @@ impl LogWindow {
             },
             Err(e) => e,
         }
+    }
+
+    /// True if `entry` is certainly in the log of the leader of `term`: it has that term, or
+    /// the known slots after it link it to an entry that does.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
+    pub fn leads_to_term(&self, entry: EntryMeta, term: Term) -> bool {
+        if entry.term == term {
+            return true;
+        }
+        let mut hash = entry.entry_hash;
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let next = self.entries[i];
+            if next.index > entry.index {
+                if next.term == 0 || next.entry_hash == 0 || next.parent_hash != hash {
+                    return false;
+                }
+                if next.term == term {
+                    return true;
+                }
+                hash = next.entry_hash;
+            }
+            i += 1;
+        }
+        false
     }
 
     /// Pure predicate checking whether `entry` validly repairs the `.faulty` slot at

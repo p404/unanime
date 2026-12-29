@@ -134,6 +134,20 @@ VolatileState (reconstructed by `crash_recover`):
   `SuperblockStore`, call `UnanimeReplica::complete_local_compaction`, and
   recycle the WAL via `TwoRingWal::recycle_upto` before accumulating 56
   uncompacted entries.
+- **Commit hints (optional, `UnanimeReplica::enable_commit_hints`):** a restarted
+  replica knows only that its anchor was committed, so each new leader must use a
+  headroom slot before anything can be compacted. Eight restarts without a
+  compaction used to fill the window for good. A commit hint, stored beside the
+  superblock record, lets a replica apply and compact up to the hint on its own.
+  - The host must store a hint when 32 entries sit above the last one. At 40, a
+    leader refuses client writes (`Backpressure`) and a follower ignores new entries
+    until a hint is durable. The first entry of a leader's term is exempt. So is a
+    follower that has applied nothing above its last hint: it has nothing to store.
+  - A hint is adopted only if its learning term is at most `persisted.term`, the
+    recovered log holds the same term and hash at that index, no slot is faulty,
+    and the replica is a member at that index.
+  - Remaining limit: 24 or more consecutive runs that each add a leader entry and
+    stop before storing a hint can still fill the window.
 
 ---
 
@@ -166,6 +180,11 @@ VolatileState (reconstructed by `crash_recover`):
   - *Mode B (`LocalMonotonic`):* every prior-term entry's local timestamp has
     aged past `lease_delta + drift_epsilon` (on `crash_recover`, all recovered
     entries are conservatively stamped with `boot_now.latest`).
+  - *Planned handover:* the wait is skipped if an `EndLease` entry is committed and
+    no later term before `T` wrote to the log. A leader that proposed `EndLease`
+    steps down after `detect_ticks` if no replica takes over. Hosts may propose
+    `EndLease` only when every replica runs a version with the next rule; 0.1.4 and
+    earlier can serve a stale inherited read after the handover.
 - **0-RTT read authorization (`authorize_read`):**
   - Returns `ReadAuth::NoLease` unless `role == Leader`, not halted or removed,
     `persisted.term == staged_term`, `commit_index > 0`, and no `EndLease` was
@@ -173,7 +192,9 @@ VolatileState (reconstructed by `crash_recover`):
   - *Mode A:* requires `commit_ts.earliest + lease_delta >= now.latest`. If
     `commit_term < staged_term`, returns `ReadAuth::LimboBlocked` when `key`
     overlaps `limbo_keys` (entries in `(commit_index, last_prior_term_index]`)
-    and `ReadAuth::LocalImmediate { read_index }` otherwise.
+    and `ReadAuth::LocalImmediate { read_index }` otherwise. Returns
+    `ReadAuth::NoLease` if the lease was ended by `EndLease`, or if the entry at
+    `commit_index` was compacted, because it may have been one.
   - *Mode B:* requires `commit_term == staged_term` and local elapsed time
     `< lease_delta - drift_epsilon` (inherited prior-term reads always return
     `ReadAuth::NoLease`).
@@ -197,8 +218,9 @@ VolatileState (reconstructed by `crash_recover`):
 
 ### 6.1 2-Ring Physically Separated WAL (`TwoRingWal`)
 
-- **Write order:** Write hash-chained prepare frame (`PREPARE_PREFIX_SIZE = 140`
-  bytes + payload + 4-byte CRC32C) to Ring 1 (`wal_prepares`), write the fixed
+- **Write order:** Write hash-chained prepare frame (`PREPARE_PREFIX_SIZE = 152`
+  bytes + payload + 4-byte CRC32C; the 140-byte prefix written by 0.1.1 is still
+  read) to Ring 1 (`wal_prepares`), write the fixed
   128-byte redundant header (`HEADER_SLOT_SIZE = 128`) to Ring 2 (`wal_headers`),
   then call `sync_both_rings()` which runs `sync_data()` sequentially on Ring 1
   followed by Ring 2. Any sync error poisons the WAL handle until `recover()`.
@@ -214,14 +236,33 @@ VolatileState (reconstructed by `crash_recover`):
     `max_inflight_writes`.
   - *Corrupt prefix, lost header, or view mismatch (`header.term != prepare.term`):*
     marked `.faulty` (never locally truncated).
+  - *Next write position:* behind the newest intact frame that a header names or that belongs
+    to a `.faulty` slot. Compacted frames and frames that a truncation retired do not count.
+  - *Overwriting a lost slot's frame:* if a write lands on a frame of a slot with an unknown
+    header, the slot is first marked `FLAG_FAULTY_INVALID` in Ring 2 and synced. The frame can
+    be the only sign that the slot was ever written.
 - **CTRL peer repair & `nack_quorum`:**
   - A `.faulty` slot never sends `Present` or `Nack`.
   - A faulty slot is discarded only upon collecting a joint-aware
     `Membership::is_nack_quorum` of explicit non-faulty `Nack` replies with
-    `responder_term > min_term`; repaired from `Present(entry)` only when local
-    known `(term, entry_hash)` matches (lost-header slots are repaired only by
-    leader `AppendReq` or `InstallSnapshot`); halts fail-closed (`SafeHalt`) if
+    `responder_term > min_term`. `min_term` is the highest known term from that slot on,
+    or `staged_term` if any of those slots has a lost header, because later slots can be
+    stale and do not bound it. A slot is repaired from `Present(entry)` only when local
+    known `(term, entry_hash)` matches; halts fail-closed (`SafeHalt`) if
     unrecoverable.
+  - A slot whose own header is lost accepts a peer's entry only if the entry's hash
+    verifies and the entry is certainly in the log of the leader of
+    `persisted.term`: it has that term, or the known slots after it link it by hash
+    to an entry that does. That leader's log contains every entry committed before
+    its election, so a different entry in the slot cannot have been committed.
+    Otherwise the slot waits for a leader `AppendReq` or `InstallSnapshot`.
+  - Weaker evidence is not enough. The next slot alone may be left over from an
+    overwritten log if a disk lost a write, and delayed replies from several peers can
+    describe an entry that was replaced.
+  - *Limit:* if the last elected leader wrote no entry, no entry has the persisted
+    term and nothing can be proved. If too few undamaged replicas remain to elect a
+    leader, the group then stays stopped. Leaders should call `propose_noop` when they
+    are elected.
 
 ### 6.2 5-Copy Redundant Superblock (`SuperblockStore`)
 
@@ -237,6 +278,9 @@ VolatileState (reconstructed by `crash_recover`):
   `SuperblockFork` / `SuperblockParentMismatch`, and automatically repairs the
   winning record to at least `SUPERBLOCK_OPEN_REPAIR_QUORUM = 3` durable copies
   before returning. Tolerates 1 permanently dead (`EIO`) sector without bricking.
+- A 52-byte checksummed commit hint may follow the record, at byte 1724 of each
+  sector. It is outside the record's hash and CRC, so 0.1.4 opens the file, ignores
+  the hint, and erases it with its next write.
 
 ---
 

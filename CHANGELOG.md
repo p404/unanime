@@ -2,6 +2,74 @@
 
 All notable changes to Unanime are documented in this file.
 
+## [Unreleased]
+
+### Added
+- **Commit hints (`unanime-core`, `unanime-storage`).**
+  `UnanimeReplica::enable_commit_hints`, `commit_hint`, `commit_hint_due` and
+  `commit_hint_persisted`, with `SuperblockStore::commit_hint` and
+  `commit_update_with_hint`. They let a restarted replica apply and compact its log
+  without a leader. Hosts must opt in; see the fix below.
+- `UnanimeReplica::propose_end_lease` starts a planned handover.
+- The `background_compaction` example stores checkpoints and the superblock on a second
+  thread, so that writes do not wait for a compaction, and compares the two ways.
+
+### Fixed
+- **Repeated restarts no longer fill the log window.** Every new leader needs one
+  log slot before it can commit older entries. After eight restarts without a
+  compaction, no leader could commit or compact again. Hosts that turn on commit
+  hints are protected; hosts that do not keep the old behavior.
+- **A group recovers when several replicas lose different WAL headers.** A slot with
+  a lost header could be repaired only by a leader, and no leader could be elected
+  while two of three replicas had such a slot. A replica now also accepts the entry
+  from a peer if its own log proves that the leader of its current term had it. This
+  needs an entry from that term. If the last elected leader wrote nothing, the group
+  still stops, so call `propose_noop` after each election.
+- **Writes after a restart no longer land on newer entries.** If the newest WAL headers
+  were lost, recovery continued writing behind the newest header it could read. That
+  could overwrite the only remaining record of an acknowledged entry, or fail every
+  write with `WalCapacityExceeded`. It now also continues behind the newest entries of
+  damaged slots.
+- **A repair no longer hides another damaged slot.** The write could overwrite the only
+  trace of a second slot with a lost header. After the next restart the replica had
+  forgotten that entry, and the group could commit another one in its place. The WAL
+  now marks such a slot on disk first, with the marker that 0.1.4 already reads.
+- **A slot with a lost header is no longer dropped too early.** Peers that do not have
+  the entry must be in a later term than this replica. The bound used to come from the
+  next slot, which can be stale, so a committed entry could be dropped.
+- **Planned handovers skip the lease wait for every pair of replicas.** The check
+  compared consecutive term numbers, but each replica owns every seventh term, so
+  most handovers waited for the full lease.
+- **A handover that nobody takes over no longer blocks the group.** The old leader
+  refused reads and writes forever. It now steps down after `detect_ticks`.
+- **No inherited reads after a compacted `EndLease`.** With bounded clocks, a new
+  leader that had compacted or received the `EndLease` entry in a snapshot could
+  still serve reads from the ended lease, while its successor skipped the wait.
+- **An `EndLease` entry never names a single key (`unanime-kernel`).** A caller of the
+  kernel API could propose one with a key hint. The next leader then protected only
+  that key and could serve a stale read of another. The kernel now ignores the hint.
+  `propose_end_lease` was not affected.
+- **Journals written by 0.1.1 are readable again (`unanime-storage`).** 0.1.2 grew
+  the prepare prefix from 140 to 152 bytes without changing its magic, so 0.1.2,
+  0.1.3 and 0.1.4 read every uncompacted 0.1.1 entry as corrupt. Restarting all
+  replicas at once on those versions halted the group with
+  `CtrlUnrecoverableCorruption`. Recovery now reads both layouts.
+
+### Compatibility
+- The WAL format is unchanged from 0.1.4: new entries still use the 152-byte
+  prefix.
+- Commit hints use spare bytes after the superblock record. 0.1.4 opens such a
+  file, ignores the hint and erases it with its next write.
+- The wire format is unchanged. A replica on this version repairs lost headers from
+  0.1.4 peers; a damaged 0.1.4 replica must be upgraded first.
+- Upgrading from 0.1.1 or 0.1.4 works all at once or one replica at a time.
+- Call `propose_end_lease` only when every replica runs this version. Older replicas
+  can serve a stale read after a handover.
+- Returning to 0.1.4 works once every uncompacted entry was written by 0.1.2 or
+  later. 0.1.4 cannot read older entries.
+- Returning to 0.1.1 after new writes must be done one replica at a time, waiting
+  for each to repair from its peers. Returning all replicas at once halts them.
+
 ## [0.1.4] - 2026-12-16
 
 ### Fixed

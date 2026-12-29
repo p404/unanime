@@ -23,6 +23,15 @@ pub const HEADER_SLOT_SIZE: usize = 128;
 /// Fixed size of the prepare record envelope prefix in `wal_prepares` (152 bytes + payload + 4-byte CRC).
 pub const PREPARE_PREFIX_SIZE: usize = 152;
 
+/// Prefix size written by 0.1.1: the current layout without the trailing 12-byte conflict
+/// stamp, under the same magic. It is still read, but never written.
+const LEGACY_PREPARE_PREFIX_SIZE: usize = 140;
+
+/// Prefix sizes to try when no header gives the frame length. The shorter one comes first: an
+/// empty old frame can decode as a current one if the 12 bytes behind it happen to fit, and a
+/// client can choose such bytes. The reverse needs a checksum equal to our own stamp.
+const PREPARE_PREFIX_SIZES: [usize; 2] = [LEGACY_PREPARE_PREFIX_SIZE, PREPARE_PREFIX_SIZE];
+
 const MAGIC_HDR: [u8; 8] = *b"UNANHDR1";
 const MAGIC_PREP: [u8; 8] = *b"UNANPRP1";
 
@@ -201,6 +210,8 @@ pub struct TwoRingWal<P: BlockDevice, H: BlockDevice> {
     slot_locations: BTreeMap<LogIndex, (u64, u32)>,
     /// Tracks indices with faulty/corrupt headers so `recycle_upto` zeroes them too.
     faulty_headers: BTreeSet<LogIndex>,
+    /// Prepares of slots whose headers the last recovery could not use.
+    lost_prepares: Vec<LostPrepare>,
     /// Highest log index written in the current generation (used to tombstone overwritten suffixes).
     highest_written_index: LogIndex,
     /// Pending Ring 1 frames written by `stage_append*`/`stage_repair` awaiting `sync_both_rings()`.
@@ -226,6 +237,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             next_prepare_offset: 0,
             slot_locations: BTreeMap::new(),
             faulty_headers: BTreeSet::new(),
+            lost_prepares: Vec::new(),
             highest_written_index: 0,
             staged: None,
             sync_poisoned: false,
@@ -391,6 +403,10 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             None
         };
 
+        for &(offset, len) in &batch_pinned {
+            self.mark_lost_slots_in(offset, u64::from(len))?;
+        }
+
         // Pass 1: Write ALL prepare frames to Ring 1 and sync Ring 1 BEFORE writing Ring 2!
         for (rec, frame) in &planned {
             self.write_prepares_checked(rec.slot.prepare_offset, frame)?;
@@ -516,6 +532,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let off = self
             .allocate_prepare_offset_at(sim_off, frame_len, self.prepares.len(), &staged_pinned)
             .ok_or(StorageError::WalCapacityExceeded)?;
+        self.mark_lost_slots_in(off, frame_len)?;
         // Write ONLY Ring 1 here; Ring 2 headers and `slot_locations` wait until
         // `sync_both_rings()` has durably synced Ring 1!
         self.write_prepares_checked(off, &frame)?;
@@ -557,6 +574,49 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         batch.highest_written_index = next_highest;
         batch.ops.push((record, tomb_limit));
         Ok(off)
+    }
+
+    /// Marks the damaged slots that have a prepare in `offset..offset + len`, which the next
+    /// write destroys. That prepare can be the only sign that the slot was ever written, and
+    /// without it the next recovery would forget an acknowledged entry.
+    ///
+    /// The mark takes the stamp of the lost prepare, so newer prepares can still replace it.
+    fn mark_lost_slots_in(&mut self, offset: u64, len: u64) -> Result<(), StorageError> {
+        let end = offset.saturating_add(len);
+        let (hit, rest): (Vec<_>, Vec<_>) = std::mem::take(&mut self.lost_prepares)
+            .into_iter()
+            .filter(|p| self.faulty_headers.contains(&p.index))
+            .partition(|p| p.offset < end && offset < p.offset.saturating_add(p.len));
+        self.lost_prepares = rest;
+        if hit.is_empty() {
+            return Ok(());
+        }
+        for lost in hit {
+            let on_disk = self.read_header_record_at(lost.index);
+            if on_disk.is_some_and(|h| {
+                h.slot.flags & FLAG_FAULTY_INVALID != 0 && !lost.stamp.is_after(h.stamp)
+            }) {
+                continue;
+            }
+            let mark = WalHeaderSlot {
+                index: lost.index,
+                term: 0,
+                entry_hash: 0,
+                parent_hash: 0,
+                prepare_offset: 0,
+                prepare_len: 0,
+                payload_crc32c: 0,
+                segment_gen: lost.stamp.generation,
+                flags: FLAG_FAULTY_INVALID,
+            };
+            let raw = mark.encode_with_stamps(lost.stamp.sequence, WriteStamp::default());
+            self.write_headers_checked(self.header_offset(lost.index), &raw)?;
+        }
+        if let Err(e) = self.headers.sync_data() {
+            self.sync_poisoned = true;
+            return Err(e);
+        }
+        Ok(())
     }
 
     fn stage_header(&mut self, record: HeaderRecord) -> Result<(), StorageError> {
@@ -994,6 +1054,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let mut faulty_indices = Vec::new();
         self.slot_locations.clear();
         self.faulty_headers.clear();
+        self.lost_prepares.clear();
         self.staged = None;
         self.sync_poisoned = false;
 
@@ -1095,6 +1156,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             }
 
             let mut pin = (0, 0);
+            let mut pin_parent = 0;
             let mut next_conflict = None;
             if let HeaderScan::Valid(record) = scan {
                 let h = record.slot;
@@ -1155,6 +1217,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 if use_header && h.flags & FLAG_FAULTY_INVALID != 0 {
                     if !chain_broken_suffix && h.term != 0 {
                         pin = (h.term, h.entry_hash);
+                        pin_parent = h.parent_hash;
                         next_conflict = conflict;
                     }
                 } else if use_header {
@@ -1207,6 +1270,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                         }
                         if views_match && chain_ok && term_ok && h.term != 0 && h.entry_hash != 0 {
                             pin = (h.term, h.entry_hash);
+                            pin_parent = h.parent_hash;
                             next_conflict = conflict;
                         }
                         if complete
@@ -1238,12 +1302,15 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             }
 
             let (term, hash) = pin;
-            if hash == 0 {
+            let parent = if hash == 0 {
                 gap_fence = prev_conflict.or(gap_fence);
-            }
+                prev_hash
+            } else {
+                pin_parent
+            };
             push_faulty_placeholder(
                 &mut log,
-                faulty_placeholder(idx, term, prev_hash, hash),
+                faulty_placeholder(idx, term, parent, hash),
                 idx,
                 local_boot_ts,
             )?;
@@ -1257,13 +1324,16 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             }
         }
 
-        // D-33: Advance past intact prepares whose tail headers are corrupt, so a later
-        // repair does not write over them. Legacy writes still use adjacency and wrap.
+        // D-33: Advance past the newest intact prepares of damaged slots. They can be the only
+        // record of an acknowledged entry, so the next write must not land on them. Prepares of
+        // other slots are dead. Legacy writes still use adjacency and wrap.
         for &(idx, scan) in &decoded_headers {
-            if idx <= last_valid_prepare_idx
-                || idx > highest_seen_idx
-                || !matches!(scan, HeaderScan::CorruptHeader)
-            {
+            if idx > highest_seen_idx {
+                break;
+            }
+            let corrupt_tail =
+                idx > last_valid_prepare_idx && matches!(scan, HeaderScan::CorruptHeader);
+            if !corrupt_tail && !faulty_indices.contains(&idx) {
                 continue;
             }
             let frame = catalog
@@ -1274,7 +1344,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 .filter(|p| {
                     !tagged_interval_overlaps_any(&live_intervals, p.offset, p.len)
                         && if p.stamp.sequence == 0 {
-                            p.offset == highest_prepare_end || p.offset == 0
+                            corrupt_tail && (p.offset == highest_prepare_end || p.offset == 0)
                         } else {
                             p.stamp > cursor_stamp
                         }
@@ -1430,6 +1500,31 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.next_prepare_offset = highest_prepare_end;
         self.highest_written_index = log.last_index().max(highest_seen_idx);
 
+        let newest = WriteStamp {
+            generation: self.segment_gen,
+            sequence: self.write_sequence,
+        };
+        for &index in &faulty_indices {
+            if log.get(index).is_none_or(|e| e.term != 0) {
+                continue;
+            }
+            let intact = catalog.by_index.get(&index).into_iter().flatten();
+            let intact = intact.map(|p| (p.offset, p.len, p.stamp));
+            let damaged = catalog
+                .damaged_at(index)
+                .map(|p| (p.offset, p.len, p.stamp));
+            for (offset, len, stamp) in intact.chain(damaged) {
+                // A damaged prepare can carry any stamp, and a legacy one carries none.
+                let usable = stamp.sequence != 0 && !stamp.is_after(newest);
+                self.lost_prepares.push(LostPrepare {
+                    index,
+                    offset,
+                    len,
+                    stamp: if usable { stamp } else { newest },
+                });
+            }
+        }
+
         Ok(WalRecoveryReport {
             log,
             payloads,
@@ -1480,7 +1575,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     }
 
     fn prepare_prefix(&self, offset: u64) -> Option<PreparePrefix> {
-        let mut raw = [0u8; PREPARE_PREFIX_SIZE];
+        // Every field used here sits in the part that both layouts share.
+        let mut raw = [0u8; LEGACY_PREPARE_PREFIX_SIZE];
         self.prepares.read_at(offset, &mut raw).ok()?;
         if raw.get(..8) != Some(&MAGIC_PREP[..]) {
             return None;
@@ -1488,7 +1584,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         Some(PreparePrefix {
             offset,
             index: read_u64(&raw, 8)?,
-            len: u64::from(read_u32(&raw, 72)?) + (PREPARE_PREFIX_SIZE + 4) as u64,
+            payload_len: u64::from(read_u32(&raw, 72)?),
             stamp: WriteStamp {
                 generation: read_u64(&raw, 120)?,
                 sequence: read_u32(&raw, 136)?,
@@ -1500,12 +1596,30 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         self.read_prepare_checked(offset, len).ok().flatten()
     }
 
+    /// Reads a frame found by scanning, where no header says which layout it uses.
+    ///
+    /// Returns the frame and its length. A layout whose payload digest also matches wins,
+    /// so bytes next to a frame cannot make it decode as the other layout.
+    fn read_scanned_prepare(&self, prefix: &PreparePrefix) -> Option<(PrepareFrame, u64)> {
+        let mut damaged = None;
+        for size in PREPARE_PREFIX_SIZES {
+            let len = prefix.frame_len(size);
+            if let Some(frame) = self.read_prepare(prefix.offset, len) {
+                if frame.digest_ok() {
+                    return Some((frame, len));
+                }
+                damaged.get_or_insert((frame, len));
+            }
+        }
+        damaged
+    }
+
     fn read_prepare_checked(
         &self,
         offset: u64,
         len: u64,
     ) -> Result<Option<PrepareFrame>, StorageError> {
-        if len < (PREPARE_PREFIX_SIZE + 4) as u64
+        if len < (LEGACY_PREPARE_PREFIX_SIZE + 4) as u64
             || len > u32::MAX as u64
             || offset
                 .checked_add(len)
@@ -1521,9 +1635,17 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let Some(sequence) = read_u32(&raw, 136) else {
             return Ok(None);
         };
-        let (conflict_gen, conflict_seq) = match (read_u64(&raw, 140), read_u32(&raw, 148)) {
-            (Some(g), Some(s)) => (g, s),
-            _ => return Ok(None),
+        // 0.1.1 kept the conflict stamp only in the Ring 2 header.
+        let conflict = if raw.len() == PREPARE_PREFIX_SIZE + payload.len() + 4 {
+            match (read_u64(&raw, 140), read_u32(&raw, 148)) {
+                (Some(generation), Some(sequence)) => WriteStamp {
+                    generation,
+                    sequence,
+                },
+                _ => return Ok(None),
+            }
+        } else {
+            WriteStamp::default()
         };
         Ok(Some(PrepareFrame {
             meta,
@@ -1532,10 +1654,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 generation,
                 sequence,
             },
-            conflict: WriteStamp {
-                generation: conflict_gen,
-                sequence: conflict_seq,
-            },
+            conflict,
         }))
     }
 
@@ -1598,12 +1717,12 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     continue;
                 }
                 let Some(prefix) = self.prepare_prefix(offset) else {
-                    if cap - offset >= PREPARE_PREFIX_SIZE as u64 {
+                    if cap - offset >= LEGACY_PREPARE_PREFIX_SIZE as u64 {
                         catalog.complete = false;
                     }
                     continue;
                 };
-                if let Some(frame) = self.read_prepare(offset, prefix.len) {
+                if let Some((frame, len)) = self.read_scanned_prepare(&prefix) {
                     catalog.latest = catalog.latest.max(frame.stamp);
                     if frame.meta.index > after && frame.meta.index <= through {
                         if frame.digest_ok() {
@@ -1613,17 +1732,23 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                                     stamp: frame.stamp,
                                     conflict: frame.conflict,
                                     offset,
-                                    len: prefix.len,
+                                    len,
                                 },
                             );
                         } else {
-                            catalog.record_damage(&prefix, prefix.len);
+                            catalog.record_damage(&prefix, len, len);
                         }
                     }
                     // Skip payload bytes, which may themselves contain encoded WAL data.
-                    pos += prefix.len as usize - 1;
+                    pos += len as usize - 1;
                 } else if prefix.index > after && prefix.index <= through {
-                    catalog.record_damage(&prefix, MAGIC_PREP.len() as u64);
+                    // The layout is unknown. Use the shorter length: the longer one could
+                    // reach into the next live frame and hide an acknowledged entry.
+                    catalog.record_damage(
+                        &prefix,
+                        prefix.frame_len(LEGACY_PREPARE_PREFIX_SIZE),
+                        MAGIC_PREP.len() as u64,
+                    );
                 }
             }
             cursor += step.max(pos) as u64;
@@ -1646,8 +1771,17 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 prefix.index == index
                     && survives_fence(prefix.stamp, fence)
                     && tombstone.is_none_or(|t| t.stamp.sequence == 0 || prefix.stamp > t.stamp)
-                    && !tagged_interval_overlaps_any(live_intervals, offset, prefix.len)
-                    && matches!(self.read_prepare_checked(offset, prefix.len), Ok(None))
+                    && !tagged_interval_overlaps_any(
+                        live_intervals,
+                        offset,
+                        prefix.frame_len(PREPARE_PREFIX_SIZE),
+                    )
+                    && PREPARE_PREFIX_SIZES.iter().all(|&size| {
+                        matches!(
+                            self.read_prepare_checked(offset, prefix.frame_len(size)),
+                            Ok(None)
+                        )
+                    })
             })
     }
 
@@ -1716,8 +1850,14 @@ enum HeaderScan {
 struct PreparePrefix {
     offset: u64,
     index: LogIndex,
-    len: u64,
+    payload_len: u64,
     stamp: WriteStamp,
+}
+
+impl PreparePrefix {
+    const fn frame_len(&self, prefix_size: usize) -> u64 {
+        self.payload_len + (prefix_size + 4) as u64
+    }
 }
 
 struct PrepareFrame {
@@ -1750,6 +1890,14 @@ struct PrepareCatalog {
     complete: bool,
 }
 
+/// A prepare, intact or damaged, of a slot that recovery reported without a known entry.
+struct LostPrepare {
+    index: LogIndex,
+    offset: u64,
+    len: u64,
+    stamp: WriteStamp,
+}
+
 struct PrepareDamage {
     offset: u64,
     stamp: WriteStamp,
@@ -1764,14 +1912,14 @@ enum Replacement<'a> {
 }
 
 impl PrepareCatalog {
-    fn record_damage(&mut self, prefix: &PreparePrefix, erase_len: u64) {
+    fn record_damage(&mut self, prefix: &PreparePrefix, len: u64, erase_len: u64) {
         self.damaged
             .entry(prefix.index)
             .or_default()
             .push(PrepareDamage {
                 offset: prefix.offset,
                 stamp: prefix.stamp,
-                len: prefix.len,
+                len,
                 erase_len,
             });
     }
@@ -2012,8 +2160,11 @@ fn encode_prepare_frame_with_stamp(
 }
 
 /// Decodes and CRC32C-verifies a `wal_prepares` frame.
+///
+/// `raw` must be exactly one frame. Its length selects the layout: the current 152-byte
+/// prefix, or the 140-byte prefix written by 0.1.1.
 pub fn decode_prepare_frame(raw: &[u8]) -> Option<(EntryMeta, Vec<u8>, u64)> {
-    if raw.len() < PREPARE_PREFIX_SIZE + 4 {
+    if raw.len() < LEGACY_PREPARE_PREFIX_SIZE + 4 {
         return None;
     }
     if raw.get(..8) != Some(&MAGIC_PREP[..]) {
@@ -2026,7 +2177,8 @@ pub fn decode_prepare_frame(raw: &[u8]) -> Option<(EntryMeta, Vec<u8>, u64)> {
         return None;
     }
     let payload_len = read_u32(raw, 72)? as usize;
-    if PREPARE_PREFIX_SIZE + payload_len + 4 != total {
+    let prefix_size = (total - 4).checked_sub(payload_len)?;
+    if !PREPARE_PREFIX_SIZES.contains(&prefix_size) {
         return None;
     }
 
@@ -2057,9 +2209,7 @@ pub fn decode_prepare_frame(raw: &[u8]) -> Option<(EntryMeta, Vec<u8>, u64)> {
         kind,
     };
     let segment_gen = read_u64(raw, 120)?;
-    let payload = raw
-        .get(PREPARE_PREFIX_SIZE..PREPARE_PREFIX_SIZE + payload_len)?
-        .to_vec();
+    let payload = raw.get(prefix_size..prefix_size + payload_len)?.to_vec();
     Some((meta, payload, segment_gen))
 }
 

@@ -108,18 +108,19 @@ fn make_leader(id: NodeId, voters: NodeSet, term: u64, clock_mode: ClockMode) ->
 }
 
 // =============================================================================
-// Bug 1 (Critical): Lost-header placeholder (term=0, hash=0) MUST NOT be
-// repaired by CTRL; only leader AppendReq may repair an unknown-header slot.
+// Bug 1 (Critical): CTRL MUST NOT fill a lost-header placeholder (term=0, hash=0)
+// with an entry that nothing local vouches for; a leader AppendReq still repairs it.
 // =============================================================================
 #[test]
-fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
+fn bug1_ctrl_refuses_unproven_copy_of_a_lost_header_even_from_current_term_peer() {
     let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
     // Replica 3 holds uncommitted entry X from term 1, later bumped to term 2 via heartbeat.
     let entry_x = make_entry(1, 1, 0, 10, 1);
     // Leader 2 committed entry Y at index 1 in term 2 on replicas 1 and 2.
     let entry_y = make_entry(1, 2, 0, 20, 1);
 
-    // Replica 1 restarts at term 2 with unreadable header -> placeholder (term=0, hash=0).
+    // Replica 1 restarts at term 9 with unreadable header -> placeholder (term=0, hash=0).
+    // No later slot names the lost entry and no peer has an entry from term 9.
     let lost_header = EntryMeta {
         index: 1,
         term: 0,
@@ -128,7 +129,7 @@ fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
         ..EntryMeta::ZERO
     };
     let mut pers = PersistedState::bootstrap(voters);
-    pers.term = 2;
+    pers.term = 9;
     pers.log.push_new(lost_header, 10).unwrap();
     assert!(pers.log.mark_faulty(1));
     let mut r1 = crash_recover(
@@ -138,13 +139,13 @@ fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
     );
     assert_eq!(r1.volatile.role, Role::RecoveringHead);
 
-    // Replica 3 (at current term 2!) replies with stale uncommitted entry X (term 1).
+    // Replica 3 (at current term 9!) replies with stale uncommitted entry X (term 1).
     let fx_bad = step(
         &mut r1,
         Input::NetRecv {
             from: 3,
             msg: NetMsg::CtrlRepairResp {
-                term: 2, // Responder's current term matches staged_term!
+                term: 9, // Responder's current term matches staged_term!
                 index: 1,
                 status: CtrlSlotStatus::Present(entry_x),
             },
@@ -158,14 +159,13 @@ fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
     assert!(r1.volatile.vol_log.is_faulty(1));
     assert!(r1.persisted.log.is_faulty(1));
 
-    // Even CTRL Present with Y is rejected when local header has term=0 && hash=0:
-    // ONLY an authoritative leader AppendReq may repair an unknown-header slot!
+    // Y is the committed entry, but replica 1 cannot tell it from X, so it is refused too.
     let fx_ctrl_y = step(
         &mut r1,
         Input::NetRecv {
             from: 2,
             msg: NetMsg::CtrlRepairResp {
-                term: 2,
+                term: 9,
                 index: 1,
                 status: CtrlSlotStatus::Present(entry_y),
             },
@@ -174,16 +174,16 @@ fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
     );
     assert!(
         fx_ctrl_y.is_empty(),
-        "Bug 1: CTRL MUST reject repair of lost-header (0,0) slot regardless of peer"
+        "Bug 1: CTRL MUST reject a copy that nothing in the local log proves"
     );
 
-    // Leader 2 sends authoritative AppendReq(term=2, prev=0, entry=Y) -> repairs cleanly!
+    // Leader 2 sends authoritative AppendReq(term=9, prev=0, entry=Y) -> repairs cleanly!
     let fx_app = step(
         &mut r1,
         Input::NetRecv {
             from: 2,
             msg: NetMsg::AppendReq {
-                term: 2,
+                term: 9,
                 prev_idx: 0,
                 prev_term: 0,
                 prev_hash: 0,
@@ -218,6 +218,151 @@ fn bug1_ctrl_refuses_lost_header_placeholder_even_from_current_term_peer() {
     assert!(!r1.persisted.log.is_faulty(1));
     assert_eq!(r1.persisted.log.get(1), Some(entry_y));
     assert_eq!(r1.volatile.role, Role::Follower);
+}
+
+/// Replica 1 at `term` with slot 2 of `log` replaced by a lost-header placeholder, as WAL
+/// recovery builds it. Entries of term 0 become placeholders too.
+fn replica_with_lost_slot_2(term: u64, log: &[EntryMeta]) -> NodeState {
+    let mut pers = PersistedState::bootstrap(NodeSet::EMPTY.insert(1).insert(2).insert(3));
+    pers.term = term;
+    for &entry in log {
+        if entry.index == 2 || entry.term == 0 {
+            let placeholder = EntryMeta {
+                index: entry.index,
+                parent_hash: entry.parent_hash,
+                ..EntryMeta::ZERO
+            };
+            pers.log.push_new(placeholder, 10).unwrap();
+            assert!(pers.log.mark_faulty(entry.index));
+        } else {
+            pers.log.push_new(entry, 10).unwrap();
+        }
+    }
+    crash_recover(
+        cfg_for(1, ClockMode::BoundedUncertainty),
+        pers,
+        ClockInterval::exact(20),
+    )
+}
+
+fn offer_slot_2(state: &mut NodeState, from: NodeId, entry: EntryMeta) -> Vec<Effect> {
+    let fx = step(
+        state,
+        Input::NetRecv {
+            from,
+            msg: NetMsg::CtrlRepairResp {
+                term: state.persisted.term,
+                index: 2,
+                status: CtrlSlotStatus::Present(entry),
+            },
+            now: ClockInterval::exact(21),
+        },
+    );
+    fx_vec(&fx)
+}
+
+#[test]
+fn ctrl_fills_a_lost_header_only_with_a_proven_copy() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    let other = make_entry(2, 1, e1.entry_hash, 7, 9);
+
+    let e4 = make_entry(4, 9, e3.entry_hash, 1, 4);
+
+    // Later slots link the entry to one from the persisted term.
+    let mut by_chain = replica_with_lost_slot_2(9, &[e1, e2, e3, e4]);
+    assert!(offer_slot_2(&mut by_chain, 2, other).is_empty());
+    let fx = offer_slot_2(&mut by_chain, 2, e2);
+    let persist_id = match fx.as_slice() {
+        [
+            Effect::PersistWalEntry {
+                persist_id,
+                entry,
+                truncate_suffix: false,
+            },
+        ] if *entry == e2 => *persist_id,
+        other => panic!("expected one repair write, got {other:?}"),
+    };
+    // Nothing counts as repaired until the write is durable.
+    assert!(by_chain.persisted.log.is_faulty(2));
+    assert_eq!(by_chain.volatile.role, Role::RecoveringHead);
+    let _ = step(
+        &mut by_chain,
+        Input::PersistAck {
+            persist_id,
+            kind: PersistAckKind::Wal {
+                durable_index: 2,
+                durable_term: 1,
+            },
+            now: ClockInterval::exact(22),
+        },
+    );
+    assert_eq!(by_chain.persisted.log.get(2), Some(e2));
+    assert_eq!(by_chain.persisted.log.last_index(), 4);
+    assert_eq!(by_chain.volatile.role, Role::Follower);
+
+    // The lost slot is the last one, and the entry has the persisted term.
+    let mut by_term = replica_with_lost_slot_2(1, &[e1, e2]);
+    assert_eq!(offer_slot_2(&mut by_term, 3, e2).len(), 1);
+
+    // Without an entry from the persisted term, the slot may have been overwritten since. The
+    // next slot proves nothing: its own overwrite may be the write that was lost.
+    for log in [&[e1, e2][..], &[e1, e2, e3]] {
+        let mut later = replica_with_lost_slot_2(9, log);
+        assert!(offer_slot_2(&mut later, 3, e2).is_empty());
+        assert!(
+            offer_slot_2(&mut later, 2, e2).is_empty(),
+            "agreement is not proof"
+        );
+        assert_eq!(later.volatile.role, Role::RecoveringHead);
+    }
+
+    // A second lost slot in between breaks the links.
+    let lost_3 = EntryMeta {
+        index: 3,
+        ..EntryMeta::ZERO
+    };
+    let mut gap = replica_with_lost_slot_2(9, &[e1, e2, lost_3, e4]);
+    assert!(offer_slot_2(&mut gap, 2, e2).is_empty());
+}
+
+#[test]
+fn ctrl_refuses_a_damaged_foreign_or_future_copy_of_a_lost_header() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+
+    // Fields that do not match the entry's own hash.
+    for forged in [
+        EntryMeta { client_id: 5, ..e2 },
+        EntryMeta {
+            kind: EntryKind::NoOp,
+            ..e2
+        },
+        EntryMeta {
+            ts: ClockInterval::exact(1),
+            ..e2
+        },
+    ] {
+        let mut r1 = replica_with_lost_slot_2(1, &[e1, e2, e3]);
+        assert!(offer_slot_2(&mut r1, 2, forged).is_empty(), "{forged:?}");
+    }
+
+    // The persisted term matches, but a known neighbour contradicts the entry.
+    let wrong_parent = make_entry(2, 1, e1.entry_hash ^ 1, 1, 2);
+    let mut r1 = replica_with_lost_slot_2(1, &[e1, e2]);
+    assert!(offer_slot_2(&mut r1, 2, wrong_parent).is_empty());
+    let sibling = make_entry(2, 1, e1.entry_hash, 7, 9);
+    let mut r1 = replica_with_lost_slot_2(1, &[e1, e2, e3]);
+    assert!(offer_slot_2(&mut r1, 2, sibling).is_empty());
+
+    // An entry from a term this replica has not persisted, and a sender that is no voter.
+    let future = make_entry(2, 2, e1.entry_hash, 1, 2);
+    let mut r1 = replica_with_lost_slot_2(1, &[e1, e2]);
+    assert!(offer_slot_2(&mut r1, 2, future).is_empty());
+    assert!(offer_slot_2(&mut r1, 4, e2).is_empty());
+    assert_eq!(offer_slot_2(&mut r1, 2, e2).len(), 1);
 }
 
 // =============================================================================
@@ -340,6 +485,51 @@ fn bug2_same_term_and_5node_nacks_never_truncate_committed_entry() {
         );
     }
     assert_eq!(r2_5.persisted.log.last_index(), 0);
+}
+
+/// A slot with a lost header can hold an entry from any term up to the current one. The slots
+/// after it say nothing about that, because they may be stale.
+#[test]
+fn nacks_from_the_current_term_do_not_drop_a_slot_with_a_lost_header() {
+    let voters = (1..=5).fold(NodeSet::EMPTY, NodeSet::insert);
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    // Slot 1 or slot 2 is lost. Slot 1 is damaged, so the replica asks about it first.
+    for lost in [1, 2] {
+        let mut pers = PersistedState::bootstrap(voters);
+        pers.term = 2;
+        for entry in [e1, e2, e3] {
+            let known = if entry.index == lost {
+                EntryMeta {
+                    index: lost,
+                    parent_hash: entry.parent_hash,
+                    ..EntryMeta::ZERO
+                }
+            } else {
+                entry
+            };
+            pers.log.push_new(known, 10).unwrap();
+            if entry.index == 1 || entry.index == lost {
+                assert!(pers.log.mark_faulty(entry.index));
+            }
+        }
+        let config = cfg_for(1, ClockMode::BoundedUncertainty);
+        let mut state = crash_recover(config, pers, ClockInterval::exact(20));
+        for (term, last_index) in [(2, 3), (3, 0)] {
+            for from in [3, 4, 5] {
+                let msg = NetMsg::CtrlRepairResp {
+                    term,
+                    index: 1,
+                    status: CtrlSlotStatus::Nack,
+                };
+                let now = ClockInterval::exact(21);
+                step(&mut state, Input::NetRecv { from, msg, now });
+            }
+            let left = state.persisted.log.last_index();
+            assert_eq!(left, last_index, "slot {lost} lost, nacks of term {term}");
+        }
+    }
 }
 
 // =============================================================================
@@ -3441,7 +3631,8 @@ fn mutants_log_window_max_term_from_has_unknown_header_upto_and_snapshot_compat(
     assert_eq!(lw_unk.max_term_from(2), (0, true));
     let e3_t4 = make_entry(3, 4, 0xAAAA, 1, 3);
     lw_unk.push_new(e3_t4, 12).unwrap();
-    assert_eq!(lw_unk.max_term_from(2), (4, false));
+    // The next slot does not bound the unknown one: it may be stale.
+    assert_eq!(lw_unk.max_term_from(2), (4, true));
 
     // 2. `has_unknown_header_upto`: intact vs known faulty vs unknown-term vs unknown-hash vs above upto
     let mut lw_h = unanime_kernel::LogWindow::new(anchor0);
@@ -4886,4 +5077,164 @@ fn log_window_u64_indices_above_u32_max_do_not_truncate() {
     assert_eq!(win.anchor.index, (u32::MAX as u64) + 1);
     assert_eq!(win.window_len(), 0);
     assert_eq!(win.get((u32::MAX as u64) + 2), None);
+}
+
+/// Elects replica 1 in term 8 over `log`, commits nothing yet, and returns whether a
+/// current-term entry held by replicas 1 and 2 commits at `now`.
+fn commits_after_end_lease(log: &[EntryMeta], now: u64) -> bool {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let mut persisted = PersistedState::bootstrap(voters);
+    persisted.term = log.last().unwrap().term;
+    for &entry in log {
+        persisted.log.push_new(entry, entry.ts.latest).unwrap();
+    }
+    let config = cfg_for(1, ClockMode::BoundedUncertainty);
+    let mut s = crash_recover(config, persisted, ClockInterval::exact(now));
+    let at = ClockInterval::exact(now);
+    let last = log.last().unwrap().index;
+    let handoff = NetMsg::TakeoverHandoff {
+        term: s.persisted.term,
+        target: 1,
+        last_log_idx: last,
+    };
+    let recv =
+        |s: &mut NodeState, from, msg| fx_vec(&step(s, Input::NetRecv { from, msg, now: at }));
+    for effect in recv(&mut s, 2, handoff) {
+        if let Effect::PersistHardState {
+            persist_id,
+            term,
+            voted_for,
+        } = effect
+        {
+            let kind = PersistAckKind::HardState { term, voted_for };
+            step(
+                &mut s,
+                Input::PersistAck {
+                    persist_id,
+                    kind,
+                    now: at,
+                },
+            );
+        }
+    }
+    let term = s.volatile.staged_term;
+    let vote = NetMsg::VoteResp {
+        term,
+        granted: true,
+        voter_clock: 0,
+    };
+    recv(&mut s, 2, vote);
+    assert_eq!((s.volatile.role, term), (Role::Leader, 8));
+    // The group learned that the term 1 `EndLease` at index 2 committed.
+    s.volatile.end_lease_committed_term = 1;
+
+    let noop = Input::Propose {
+        client_id: 0,
+        seq_no: 0,
+        key_hint: 0,
+        payload_digest: 0,
+        payload_bytes: 0,
+        kind: EntryKind::NoOp,
+        now: at,
+    };
+    for effect in fx_vec(&step(&mut s, noop)) {
+        if let Effect::PersistWalEntry {
+            persist_id, entry, ..
+        } = effect
+        {
+            let kind = PersistAckKind::Wal {
+                durable_index: entry.index,
+                durable_term: entry.term,
+            };
+            step(
+                &mut s,
+                Input::PersistAck {
+                    persist_id,
+                    kind,
+                    now: at,
+                },
+            );
+        }
+    }
+    let ack = NetMsg::AppendResp {
+        term,
+        success: true,
+        match_idx: last + 1,
+        conflict_idx: 0,
+        conflict_term: 0,
+    };
+    recv(&mut s, 2, ack);
+    s.volatile.commit_index == last + 1
+}
+
+#[test]
+fn end_lease_skips_the_wait_only_when_no_later_term_wrote_to_the_log() {
+    let write = make_entry(1, 1, 0, 1, 1);
+    let end = make_cfg_entry(2, 1, write.entry_hash, EntryKind::EndLease);
+    // Entry timestamps are 10 + index and the lease lasts 20.
+    assert!(commits_after_end_lease(&[write, end], 13));
+
+    // Another leader wrote in term 3. It may hold a lease, so the wait applies again.
+    let later = make_entry(3, 3, end.entry_hash, 1, 2);
+    assert!(!commits_after_end_lease(&[write, end, later], 14));
+    assert!(!commits_after_end_lease(&[write, end, later], 33));
+    assert!(commits_after_end_lease(&[write, end, later], 34));
+}
+
+#[test]
+fn end_lease_entry_never_names_a_single_key() {
+    // A later leader treats key 0 as "all keys". With another hint it could inherit the
+    // lease that this entry ends.
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let persisted = PersistedState::bootstrap(voters);
+    let config = cfg_for(1, ClockMode::BoundedUncertainty);
+    let now = ClockInterval::exact(13);
+    let mut s = crash_recover(config, persisted, now);
+    s.volatile.role = Role::Leader;
+    s.volatile.current_leader = 1;
+    let propose = Input::Propose {
+        client_id: 0,
+        seq_no: 0,
+        key_hint: 99,
+        payload_digest: 0,
+        payload_bytes: 0,
+        kind: EntryKind::EndLease,
+        now,
+    };
+    step(&mut s, propose);
+    let entry = s.volatile.vol_log.get(1).unwrap();
+    assert_eq!((entry.kind, entry.key_hint), (EntryKind::EndLease, 0));
+}
+
+#[test]
+fn leader_that_has_not_learned_of_end_lease_cannot_inherit_the_lease() {
+    // Replica 1 leads term 2 and knows only that index 1 committed. Its successor may skip
+    // the lease wait, so replica 1 must not serve any inherited read.
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let write = make_entry(1, 1, 0, 1, 1);
+    let end = make_cfg_entry(2, 1, write.entry_hash, EntryKind::EndLease);
+    let mut persisted = PersistedState::bootstrap(voters);
+    persisted.term = 2;
+    persisted.log.push_new(write, 11).unwrap();
+    let config = cfg_for(1, ClockMode::BoundedUncertainty);
+    let now = ClockInterval::exact(13);
+    let lead = |persisted: PersistedState| {
+        let mut s = crash_recover(config, persisted, now);
+        s.volatile.role = Role::Leader;
+        s.volatile.current_leader = 1;
+        s.volatile.commit_index = 1;
+        s
+    };
+    let inherits =
+        |s: &NodeState, key| matches!(authorize_read(s, key, now), ReadAuth::LocalImmediate { .. });
+    assert!(
+        inherits(&lead(persisted), 1),
+        "control: a plain lease is inherited"
+    );
+
+    persisted.log.push_new(end, 12).unwrap();
+    let s = lead(persisted);
+    for key in [0, 1, 7] {
+        assert!(!inherits(&s, key), "key {key}");
+    }
 }

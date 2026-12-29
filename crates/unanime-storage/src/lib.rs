@@ -17,9 +17,9 @@ pub mod wal;
 pub use block_io::{BlockDevice, FaultyMemDevice, OsFileDevice, SECTOR_SIZE, StorageError};
 pub use checksum::{crc32c, crc32c_update, payload_digest_128};
 pub use superblock::{
-    RepairPlan, SUPERBLOCK_COPIES, SUPERBLOCK_OPEN_QUORUM, SUPERBLOCK_OPEN_REPAIR_QUORUM,
-    SUPERBLOCK_RECORD_BYTES, SUPERBLOCK_TOTAL_BYTES, SUPERBLOCK_WRITE_QUORUM, SuperblockRecord,
-    SuperblockStore,
+    CommitHint, RepairPlan, SUPERBLOCK_COPIES, SUPERBLOCK_OPEN_QUORUM,
+    SUPERBLOCK_OPEN_REPAIR_QUORUM, SUPERBLOCK_RECORD_BYTES, SUPERBLOCK_TOTAL_BYTES,
+    SUPERBLOCK_WRITE_QUORUM, SuperblockRecord, SuperblockStore,
 };
 pub use wal::{
     HEADER_SLOT_SIZE, PREPARE_PREFIX_SIZE, TwoRingWal, WalHeaderSlot, WalRecoveryReport,

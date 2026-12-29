@@ -31,7 +31,7 @@ use unanime_net::{
     DEFAULT_MAX_BODY_BYTES, DualLanePeerRouter, EnqueueOutcome, Lane, LaneLimits, WireEnvelope,
     WirePayload,
 };
-use unanime_storage::payload_digest_128;
+use unanime_storage::{CommitHint, payload_digest_128};
 
 use crate::fail_slow::{CANARY_BUCKETS, CanaryDecision, FailSlowCanary, FailSlowConfig};
 use crate::liveness::LivenessProvider;
@@ -43,6 +43,13 @@ pub const MAX_PENDING_SHADOW_PROBES: usize = 64;
 /// reserving headroom for `AppendReq` + `EntryMeta` + `body_len` framing (163..187 B) so every
 /// admitted proposal decodes cleanly under `DEFAULT_MAX_BODY_BYTES`.
 pub const MAX_PROPOSE_PAYLOAD_BYTES: usize = DEFAULT_MAX_BODY_BYTES - 512;
+
+/// Entries above the last durable commit hint at which the host must store a new one.
+const COMMIT_HINT_INTERVAL: u64 = 32;
+
+/// Client entries are refused once this many entries sit above the last durable commit hint.
+/// The rest of the log window stays free for the entries that new leaders must write.
+const MAX_UNHINTED_ENTRIES: u64 = 40;
 
 /// Fail-closed configuration validation error (rejects dangerous zero/degenerate defaults).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -220,6 +227,8 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     control_evicted_count: u64,
     /// WAL persistence items withheld until `state.persisted.term >= entry.term`.
     deferred_wal_persists: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
+    /// Index of the last durable commit hint, or `None` if the host does not store hints.
+    durable_hint: Option<LogIndex>,
     /// Accumulated sans-IO ready work waiting for `take_ready()`.
     ready: ReadyWork,
 }
@@ -316,8 +325,119 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             pending_probes: BTreeMap::new(),
             control_evicted_count: 0,
             deferred_wal_persists: Vec::new(),
+            durable_hint: None,
             ready: ReadyWork::default(),
         })
+    }
+
+    /// Turns on commit hints, starting from the one stored beside the superblock record that
+    /// this replica was opened with. Call it once, right after [`Self::open`].
+    ///
+    /// Without hints, a restarted replica knows only that its snapshot was committed, so each
+    /// new leader must add an entry before anything can be compacted. Enough restarts then
+    /// fill the log window for good. With hints, the replica applies and compacts up to the
+    /// hint on its own. In return, the host must:
+    /// - pass [`Self::commit_hint`] to every `SuperblockStore::commit_update_with_hint`;
+    /// - store [`Self::commit_hint_due`] whenever it returns one, then call
+    ///   [`Self::commit_hint_persisted`]. Client writes are refused while it is overdue.
+    ///
+    /// A hint that does not match the recovered log is ignored.
+    pub fn enable_commit_hints(&mut self, stored: Option<CommitHint>) {
+        let mut durable = 0;
+        if let Some(hint) = stored.filter(|hint| self.log_confirms(hint)) {
+            let volatile = &mut self.state.volatile;
+            volatile.commit_index = volatile.commit_index.max(hint.index);
+            volatile.known_leader_commit = volatile.known_leader_commit.max(hint.index);
+            self.last_leader_commit = self.last_leader_commit.max(hint.index);
+            durable = hint.index;
+        }
+        self.durable_hint = Some(durable);
+    }
+
+    fn log_confirms(&self, hint: &CommitHint) -> bool {
+        let log = &self.state.persisted.log;
+        hint.learned_in_term <= self.state.persisted.term
+            && hint.index > log.anchor.index
+            && !log.has_faulty_upto(log.last_index())
+            && log.term_of(hint.index) == Some(hint.term)
+            && log.hash_of(hint.index) == Some(hint.entry_hash)
+            // A replica that was removed and added again must learn that from a leader.
+            && log
+                .membership_at(hint.index)
+                .all_members()
+                .contains(self.state.cfg.self_id)
+    }
+
+    /// Commit hint to store with a superblock record of term `record_term`, if there is a newer
+    /// one than the last. It costs nothing extra on a write that happens anyway.
+    pub fn commit_hint(&self, record_term: Term) -> Option<CommitHint> {
+        let durable = self.durable_hint?;
+        let volatile = &self.state.volatile;
+        let log = &self.state.persisted.log;
+        // The kernel applies only entries that are committed, durable and undamaged.
+        let index = volatile.applied_index;
+        if index <= durable.max(log.anchor.index)
+            || volatile.staged_term > record_term
+            || volatile.halted.is_some()
+            || self.latch.is_removed()
+        {
+            return None;
+        }
+        Some(CommitHint {
+            index,
+            term: log.term_of(index)?,
+            entry_hash: log.hash_of(index)?,
+            learned_in_term: volatile.staged_term,
+        })
+    }
+
+    /// Commit hint that the host must store now, in a superblock update of its own if no other
+    /// is pending. Persist the `HardState` of the current term first.
+    pub fn commit_hint_due(&self) -> Option<CommitHint> {
+        let hint = self.commit_hint(self.state.persisted.term)?;
+        (self.unhinted_entries() >= COMMIT_HINT_INTERVAL).then_some(hint)
+    }
+
+    /// Reports that `hint` is durable in the superblock.
+    pub fn commit_hint_persisted(&mut self, hint: CommitHint) {
+        if let Some(durable) = &mut self.durable_hint {
+            *durable = hint.index.max(*durable);
+        }
+    }
+
+    /// Entries that a restart could not prove committed without a leader.
+    fn unhinted_entries(&self) -> u64 {
+        let last = self.state.volatile.vol_log.last_index();
+        last.saturating_sub(self.hint_floor())
+    }
+
+    fn hint_floor(&self) -> LogIndex {
+        let anchor = self.state.persisted.log.anchor.index;
+        self.durable_hint.unwrap_or(0).max(anchor)
+    }
+
+    /// True if this leader must store a commit hint before it adds another entry. The first
+    /// entry of its term is exempt, because nothing can be committed without it.
+    fn waits_for_commit_hint(&self) -> bool {
+        self.durable_hint.is_some()
+            && self.state.volatile.role == Role::Leader
+            && self.unhinted_entries() >= MAX_UNHINTED_ENTRIES
+            && self.state.volatile.vol_log.last_term() == self.state.volatile.staged_term
+    }
+
+    /// True if this follower must store a commit hint before it accepts entry `index`.
+    ///
+    /// It waits only if there is something to store, now or once the entries before `index`
+    /// are durable. Otherwise the wait might never end: the leader may need `index` to commit.
+    fn append_waits_for_commit_hint(&self, index: LogIndex) -> bool {
+        let floor = self.hint_floor();
+        let volatile = &self.state.volatile;
+        let earlier_write_unfinished =
+            self.state.persisted.log.last_index().saturating_add(1) < index;
+        self.durable_hint.is_some()
+            && index.saturating_sub(floor) > MAX_UNHINTED_ENTRIES
+            && volatile.known_leader_commit > floor
+            && (volatile.applied_index > floor || earlier_write_unfinished)
     }
 
     /// Count of inbound wire frames dropped for length/digest mismatch.
@@ -374,6 +494,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
 
     /// Completes a host-driven local compaction once the snapshot and `SuperblockRecord`
     /// covering `anchor_index` are durable on disk.
+    ///
+    /// Writes may go on between `build_local_snapshot_anchor` and this call, so another thread
+    /// can do the disk work. Trim the WAL only after this call. The `background_compaction`
+    /// example shows how.
     ///
     /// Refuses compaction strictly above `applied_index` or at/below the current anchor.
     pub fn complete_local_compaction(
@@ -532,7 +656,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             return None;
         }
         // D-38: Reject payloads exceeding wire frame body cap minus consensus framing overhead!
-        if payload.len() > MAX_PROPOSE_PAYLOAD_BYTES {
+        if payload.len() > MAX_PROPOSE_PAYLOAD_BYTES || self.waits_for_commit_hint() {
             self.ready
                 .rejected_proposals
                 .push((client_id, seq_no, ProposeError::Backpressure));
@@ -587,8 +711,27 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     ///
     /// A newly elected leader can propose a no-op entry to commit prior-term
     /// entries and establish a current-term lease without waiting for a client
-    /// write. Rejections are reported in [`ReadyWork::rejected_proposals`].
+    /// write. It should do so after every election: replicas that later lose WAL headers
+    /// need an entry from their current term to repair them from each other.
+    /// Rejections are reported in [`ReadyWork::rejected_proposals`].
     pub fn propose_noop(&mut self, now: ClockInterval) -> Option<LogIndex> {
+        self.propose_control(EntryKind::NoOp, now)
+    }
+
+    /// Ends this leader's read lease ahead of a planned handover and returns the
+    /// tentative log index of the `EndLease` entry if admitted.
+    ///
+    /// From this call on, this replica serves no local reads and accepts no proposals
+    /// in its current term. After the entry commits, call [`Self::request_takeover`]:
+    /// the successor can then commit without waiting for the old lease to expire.
+    ///
+    /// Use this only when every replica runs a version that has this method. With bounded
+    /// clocks, an older replica that leads after the handover can serve stale reads.
+    pub fn propose_end_lease(&mut self, now: ClockInterval) -> Option<LogIndex> {
+        self.propose_control(EntryKind::EndLease, now)
+    }
+
+    fn propose_control(&mut self, kind: EntryKind, now: ClockInterval) -> Option<LogIndex> {
         if self.state.volatile.halted.is_some() {
             return None;
         }
@@ -596,6 +739,12 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             self.ready
                 .rejected_proposals
                 .push((0, 0, ProposeError::Removed));
+            return None;
+        }
+        if kind == EntryKind::NoOp && self.waits_for_commit_hint() {
+            self.ready
+                .rejected_proposals
+                .push((0, 0, ProposeError::Backpressure));
             return None;
         }
         let prev_last = self.state.volatile.vol_log.last_index();
@@ -611,7 +760,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             key_hint: 0,
             payload_digest: 0,
             payload_bytes: 0,
-            kind: EntryKind::NoOp,
+            kind,
             now,
         });
 
@@ -757,18 +906,18 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             return;
         }
         match env.payload {
-            WirePayload::Consensus { msg, body } => {
+            WirePayload::Consensus { mut msg, body } => {
                 // Verify inbound AppendReq / CtrlRepairResp payload length + 128-bit digest!
                 let mut newly_staged: Option<(LogIndex, Digest)> = None;
                 let mut append_commit_hint: Option<(Term, LogIndex)> = None;
-                match msg {
+                match &mut msg {
                     NetMsg::AppendReq {
                         term,
                         entry,
                         leader_commit,
                         ..
                     } => {
-                        if let Some(e) = entry {
+                        if let Some(e) = *entry {
                             let len_ok = body.len() == (e.payload_bytes as usize);
                             let digest_ok =
                                 body.is_empty() || payload_digest_128(&body) == e.payload_digest;
@@ -777,7 +926,11 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                                     self.rejected_corrupt_wire_frames.saturating_add(1);
                                 return;
                             }
-                            if !body.is_empty() {
+                            if self.append_waits_for_commit_hint(e.index) {
+                                // Take the rest as a heartbeat, as if the entry had been lost
+                                // on the way. The leader sends it again.
+                                *entry = None;
+                            } else if !body.is_empty() {
                                 // S5-P0-8: Key by `(index, payload_digest)` so a delayed term-1
                                 // frame NEVER overwrites a newer term-2 body at the same index!
                                 let key = (e.index, e.payload_digest);
@@ -787,7 +940,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                                 }
                             }
                         }
-                        append_commit_hint = Some((term, leader_commit));
+                        append_commit_hint = Some((*term, *leader_commit));
                     }
                     NetMsg::CtrlRepairResp {
                         status: unanime_kernel::CtrlSlotStatus::Present(e),

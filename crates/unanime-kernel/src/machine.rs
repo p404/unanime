@@ -1120,7 +1120,9 @@ pub fn authorize_read(state: &NodeState, key: KeyId, now: ClockInterval) -> Read
                 Some(commit_entry) if matches!(commit_entry.kind, EntryKind::EndLease) => {
                     return ReadAuth::NoLease;
                 }
-                _ => {}
+                Some(_) => {}
+                // The entry was compacted, so it may have been an `EndLease`.
+                None => return ReadAuth::NoLease,
             }
             // Inherited lease: check limbo region (commit_index, last_prior_term_index]
             #[cfg(feature = "fault-injection")]
@@ -1255,6 +1257,12 @@ pub fn step(state: &mut NodeState, input: Input) -> StepEffects {
                     reason: ProposeError::InvalidMembership,
                 });
             } else {
+                // `EndLease` ends the lease for every key, and hint 0 means "all keys".
+                let key_hint = if matches!(kind, EntryKind::EndLease) {
+                    0
+                } else {
+                    key_hint
+                };
                 handle_propose(
                     state,
                     client_id,
@@ -1923,12 +1931,11 @@ fn drop_pending_append_acks_from(state: &mut NodeState, corrupt_index: LogIndex)
 }
 
 /// Computes the minimum responder term strictly required for a CTRL NACK at `index`
-/// to prove `index` uncommitted (accounts for intact higher-index suffix terms and
-/// unbounded lost-header slots).
+/// to prove `index` uncommitted (accounts for higher-index suffix terms and lost headers).
 /**
  * @cc [owner:p404,label:safety] ctrl-nack-term-epoch-monotonicity
  * `ctrl_query_min_term` computes the maximum known entry term across both `persisted.log` and
- * `vol_log` at or above `index` (falling back to `staged_term` on unbounded lost headers).
+ * `vol_log` at or above `index`, or `staged_term` if any of those slots has a lost header.
  * Whenever this floor increases, accumulated `ctrl_query.nack_peers` must be cleared so stale
  * lower-epoch NACKs can never combine with later NACKs to truncate committed entries.
  */
@@ -1954,6 +1961,43 @@ fn ctrl_query_min_term(state: &NodeState, index: LogIndex) -> Term {
     } else {
         max_t
     }
+}
+
+/// Decides whether a peer's copy `e` may fill a slot whose own term and hash were lost.
+/**
+ * @cc [owner:p404,label:safety] ctrl-lost-header-repair
+ * A slot with an unknown header may be repaired from a single peer only if the entry's own hash
+ * verifies and the entry is certainly in the log of the leader of `persisted.term`: it has that
+ * term, or known slots after it link it by hash to an entry that does.
+ *
+ * Why this is safe: a term has one leader, and that leader never changes an entry it holds. This
+ * replica holds no entry from a later term. So the slot held either this same entry, or an older
+ * one that the leader lacked when it was elected, which therefore never committed.
+ *
+ * Nothing weaker is enough. The next slot alone may be stale after a lost write, and peers that
+ * agree may all report an entry that was replaced after this replica acknowledged the new one.
+ */
+#[allow(rustdoc::broken_intra_doc_links)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires state.persisted.log.spec_wf(),
+))]
+fn can_fill_lost_header(state: &NodeState, e: EntryMeta) -> bool {
+    let own_hash = EntryMeta::compute_full_hash(
+        e.index,
+        e.term,
+        e.parent_hash,
+        e.payload_digest,
+        e.payload_bytes,
+        e.ts,
+        e.key_hint,
+        e.client_id,
+        e.seq_no,
+        e.kind,
+    );
+    if e.entry_hash != own_hash {
+        return false;
+    }
+    state.persisted.log.leads_to_term(e, state.persisted.term)
 }
 
 /// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
@@ -3551,7 +3595,11 @@ pub(crate) fn handle_tick(
                     }
                     id += 1;
                 }
-                if membership.is_quorum(alive) {
+                let handover_expired = bool_and(
+                    state.volatile.end_lease_proposed_term == state.volatile.staged_term,
+                    now.earliest >= state.volatile.election_deadline_tick,
+                );
+                if bool_and(membership.is_quorum(alive), !handover_expired) {
                     state.volatile.last_quorum_ack_tick = now.earliest;
                     state.volatile.last_leader_contact_tick = now.earliest;
                     #[cfg(verus_keep_ghost)]
@@ -4183,6 +4231,9 @@ pub(crate) fn handle_propose(
     // blocks further proposals in the same term before EndLease even replicates!
     if matches!(kind, EntryKind::EndLease) {
         state.volatile.end_lease_proposed_term = state.volatile.staged_term;
+        // The handover must finish within one election timeout. `handle_tick` steps this
+        // leader down at the deadline, or it would keep leading a group that cannot write.
+        state.volatile.election_deadline_tick = now.earliest.saturating_add(state.cfg.detect_ticks);
     }
 
     // NC6 mutant (`etcd#12257`): advance leader self-match BEFORE local WAL PersistAck
@@ -7807,13 +7858,15 @@ pub(crate) fn handle_net_recv(
                     if e.index != index || e.term == 0 {
                         return;
                     }
-                    // Bug 1 & D-7b: NEVER let CTRL repair a faulty slot without known term and
-                    // entry_hash (lost-header placeholder `(0, 0)`); only a leader `AppendReq` or
-                    // `InstallSnapshot` may repair an unknown-header slot! Also check the ENTRY's
-                    // own term and hash against the known header, never the sender's current term.
+                    // Bug 1 & D-7b: a slot whose own header is lost (placeholder `(0, 0)`) accepts
+                    // a peer's copy only under `can_fill_lost_header`. Otherwise it waits for a
+                    // leader `AppendReq` or `InstallSnapshot`. For a known header, check the
+                    // ENTRY's own term and hash, never the sender's current term.
                     match state.persisted.log.get(index) {
                         Some(existing) if existing.term == 0 || existing.entry_hash == 0 => {
-                            return;
+                            if !can_fill_lost_header(state, e) {
+                                return;
+                            }
                         }
                         Some(existing)
                             if e.term != existing.term || e.entry_hash != existing.entry_hash =>
@@ -7846,7 +7899,7 @@ pub(crate) fn handle_net_recv(
                 CtrlSlotStatus::Nack => {
                     // Bug 2 + P0-1 (3-node AND 5/7-node safe): Require `nack.term > min_term`,
                     // where `min_term` is the highest entry term at or above `index` (or
-                    // `staged_term` if the tail has an unbounded lost-header slot). Whenever
+                    // `staged_term` if any of those slots has a lost header). Whenever
                     // `min_term` advances above the query's stored floor, clear previously
                     // accumulated NACKs so stale lower-floor NACKs can never complete a quorum!
                     let min_term = ctrl_query_min_term(state, index);
@@ -9292,11 +9345,17 @@ fn can_commit_under_lease_guard(state: &NodeState, now: ClockInterval) -> bool {
         return true;
     }
     let cur_term = state.volatile.staged_term;
-    // Planned EndLease handover skips deferral wait
-    if state.volatile.end_lease_committed_term.saturating_add(1) == cur_term
-        && state.volatile.end_lease_committed_term > 0
-    {
-        return true;
+    // Planned handover: skip the wait when the newest prior-term entry belongs to the term
+    // whose `EndLease` committed. That leader stopped serving reads when it proposed the
+    // entry, and waited out every older lease before committing it. An entry from any later
+    // term means another leader may hold a lease, so the wait applies.
+    let ended_term = state.volatile.end_lease_committed_term;
+    if ended_term > 0 {
+        let newest_prior = state.volatile.vol_log.last_prior_term_index(cur_term);
+        let newest_prior_term = state.volatile.vol_log.term_of(newest_prior).unwrap_or(0);
+        if newest_prior_term == ended_term {
+            return true;
+        }
     }
     match state.cfg.clock_mode {
         ClockMode::BoundedUncertainty => {
