@@ -80,6 +80,9 @@ All notable changes to Unanime are documented in this file.
   alone that it can share with an intact one.
 - **The mark for a damaged slot no longer replaces a newer header.** The mark could make the
   slot look older than a truncation, and a replaced entry could come back.
+- **An interrupted batch of repairs no longer erases later entries.** If the disk lost the
+  mark for a damaged slot and power failed before the repair was stored, recovery took the
+  intact entries above that slot for an unfinished append.
 - **Writes staged before one sync now see each other.** When a host staged an entry a second
   time, or went back to an older one, the WAL compared it with the entries on disk instead
   of the staged ones. It could remove newer staged entries or keep stale ones.

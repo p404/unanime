@@ -259,3 +259,55 @@ fn repair_over_another_damaged_slot_does_not_forget_it() {
         assert_eq!(report.faulty_indices, [6]);
     }
 }
+
+/// Header 2 is damaged, and the headers of 3 and 4 were lost. The repairs share one sync, and the
+/// new frame of 4 goes over the only frame of 3. The mark that records this is lost, and so is the
+/// new frame of 3. Nothing leads to slot 4 then, but both of its frames are intact.
+#[test]
+fn lost_mark_in_a_batch_of_repairs_does_not_forget_the_next_entry() {
+    let mut log = Vec::new();
+    write(&mut new_wal(4096), &mut log, 1..=1, 1);
+    let frame = PREPARE_PREFIX_SIZE + log[0].1.len() + 4;
+    let mut wal = new_wal(4 * frame + 100);
+    write(&mut wal, &mut log, 1..=4, 1);
+    wal.recycle_upto(1).unwrap();
+    let anchor = anchor_at(log[0].0);
+    let mut damaged = header(&wal, 2);
+    damaged[40] ^= 0xFF;
+    set_header(&mut wal, 2, &damaged);
+    set_header(&mut wal, 3, &[0; HEADER_SLOT_SIZE]);
+    set_header(&mut wal, 4, &[0; HEADER_SLOT_SIZE]);
+    let (mut wal, report) = restart_from(&wal, anchor);
+    assert_eq!(report.faulty_indices, [2, 3, 4]);
+
+    let unmarked = header(&wal, 3);
+    let mut offsets = Vec::new();
+    let mut second_frame = vec![0; frame];
+    let read = wal
+        .prepares_device()
+        .read_at(frame as u64, &mut second_frame);
+    read.unwrap();
+    for (meta, payload) in &log[1..] {
+        offsets.push(wal.stage_repair(*meta, payload).unwrap());
+    }
+    assert_eq!(offsets, [0, frame as u64, 2 * frame as u64]);
+    assert_ne!(header(&wal, 3), unmarked, "slot 3 is marked first");
+    wal.sync_both_rings().unwrap();
+    set_header(&mut wal, 2, &damaged);
+    set_header(&mut wal, 3, &unmarked);
+    set_header(&mut wal, 4, &[0; HEADER_SLOT_SIZE]);
+    let prepares = wal.prepares_device_mut();
+    prepares.write_at(frame as u64, &second_frame).unwrap();
+    prepares.sync_data().unwrap();
+
+    let (mut wal, report) = restart_from(&wal, anchor);
+    assert_eq!(report.log.last_index(), 4, "entry 4 was acknowledged");
+    assert_eq!(report.faulty_indices, [2, 3, 4]);
+    for (meta, payload) in &log[1..] {
+        wal.repair_slot(*meta, payload).unwrap();
+    }
+    let report = restart_from(&wal, anchor).1;
+    assert!(report.faulty_indices.is_empty());
+    assert_eq!(report.log.last_index(), 4);
+    assert_eq!(report.log.hash_of(4), Some(log[3].0.entry_hash));
+}

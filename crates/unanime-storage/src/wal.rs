@@ -2099,6 +2099,9 @@ impl PrepareCatalog {
         }
         // Entry hashes that the slot before can have. Zero stands for an unknown one.
         let mut hashes = vec![anchor.entry_hash];
+        // The newest prepare up to the current slot that replaced nothing. Appends go up, so if a
+        // later slot has an older prepare, this one is a repair, and recovery kept the older one.
+        let mut newest_repair = WriteStamp::default();
         for &(index, scan) in headers {
             let mut next = Vec::new();
             let has_header = match scan {
@@ -2113,8 +2116,12 @@ impl PrepareCatalog {
                 HeaderScan::Blank | HeaderScan::PriorWrap | HeaderScan::Truncated(_) => false,
             };
             if let Some(prepares) = self.by_index.get_mut(&index) {
+                for p in prepares.iter().filter(|p| p.conflict.sequence == 0) {
+                    newest_repair = newest_repair.max(p.stamp);
+                }
                 prepares.retain(|p| {
                     let keep = !p.stamp.is_after(newest_header)
+                        || newest_repair.is_after(p.stamp)
                         || hashes.contains(&0)
                         || hashes.contains(&p.meta.parent_hash);
                     if keep {
