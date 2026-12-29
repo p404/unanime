@@ -180,11 +180,13 @@ VolatileState (reconstructed by `crash_recover`):
   - *Mode B (`LocalMonotonic`):* every prior-term entry's local timestamp has
     aged past `lease_delta + drift_epsilon` (on `crash_recover`, all recovered
     entries are conservatively stamped with `boot_now.latest`).
-  - *Planned handover:* the wait is skipped if an `EndLease` entry is committed and
-    no later term before `T` wrote to the log. A leader that proposed `EndLease`
-    steps down after `detect_ticks` if no replica takes over. Hosts may propose
-    `EndLease` only when every replica runs a version with the next rule; 0.1.4 and
-    earlier can serve a stale inherited read after the handover.
+  - *Planned handover:* the wait is skipped if the new leader knows that an
+    `EndLease` entry is committed and no later term before `T` wrote to the log. The
+    old leader sends its commit index just before `TakeoverHandoff`, so that the
+    target knows. A leader that proposed `EndLease` steps down after `detect_ticks`
+    if no replica takes over. Hosts may propose `EndLease` only when every replica
+    runs a version with the next rule; 0.1.4 and earlier can serve a stale inherited
+    read after the handover.
 - **0-RTT read authorization (`authorize_read`):**
   - Returns `ReadAuth::NoLease` unless `role == Leader`, not halted or removed,
     `persisted.term == staged_term`, `commit_index > 0`, and no `EndLease` was

@@ -9634,7 +9634,7 @@ def machine.drop_pending_election_sends
     }
 
 /-- [unanime_kernel::machine::handle_local_corrupt_slot]:
-    Source: 'src/machine.rs', lines 9257:0-9322:1 -/
+    Source: 'src/machine.rs', lines 9277:0-9342:1 -/
 def machine.handle_local_corrupt_slot
   (state : machine.NodeState) (index : Std.U64) (is_proven_torn_tail : Bool)
   (out : messages.StepEffects) :
@@ -9757,7 +9757,7 @@ def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
   ok self.len
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop body 0:
-    Source: 'src/machine.rs', lines 9871:4-9925:5 -/
+    Source: 'src/machine.rs', lines 9891:4-9945:5 -/
 @[rust_loop_body]
 def machine.drain_committed_applies_loop.body
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (target : Std.U64)
@@ -9808,7 +9808,7 @@ def machine.drain_committed_applies_loop.body
   else ok (done (i, i1, dr, out))
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop 0:
-    Source: 'src/machine.rs', lines 9871:4-9925:5 -/
+    Source: 'src/machine.rs', lines 9891:4-9945:5 -/
 @[rust_loop]
 def machine.drain_committed_applies_loop
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (i : Std.U64)
@@ -9822,7 +9822,7 @@ def machine.drain_committed_applies_loop
     (i, i1, dr, out)
 
 /-- [unanime_kernel::machine::drain_committed_applies]:
-    Source: 'src/machine.rs', lines 9818:0-9958:1 -/
+    Source: 'src/machine.rs', lines 9838:0-9978:1 -/
 def machine.drain_committed_applies
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -10100,7 +10100,7 @@ def types.NodeSet.remove
   else ok self
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 9759:4-9769:5 -/
+    Source: 'src/machine.rs', lines 9779:4-9789:5 -/
 @[rust_loop_body]
 def machine.update_departure_notices_loop.body
   (members : types.NodeSet) (departed : types.NodeSet) (index : Std.U64)
@@ -10156,7 +10156,7 @@ def machine.update_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 9759:4-9769:5 -/
+    Source: 'src/machine.rs', lines 9779:4-9789:5 -/
 @[rust_loop]
 def machine.update_departure_notices_loop
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10169,7 +10169,7 @@ def machine.update_departure_notices_loop
     (state, id)
 
 /-- [unanime_kernel::machine::update_departure_notices]:
-    Source: 'src/machine.rs', lines 9745:0-9770:1 -/
+    Source: 'src/machine.rs', lines 9765:0-9790:1 -/
 @[reducible]
 def machine.update_departure_notices
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10179,7 +10179,7 @@ def machine.update_departure_notices
   machine.update_departure_notices_loop state members departed index 1#u16
 
 /-- [unanime_kernel::machine::can_commit_under_lease_guard]:
-    Source: 'src/machine.rs', lines 9342:0-9379:1 -/
+    Source: 'src/machine.rs', lines 9362:0-9399:1 -/
 def machine.can_commit_under_lease_guard
   (state : machine.NodeState) (now : types.ClockInterval) : Result Bool := do
   if state.volatile.end_lease_committed_term > 0#u64
@@ -12243,7 +12243,7 @@ def machine.become_follower
     } now 0#u64
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 1:
-    Source: 'src/machine.rs', lines 9589:12-9607:13 -/
+    Source: 'src/machine.rs', lines 9609:12-9627:13 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12271,7 +12271,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   else ok (done replicated)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 1:
-    Source: 'src/machine.rs', lines 9589:12-9607:13 -/
+    Source: 'src/machine.rs', lines 9609:12-9627:13 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12285,7 +12285,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0
     (replicated, id)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 0:
-    Source: 'src/machine.rs', lines 9567:4-9613:5 -/
+    Source: 'src/machine.rs', lines 9587:4-9633:5 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0.body
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12313,7 +12313,7 @@ def machine.try_advance_commit_and_apply_inner_loop0.body
   else ok (done candidate_commit)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 0:
-    Source: 'src/machine.rs', lines 9567:4-9613:5 -/
+    Source: 'src/machine.rs', lines 9587:4-9633:5 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12328,7 +12328,7 @@ def machine.try_advance_commit_and_apply_inner_loop0
     (candidate_commit, idx)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 2:
-    Source: 'src/machine.rs', lines 9656:8-9684:9 -/
+    Source: 'src/machine.rs', lines 9676:8-9704:9 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop1.body
   (candidate_commit : Std.U64) (state : machine.NodeState)
@@ -12374,7 +12374,7 @@ def machine.try_advance_commit_and_apply_inner_loop1.body
   else ok (done (state, pending_leave))
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 2:
-    Source: 'src/machine.rs', lines 9656:8-9684:9 -/
+    Source: 'src/machine.rs', lines 9676:8-9704:9 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop1
   (state : machine.NodeState) (candidate_commit : Std.U64)
@@ -12388,7 +12388,7 @@ def machine.try_advance_commit_and_apply_inner_loop1
     (state, pending_leave, scan)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]:
-    Source: 'src/machine.rs', lines 9524:0-9738:1 -/
+    Source: 'src/machine.rs', lines 9544:0-9758:1 -/
 def machine.try_advance_commit_and_apply_inner
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) (drain_applies : Bool) :
@@ -12493,7 +12493,7 @@ def machine.try_advance_commit_and_apply_inner
     else ok (state, out)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply]:
-    Source: 'src/machine.rs', lines 9450:0-9452:1 -/
+    Source: 'src/machine.rs', lines 9470:0-9472:1 -/
 def machine.try_advance_commit_and_apply
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -12502,7 +12502,7 @@ def machine.try_advance_commit_and_apply
   machine.try_advance_commit_and_apply_inner state now out true
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop body 0:
-    Source: 'src/machine.rs', lines 8248:4-8280:5 -/
+    Source: 'src/machine.rs', lines 8268:4-8300:5 -/
 @[rust_loop_body]
 def machine.find_persisted_divergence_loop.body
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12693,7 +12693,7 @@ def machine.find_persisted_divergence_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop 0:
-    Source: 'src/machine.rs', lines 8248:4-8280:5 -/
+    Source: 'src/machine.rs', lines 8268:4-8300:5 -/
 @[rust_loop]
 def machine.find_persisted_divergence_loop
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12710,7 +12710,7 @@ def machine.find_persisted_divergence_loop
     scan
 
 /-- [unanime_kernel::machine::find_persisted_divergence]:
-    Source: 'src/machine.rs', lines 8207:0-8282:1 -/
+    Source: 'src/machine.rs', lines 8227:0-8302:1 -/
 def machine.find_persisted_divergence
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (scan_limit : Std.U64) :
@@ -12726,7 +12726,7 @@ def machine.find_persisted_divergence
     pers_log.max_compacted_local_ts vol_log scan_limit scan
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 8540:4-8582:5 -/
+    Source: 'src/machine.rs', lines 8560:4-8602:5 -/
 @[rust_loop_body]
 def machine.sync_persisted_log_to_wal_loop.body
   (vol_log : log_window.LogWindow) (target : Std.U64)
@@ -12760,7 +12760,7 @@ def machine.sync_persisted_log_to_wal_loop.body
   else ok (done (pers_log, now))
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop 0:
-    Source: 'src/machine.rs', lines 8540:4-8582:5 -/
+    Source: 'src/machine.rs', lines 8560:4-8602:5 -/
 @[rust_loop]
 def machine.sync_persisted_log_to_wal_loop
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
@@ -12775,7 +12775,7 @@ def machine.sync_persisted_log_to_wal_loop
     (pers_log, now, idx, sync_ok)
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]:
-    Source: 'src/machine.rs', lines 8419:0-8598:1 -/
+    Source: 'src/machine.rs', lines 8439:0-8618:1 -/
 def machine.sync_persisted_log_to_wal
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (durable_index : Std.U64) (now : types.ClockInterval) :
@@ -12980,7 +12980,7 @@ def machine.flush_pending_sends_after_wal
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_wal]:
-    Source: 'src/machine.rs', lines 8750:0-8852:1 -/
+    Source: 'src/machine.rs', lines 8770:0-8872:1 -/
 def machine.handle_persist_ack_wal
   (state : machine.NodeState) (persist_id : Std.U64) (durable_index : Std.U64)
   (durable_term : Std.U64) (now : types.ClockInterval)
@@ -13695,7 +13695,7 @@ def machine.flush_pending_sends_after_hardstate
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_hardstate]:
-    Source: 'src/machine.rs', lines 8116:0-8182:1 -/
+    Source: 'src/machine.rs', lines 8136:0-8202:1 -/
 def machine.handle_persist_ack_hardstate
   (state : machine.NodeState) (persist_id : Std.U64) (term : Std.U64)
   (voted_for : Std.U16) (now : types.ClockInterval)
@@ -13791,7 +13791,7 @@ def machine.queue_pending_send
   else ok state
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 0:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop0.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13814,7 +13814,7 @@ def machine.handle_persist_ack_loop0.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 0:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop0
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13827,7 +13827,7 @@ def machine.handle_persist_ack_loop0
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 1:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop1.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13850,7 +13850,7 @@ def machine.handle_persist_ack_loop1.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 1:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop1
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13863,7 +13863,7 @@ def machine.handle_persist_ack_loop1
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 2:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop2.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13886,7 +13886,7 @@ def machine.handle_persist_ack_loop2.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 2:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop2
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13899,7 +13899,7 @@ def machine.handle_persist_ack_loop2
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 3:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop3.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13922,7 +13922,7 @@ def machine.handle_persist_ack_loop3.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 3:
-    Source: 'src/machine.rs', lines 9169:20-9175:21 -/
+    Source: 'src/machine.rs', lines 9189:20-9195:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop3
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13935,7 +13935,7 @@ def machine.handle_persist_ack_loop3
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]:
-    Source: 'src/machine.rs', lines 9079:0-9255:1 -/
+    Source: 'src/machine.rs', lines 9099:0-9275:1 -/
 def machine.handle_persist_ack
   (state : machine.NodeState) (persist_id : Std.U64)
   (kind : messages.PersistAckKind) (now : types.ClockInterval)
@@ -16207,7 +16207,7 @@ def types.NodeSet.Insts.CoreCmpPartialEqNodeSet.eq
   ok (self.bits = other.bits)
 
 /-- [unanime_kernel::machine::handle_net_append_resp]:
-    Source: 'src/machine.rs', lines 6806:0-6927:1 -/
+    Source: 'src/machine.rs', lines 6826:0-6947:1 -/
 def machine.handle_net_append_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (success : Bool) (match_idx : Std.U64) (conflict_idx : Std.U64)
@@ -16778,7 +16778,7 @@ def machine.find_pending_wal_write
   machine.find_pending_wal_write_loop state entry 0#usize
 
 /-- [unanime_kernel::machine::stage_follower_wal_persist_id]:
-    Source: 'src/machine.rs', lines 5281:0-5364:1 -/
+    Source: 'src/machine.rs', lines 5301:0-5384:1 -/
 def machine.stage_follower_wal_persist_id
   (state : machine.NodeState) (e : types.EntryMeta) (hs_pid : Std.U64)
   (was_matching_duplicate : Bool) (truncated_conflict : Bool)
@@ -16802,7 +16802,7 @@ def machine.stage_follower_wal_persist_id
   | some pid => ok (pid, state1, out)
 
 /-- [unanime_kernel::machine::handle_net_append_entry_stage_wal]:
-    Source: 'src/machine.rs', lines 5474:0-5637:1 -/
+    Source: 'src/machine.rs', lines 5494:0-5657:1 -/
 def machine.handle_net_append_entry_stage_wal
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (e : types.EntryMeta)
@@ -16883,7 +16883,7 @@ def machine.handle_net_append_entry_stage_wal
   else ok (state2, out1)
 
 /-- [unanime_kernel::machine::follower_headroom_blocks_append]:
-    Source: 'src/machine.rs', lines 4528:0-4595:1 -/
+    Source: 'src/machine.rs', lines 4548:0-4615:1 -/
 def machine.follower_headroom_blocks_append
   (log : log_window.LogWindow) (rpc_term : Std.U64) (leader_commit : Std.U64)
   (commit_index : Std.U64) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -17219,7 +17219,7 @@ def machine.follower_headroom_blocks_append
             else ok false
 
 /-- [unanime_kernel::machine::handle_net_append_entry]:
-    Source: 'src/machine.rs', lines 5865:0-6109:1 -/
+    Source: 'src/machine.rs', lines 5885:0-6129:1 -/
 def machine.handle_net_append_entry
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19108,7 +19108,7 @@ def machine.handle_net_append_entry
           else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_heartbeat]:
-    Source: 'src/machine.rs', lines 5135:0-5208:1 -/
+    Source: 'src/machine.rs', lines 5155:0-5228:1 -/
 def machine.handle_net_append_heartbeat
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19202,7 +19202,7 @@ def machine.handle_net_append_heartbeat
   else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_req]:
-    Source: 'src/machine.rs', lines 6438:0-6667:1 -/
+    Source: 'src/machine.rs', lines 6458:0-6687:1 -/
 def machine.handle_net_append_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19978,7 +19978,7 @@ def machine.advance_observed_clock
   else ok state
 
 /-- [unanime_kernel::machine::handle_net_vote_resp]:
-    Source: 'src/machine.rs', lines 4985:0-5037:1 -/
+    Source: 'src/machine.rs', lines 5005:0-5057:1 -/
 def machine.handle_net_vote_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (granted : Bool) (voter_clock : Std.U64) (now : types.ClockInterval)
@@ -20048,7 +20048,7 @@ def machine.can_grant_vote
        else ok false
 
 /-- [unanime_kernel::machine::handle_net_vote_req]:
-    Source: 'src/machine.rs', lines 4729:0-4842:1 -/
+    Source: 'src/machine.rs', lines 4749:0-4862:1 -/
 def machine.handle_net_vote_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (last_log_term : Std.U64) (last_log_idx : Std.U64) (force_transfer : Bool)
@@ -20366,7 +20366,7 @@ def machine.can_fill_lost_header
       state.persisted.term
 
 /-- [unanime_kernel::machine::handle_net_recv]:
-    Source: 'src/machine.rs', lines 7466:0-7989:1 -/
+    Source: 'src/machine.rs', lines 7486:0-8009:1 -/
 def machine.handle_net_recv
   (state : machine.NodeState) («from» : Std.U16) (msg : messages.NetMsg)
   (now : types.ClockInterval) (out : messages.StepEffects) :
@@ -36327,7 +36327,7 @@ def machine.handle_net_recv
         else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_takeover_handoff_request]:
-    Source: 'src/machine.rs', lines 4484:0-4504:1 -/
+    Source: 'src/machine.rs', lines 4484:0-4524:1 -/
 def machine.handle_takeover_handoff_request
   (state : machine.NodeState) (target : Std.U16) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -36353,12 +36353,32 @@ def machine.handle_takeover_handoff_request
         if peer.match_index < state.volatile.commit_index
         then ok (state, out)
         else
+          let o ←
+            log_window.LogWindow.term_of state.volatile.vol_log
+              state.volatile.commit_index
+          let o1 ←
+            log_window.LogWindow.hash_of state.volatile.vol_log
+              state.volatile.commit_index
+          let out1 ←
+            match o with
+            | none => ok out
+            | some prev_term =>
+              match o1 with
+              | none => ok out
+              | some prev_hash =>
+                do
+                let (_, out2) ←
+                  messages.StepEffects.push out (messages.Effect.NetSendControl
+                    target (messages.NetMsg.AppendReq
+                    state.volatile.staged_term state.volatile.commit_index
+                    prev_term prev_hash none state.volatile.commit_index))
+                ok out2
           let i2 ← log_window.LogWindow.last_index state.volatile.vol_log
-          let (_, out1) ←
-            messages.StepEffects.push out (messages.Effect.NetSendControl
+          let (_, out2) ←
+            messages.StepEffects.push out1 (messages.Effect.NetSendControl
               target (messages.NetMsg.TakeoverHandoff
               state.volatile.staged_term target i2))
-          ok (state, out1)
+          ok (state, out2)
       else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose_reconfig]:

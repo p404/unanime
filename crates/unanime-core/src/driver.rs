@@ -229,6 +229,8 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     deferred_wal_persists: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
     /// Index of the last durable commit hint, or `None` if the host does not store hints.
     durable_hint: Option<LogIndex>,
+    /// Term and target of a takeover requested after `propose_end_lease`.
+    pending_takeover: Option<(Term, NodeId)>,
     /// Accumulated sans-IO ready work waiting for `take_ready()`.
     ready: ReadyWork,
 }
@@ -326,6 +328,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             control_evicted_count: 0,
             deferred_wal_persists: Vec::new(),
             durable_hint: None,
+            pending_takeover: None,
             ready: ReadyWork::default(),
         })
     }
@@ -722,8 +725,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     /// tentative log index of the `EndLease` entry if admitted.
     ///
     /// From this call on, this replica serves no local reads and accepts no proposals
-    /// in its current term. After the entry commits, call [`Self::request_takeover`]:
-    /// the successor can then commit without waiting for the old lease to expire.
+    /// in its current term. Call [`Self::request_takeover`] next, without waiting for the
+    /// entry to commit: the successor can then commit without waiting for the old lease to
+    /// expire. If nobody takes over, this replica steps down after `detect_ticks`.
     ///
     /// Use this only when every replica runs a version that has this method. With bounded
     /// clocks, an older replica that leads after the handover can serve stale reads.
@@ -806,11 +810,37 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Requests a 1-message cooperative `TakeoverHandoff` to `target`.
+    ///
+    /// The request is ignored if this replica does not lead or `target` lacks a committed
+    /// entry. After [`Self::propose_end_lease`] it is kept instead: it goes out once the
+    /// `EndLease` entry commits and `target` has it, and again on every tick until this
+    /// replica no longer leads.
     pub fn request_takeover(&mut self, target: NodeId) {
         if self.latch.is_removed() {
             return;
         }
-        self.drive(Input::RequestTakeoverHandoff { target });
+        let v = &self.state.volatile;
+        if v.role == Role::Leader
+            && v.end_lease_proposed_term == v.staged_term
+            && target != self.state.cfg.self_id
+        {
+            self.pending_takeover = Some((v.staged_term, target));
+            self.send_pending_takeover();
+        } else {
+            self.drive(Input::RequestTakeoverHandoff { target });
+        }
+    }
+
+    fn send_pending_takeover(&mut self) {
+        let Some((term, target)) = self.pending_takeover else {
+            return;
+        };
+        let v = &self.state.volatile;
+        if v.role != Role::Leader || v.staged_term != term {
+            self.pending_takeover = None;
+        } else if v.end_lease_committed_term == term {
+            self.drive(Input::RequestTakeoverHandoff { target });
+        }
     }
 
     /// Advances logical time by one tick and evaluates safety-orthogonal fail-slow rotation.
@@ -819,6 +849,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             return CanaryDecision::Healthy;
         }
         self.drive(Input::Tick { now, retry_jitter });
+        self.send_pending_takeover();
         self.check_leader_change_reset(now_ms);
 
         if self.state.volatile.role == Role::Follower {
@@ -1191,6 +1222,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             _ => None,
         };
         let prev_persisted_last = self.state.persisted.log.last_index();
+        let prev_ended_term = self.state.volatile.end_lease_committed_term;
         let effects = step(&mut self.state, input);
         if let Some(anchor_index) = snapshot_ack_index
             && self.state.persisted.log.anchor.index >= anchor_index
@@ -1377,6 +1409,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         // Bound hot payload RAM by dropping superseded, truncated, or compacted entries
         // referenced by neither `vol_log` nor `persisted.log`.
         self.prune_unreferenced_hot_payloads();
+
+        if self.state.volatile.end_lease_committed_term != prev_ended_term {
+            self.send_pending_takeover();
+        }
     }
 
     fn prune_unreferenced_hot_payloads(&mut self) {

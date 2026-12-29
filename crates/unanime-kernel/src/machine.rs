@@ -4490,8 +4490,28 @@ fn handle_takeover_handoff_request(state: &mut NodeState, target: NodeId, out: &
         return;
     }
     let peer = state.volatile.peers[(target - 1) as usize];
-    if peer.match_index < state.volatile.commit_index {
+    let commit_index = state.volatile.commit_index;
+    if peer.match_index < commit_index {
         return;
+    }
+    // The target must know that an `EndLease` committed before it campaigns. Otherwise it waits
+    // out a lease that has already ended. Both messages use the control lane, so they stay in
+    // this order.
+    if let (Some(prev_term), Some(prev_hash)) = (
+        state.volatile.vol_log.term_of(commit_index),
+        state.volatile.vol_log.hash_of(commit_index),
+    ) {
+        out.push(Effect::NetSendControl {
+            to: target,
+            msg: NetMsg::AppendReq {
+                term: state.volatile.staged_term,
+                prev_idx: commit_index,
+                prev_term,
+                prev_hash,
+                entry: None,
+                leader_commit: commit_index,
+            },
+        });
     }
     out.push(Effect::NetSendControl {
         to: target,

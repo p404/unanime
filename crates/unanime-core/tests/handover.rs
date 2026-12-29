@@ -132,6 +132,82 @@ fn leader_that_compacted_end_lease_does_not_inherit_the_lease() {
     }
 }
 
+/// Ticks from the `EndLease` proposal until `to` commits a write. `wait_for_commit` asks for the
+/// takeover on the tick on which `from` commits the entry, and otherwise right away.
+fn hand_over_without_a_pause(
+    group: &mut Group,
+    from: NodeId,
+    to: NodeId,
+    wait_for_commit: bool,
+) -> Option<u64> {
+    let start = group.now;
+    let end = group.node(from).propose_end_lease(at(start)).unwrap();
+    while wait_for_commit && group.node(from).commit_index() < end {
+        group.run(1);
+    }
+    group.node(from).request_takeover(to);
+    let mut written = None;
+    while group.now < start + 3 * LEASE_TICKS {
+        group.run(1);
+        if group.node(to).role() != Role::Leader {
+            continue;
+        }
+        if written.is_none() && group.write() {
+            written = Some(group.node(to).kernel_state().volatile.vol_log.last_index());
+        }
+        if written.is_some_and(|index| group.node(to).commit_index() >= index) {
+            return Some(group.now - start);
+        }
+    }
+    None
+}
+
+#[test]
+fn takeover_without_a_pause_after_end_lease_is_fast() {
+    let mut slow = Vec::new();
+    for mode in [ClockMode::BoundedUncertainty, ClockMode::LocalMonotonic] {
+        for wait_for_commit in [true, false] {
+            for from in 1..=3 {
+                for to in (1..=3).filter(|&to| to != from) {
+                    let mut group = group_led_by(from, mode);
+                    let ticks = hand_over_without_a_pause(&mut group, from, to, wait_for_commit);
+                    if ticks.is_none_or(|ticks| ticks > LEASE_TICKS / 10) {
+                        slow.push((mode, wait_for_commit, from, to, ticks));
+                    }
+                }
+            }
+        }
+    }
+    assert!(slow.is_empty(), "waited or never finished: {slow:?}");
+}
+
+/// The takeover is not lost if the target misses the `EndLease` entry at first.
+#[test]
+fn takeover_waits_for_a_target_that_is_behind() {
+    let mut group = group_led_by(1, ClockMode::LocalMonotonic);
+    let absent = group.nodes[1].take();
+    let now = at(group.now);
+    let end = group.node(1).propose_end_lease(now).unwrap();
+    group.node(1).request_takeover(2);
+    group.run(5);
+    assert!(group.node(1).commit_index() >= end, "committed with 3");
+    assert_eq!(group.node(1).role(), Role::Leader);
+    group.nodes[1] = absent;
+    let back = group.now;
+    while group.node(2).role() != Role::Leader {
+        assert!(
+            group.now < back + 60,
+            "never took over: {:?}",
+            group.states()
+        );
+        group.run(1);
+    }
+    let first = group.node(2).commit_index();
+    assert!(group.write());
+    group.run(10);
+    assert!(group.node(2).commit_index() > first, "waited for the lease");
+}
+
 #[test]
 fn takeover_without_end_lease_still_waits() {
     let mut group = group_led_by(1, ClockMode::BoundedUncertainty);

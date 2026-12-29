@@ -10,7 +10,9 @@ All notable changes to Unanime are documented in this file.
   `commit_hint_persisted`, with `SuperblockStore::commit_hint` and
   `commit_update_with_hint`. They let a restarted replica apply and compact its log
   without a leader. Hosts must opt in; see the fix below.
-- `UnanimeReplica::propose_end_lease` starts a planned handover.
+- `UnanimeReplica::propose_end_lease` starts a planned handover. Call `request_takeover`
+  right after it: the driver sends the takeover when the `EndLease` entry has committed and
+  the target has it, and repeats it on every tick.
 - The `background_compaction` example stores checkpoints and the superblock on a second
   thread, so that writes do not wait for a compaction, and compares the two ways.
 
@@ -39,7 +41,8 @@ All notable changes to Unanime are documented in this file.
   next slot, which can be stale, so a committed entry could be dropped.
 - **Planned handovers skip the lease wait for every pair of replicas.** The check
   compared consecutive term numbers, but each replica owns every seventh term, so
-  most handovers waited for the full lease.
+  most handovers waited for the full lease. The old leader now also tells its successor
+  that the `EndLease` entry committed before it hands over.
 - **A handover that nobody takes over no longer blocks the group.** The old leader
   refused reads and writes forever. It now steps down after `detect_ticks`.
 - **No inherited reads after a compacted `EndLease`.** With bounded clocks, a new
