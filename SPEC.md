@@ -109,6 +109,10 @@ VolatileState (reconstructed by `crash_recover`):
 5. **WAL term ordering:** `Effect::PersistWalEntry` for an entry of term `T` is
    withheld inside both the kernel (`pending_wal_writes`) and `UnanimeReplica`
    until `PersistAckKind::HardState` confirms `persisted.term >= T`.
+6. **Replacing writes:** Before the host starts a WAL write that replaces older
+   entries, `begin_wal_write` removes those entries from `persisted.log`.
+   `UnanimeReplica::take_ready` calls it. The host runs WAL writes in the order it
+   took them, but it may give the replica other input before it acknowledges them.
 
 ---
 

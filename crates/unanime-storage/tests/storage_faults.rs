@@ -1836,6 +1836,15 @@ fn wal_d20_d21_d33_d34_term_monotonicity_unpinned_mismatch_tail_offset_and_tombs
         .unwrap();
     wal_d20.headers_device_mut().sync_data().unwrap();
 
+    // Recovery finishes the truncation on disk, so the cases below start from this copy.
+    let reopen_d20 = |wal: &TwoRingWal<FaultyMemDevice, FaultyMemDevice>| {
+        TwoRingWal::new(
+            wal.prepares_device().clone(),
+            wal.headers_device().clone(),
+            1,
+        )
+    };
+    let mut wal_unfinished = reopen_d20(&wal_d20);
     let rec_d20 = wal_d20.recover(anchor, 4, 200).unwrap();
     assert!(
         rec_d20.faulty_indices.is_empty(),
@@ -1848,14 +1857,15 @@ fn wal_d20_d21_d33_d34_term_monotonicity_unpinned_mismatch_tail_offset_and_tombs
     // slot 3's prepare frame STILL truncates stale pre-overwrite suffix cleanly (P1-3)!
     let h3_off = wal_d20.header_offset(3);
     let mut h3_raw = [0u8; HEADER_SLOT_SIZE];
-    wal_d20
+    wal_unfinished
         .headers_device()
         .read_at(h3_off, &mut h3_raw)
         .unwrap();
     let h3 = WalHeaderSlot::decode(&h3_raw).unwrap();
-    wal_d20
+    wal_unfinished
         .prepares_device_mut()
         .inject_bit_flip(h3.prepare_offset as usize + 4, 0xFF);
+    let mut wal_d20 = reopen_d20(&wal_unfinished);
     let rec_d20_none = wal_d20.recover(anchor, 4, 210).unwrap();
     assert!(rec_d20_none.faulty_indices.is_empty());
     assert_eq!(rec_d20_none.log.last_index(), 2);
@@ -1863,6 +1873,7 @@ fn wal_d20_d21_d33_d34_term_monotonicity_unpinned_mismatch_tail_offset_and_tombs
     // D-20 across a corrupt-header gap (`prev_hash_known == false`): corrupting slot 3's header
     // leaves `max_intact_term = 2`, so stale term-1 slot 4 STILL fails `term_ok` and becomes
     // unpinned `(0, 0)` (NEVER accepted as intact!).
+    let mut wal_d20 = wal_unfinished;
     wal_d20
         .headers_device_mut()
         .inject_bit_flip(h3_off as usize + 12, 0xFF);
@@ -4189,4 +4200,218 @@ fn stage5_wal_staged_ring1_before_ring2_live_pinning_and_conflict_fence() {
     assert_eq!(rec2.log.last_index(), 2);
     assert_eq!(rec2.payloads.get(&1), Some(&b1));
     assert_eq!(rec2.payloads.get(&2), Some(&b2));
+}
+
+/// Staged entries count as the suffix, although Ring 2 does not show them before the sync.
+#[test]
+fn wal_staged_entries_decide_what_a_later_staged_write_removes() {
+    let old_1 = make_entry(1, 1, 0, b"one");
+    let old_2 = make_entry(2, 1, old_1.entry_hash, b"old two");
+    let old_3 = make_entry(3, 1, old_2.entry_hash, b"old three");
+    let new_2 = make_entry(2, 2, old_1.entry_hash, b"new two");
+    let new_3 = make_entry(3, 2, new_2.entry_hash, b"new three");
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let anchor = PersistedState::bootstrap(voters).log.anchor;
+    // The last staged write is a repeat of new_2 or goes back to old_2.
+    for (last, body, expected) in [
+        (new_2, &b"new two"[..], vec![old_1, new_2, new_3]),
+        (old_2, &b"old two"[..], vec![old_1, old_2]),
+    ] {
+        let mut wal = TwoRingWal::new(
+            FaultyMemDevice::new(16 * 1024),
+            FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+            1,
+        );
+        for (entry, body) in [
+            (old_1, &b"one"[..]),
+            (old_2, &b"old two"[..]),
+            (old_3, &b"old three"[..]),
+        ] {
+            wal.append_and_sync(entry, body).unwrap();
+        }
+        wal.stage_append_with_truncate(new_2, b"new two", true)
+            .unwrap();
+        wal.stage_append_with_truncate(new_3, b"new three", true)
+            .unwrap();
+        wal.stage_append_with_truncate(last, body, true).unwrap();
+        wal.sync_both_rings().unwrap();
+        let after = wal.recover(anchor, 8, 100).unwrap();
+        let last = after.log.last_index();
+        let found: Vec<_> = (1..=last).filter_map(|i| after.log.get(i)).collect();
+        assert_eq!(found, expected);
+        assert!(after.faulty_indices.is_empty());
+    }
+}
+
+/// The frame of the first payload of `len` bytes for which it ends with the first byte of the
+/// frame magic. The next frame can then start in that byte, and this one still looks intact.
+fn frame_ending_like_the_next(index: u64, len: usize) -> (EntryMeta, Vec<u8>, Vec<u8>) {
+    (0..u64::MAX)
+        .find_map(|seed| {
+            let mut payload = seed.to_le_bytes().to_vec();
+            payload.resize(len, 0);
+            let entry = make_entry(index, 1, 0, &payload);
+            let mut wal = TwoRingWal::new(
+                FaultyMemDevice::new(1024),
+                FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+                1,
+            );
+            wal.append_and_sync(entry, &payload).unwrap();
+            let mut frame = vec![0; PREPARE_PREFIX_SIZE + len + 4];
+            wal.prepares_device().read_at(0, &mut frame).unwrap();
+            (frame.last() == Some(&b'U')).then_some((entry, payload, frame))
+        })
+        .unwrap()
+}
+
+#[test]
+fn wal_finds_a_frame_that_starts_in_the_last_byte_of_an_old_one() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let (e1, p1, old_frame) = frame_ending_like_the_next(1, 41);
+    let p2 = vec![2; 41];
+    let e2 = make_entry(2, 1, e1.entry_hash, &p2);
+    // The ring has room for two frames, so entry 3 goes to its start.
+    let ring = 2 * old_frame.len() + 20;
+    let mut wal = TwoRingWal::new(
+        FaultyMemDevice::new(ring),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    wal.append_and_sync(e1, &p1).unwrap();
+    wal.append_and_sync(e2, &p2).unwrap();
+    wal.recycle_upto(2).unwrap();
+    // Its frame is one byte shorter than the one of entry 1.
+    let p3 = vec![3; 40];
+    let e3 = make_entry(3, 1, e2.entry_hash, &p3);
+    let p4 = vec![4; 20];
+    let e4 = make_entry(4, 1, e3.entry_hash, &p4);
+    assert_eq!(wal.append_and_sync(e3, &p3).unwrap(), 0);
+    let start = wal.append_and_sync(e4, &p4).unwrap();
+    assert_eq!(start as usize, old_frame.len() - 1);
+
+    // The disk lost the frame write of slot 3 and the header write of slot 4.
+    let kept = &old_frame[..old_frame.len() - 1];
+    wal.prepares_device_mut().write_at(0, kept).unwrap();
+    let header_4 = wal.header_offset(4);
+    let blank = [0; HEADER_SLOT_SIZE];
+    wal.headers_device_mut().write_at(header_4, &blank).unwrap();
+    let mut anchor = PersistedState::bootstrap(voters).log.anchor;
+    anchor.index = 2;
+    anchor.term = 1;
+    anchor.entry_hash = e2.entry_hash;
+    anchor.parent_hash = e2.parent_hash;
+    let after = wal.recover(anchor, 8, 100).unwrap();
+    assert_eq!(after.log.last_index(), 4, "entry 4 was acknowledged");
+    assert!(after.faulty_indices.contains(&3));
+}
+
+#[test]
+fn wal_truncates_although_an_old_frame_shares_a_byte_with_a_kept_one() {
+    let (e9, p9, old_frame) = frame_ending_like_the_next(9, 41);
+    let mut wal = TwoRingWal::new(
+        FaultyMemDevice::new(4096),
+        FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
+        1,
+    );
+    let mut parent = 0;
+    for index in 1..=3 {
+        let payload = vec![index as u8; 40];
+        let entry = make_entry(index, 1, parent, &payload);
+        parent = entry.entry_hash;
+        wal.append_and_sync(entry, &payload).unwrap();
+    }
+    wal.recycle_upto(1).unwrap();
+    // A dead frame of slot 9 ends in the first byte of the frame of slot 2.
+    assert_eq!((e9.index, p9.len()), (9, 41));
+    wal.prepares_device_mut().write_at(0, &old_frame).unwrap();
+    wal.truncate_suffix_above(2).unwrap();
+    assert_eq!(wal.read_payload(2).unwrap(), Some(vec![2; 40]));
+    let mut start = [0; 8];
+    wal.prepares_device().read_at(0, &mut start).unwrap();
+    assert_ne!(&start, b"UNANPRP1", "the dead frame is erased");
+}
+
+/// Entry 4 ends in the first byte of an old frame of entry 3. Erasing that old frame must not
+/// damage it, also while its slot counts as damaged because its header was lost.
+#[test]
+fn wal_erases_old_frames_without_the_bytes_that_they_share() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let new_wal = |prepares: &[u8], headers: &[u8]| {
+        let device = |bytes: &[u8]| {
+            let mut device = FaultyMemDevice::new(bytes.len());
+            device.write_at(0, bytes).unwrap();
+            device.sync_data().unwrap();
+            device
+        };
+        TwoRingWal::new(device(prepares), device(headers), 1)
+    };
+    let disk = |wal: &TwoRingWal<FaultyMemDevice, FaultyMemDevice>| {
+        let (prepares, headers) = (wal.prepares_device(), wal.headers_device());
+        (
+            prepares.durable_slice().to_vec(),
+            headers.durable_slice().to_vec(),
+        )
+    };
+    // Finds a payload of entry 4 whose frame ends like the magic starts.
+    let shared = (0..=u16::MAX).find_map(|seed| {
+        let mut wal = new_wal(&[0; 16 * 1024], &[0; 16 * HEADER_SLOT_SIZE]);
+        let mut parent = 0;
+        let mut first = 0;
+        for (index, len) in [(1, 40), (2, 47), (3, 20), (4, 20)] {
+            let payload = vec![index as u8; len];
+            let entry = make_entry(index, 1, parent, &payload);
+            wal.append_and_sync(entry, &payload).unwrap();
+            parent = entry.entry_hash;
+            first = if index == 1 { parent } else { first };
+        }
+        let e2 = make_entry(2, 2, first, b"new two");
+        wal.append_and_sync(e2, b"new two").unwrap();
+        wal.recycle_upto(2).unwrap();
+        let e3 = make_entry(3, 2, e2.entry_hash, &[6; 24]);
+        wal.append_and_sync(e3, &[6; 24]).unwrap();
+        let (_, before_4) = disk(&wal);
+        let mut payload = vec![7; 64];
+        payload[..2].copy_from_slice(&seed.to_le_bytes());
+        let e4 = make_entry(4, 2, e3.entry_hash, &payload);
+        assert_eq!(wal.append_and_sync(e4, &payload).unwrap(), 180);
+        (disk(&wal).0[399..407] == *b"UNANPRP1").then_some((wal, e2, e4, before_4))
+    });
+    let (wal, e2, e4, before_4) = shared.unwrap();
+    let mut anchor = PersistedState::bootstrap(voters).log.anchor;
+    anchor.index = 2;
+    anchor.term = 2;
+    anchor.entry_hash = e2.entry_hash;
+    anchor.parent_hash = e2.parent_hash;
+
+    // Power loss before the header of entry 4. Recovery finds the entry and acknowledges it.
+    let mut wal = new_wal(&disk(&wal).0, &before_4);
+    let after = wal.recover(anchor, 8, 100).unwrap();
+    assert_eq!((after.log.last_index(), after.faulty_indices), (4, vec![]));
+    // Power loss before the header of entry 5. The headers of entries 3 and 4 have a fault each.
+    let (_, mut headers) = disk(&wal);
+    let e5 = make_entry(5, 2, e4.entry_hash, b"five");
+    wal.append_and_sync(e5, b"five").unwrap();
+    let (prepares, _) = disk(&wal);
+    let slot = |index| {
+        let start = wal.header_offset(index) as usize;
+        start..start + HEADER_SLOT_SIZE
+    };
+    headers[slot(3)][40] ^= 0xFF;
+    headers[slot(4)].copy_from_slice(&before_4[slot(4)]);
+    for truncate in [false, true] {
+        let mut wal = new_wal(&prepares, &headers);
+        let after = wal.recover(anchor, 8, 200).unwrap();
+        assert_eq!(after.faulty_indices.first(), Some(&3));
+        if truncate {
+            wal.truncate_suffix_above(4).unwrap();
+        }
+        let (prepares, headers) = disk(&wal);
+        let after = new_wal(&prepares, &headers)
+            .recover(anchor, 8, 300)
+            .unwrap();
+        assert!(
+            after.log.last_index() >= 4,
+            "truncate {truncate}: entry 4 is forgotten"
+        );
+    }
 }

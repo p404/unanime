@@ -152,8 +152,8 @@ fn damaged_legacy_prepare_stays_faulty_and_keeps_its_identity() {
 
 #[test]
 fn damaged_headerless_legacy_tail_next_to_a_live_frame_is_not_dropped() {
-    // Rewrite entry 1 directly after the tail, as a repair does, then lose the tail's
-    // header and damage its prepare. The tail was acknowledged, so it must be reported.
+    // Put a repaired entry 1 directly after the tail, then lose the tail's header and damage
+    // its prepare. The tail was acknowledged, so it must be reported.
     let mut wal = reopen(PREPARES, HEADERS);
     let report = wal.recover(anchor(), 0, 1_000).unwrap();
     let first = report.log.get(1).unwrap();
@@ -161,10 +161,15 @@ fn damaged_headerless_legacy_tail_next_to_a_live_frame_is_not_dropped() {
     wal.sync_both_rings().unwrap();
     let (mut p, mut h) = snapshot(&wal);
     let tail = header(HEADERS, 6);
-    assert_eq!(
-        header(&h, 1).prepare_offset,
-        tail.prepare_offset + u64::from(tail.prepare_len)
-    );
+    let end = tail.prepare_offset as usize + tail.prepare_len as usize;
+    let first = header(&h, 1);
+    let from = first.prepare_offset as usize;
+    p.copy_within(from..from + first.prepare_len as usize, end);
+    p[end + first.prepare_len as usize..].fill(0);
+    h[56..64].copy_from_slice(&(end as u64).to_le_bytes());
+    let crc = crc32c(&h[..HEADER_SLOT_SIZE - 4]);
+    h[HEADER_SLOT_SIZE - 4..HEADER_SLOT_SIZE].copy_from_slice(&crc.to_le_bytes());
+    assert_eq!(header(&h, 1).prepare_offset, end as u64);
     p[tail.prepare_offset as usize + 100] ^= 0xFF;
     h[5 * HEADER_SLOT_SIZE..6 * HEADER_SLOT_SIZE].fill(0);
     let report = reopen(&p, &h).recover(anchor(), 0, 2_000).unwrap();

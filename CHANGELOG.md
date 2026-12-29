@@ -58,10 +58,40 @@ All notable changes to Unanime are documented in this file.
   replicas at once on those versions halted the group with
   `CtrlUnrecoverableCorruption`. Recovery now reads both layouts.
 
-### Documentation
-- `ReadyWork` now requires hosts to acknowledge each WAL write before any other input.
-  Earlier versions need the same rule: without it, a term change during a write that
-  replaces older entries, followed by a restart, can lose a committed entry.
+- **A replaced entry no longer comes back during a WAL write.** The replica counted on the
+  old entries until the host acknowledged the write that replaced them. If the term
+  changed in that time, or a snapshot was acknowledged, it took entries for durable that
+  the disk had already lost, and a restart could lose a committed entry. The replica now
+  drops them when the host takes the write. Hosts of 0.1.4 and earlier must acknowledge
+  each WAL write before they give the replica any other input.
+- **A stale entry no longer hides damaged slots above it.** If a slot lost its header and
+  an old entry was left behind it, the next entry from the leader removed every slot
+  above, including slots that could hold acknowledged entries. Those slots now stay
+  damaged until the leader or a peer repairs them.
+- **WAL recovery no longer ends the log too early.** After a lost header write, recovery
+  could stop at an old header or an old truncation marker and forget intact, acknowledged
+  entries behind it. It now compares the write order recorded in both rings, and reports
+  what it cannot rebuild as damaged. With at most one fault per slot, it no longer forgets
+  an acknowledged entry.
+- **The WAL no longer overlooks a frame.** An old frame whose checksum ends with the first
+  bytes of the frame magic still looks intact when a new frame starts in those bytes.
+  Recovery then skipped the new frame and could forget its entry if its header was lost
+  too, and `truncate_suffix_above` could fail. Erasing an old frame also leaves the bytes
+  alone that it can share with an intact one.
+- **The mark for a damaged slot no longer replaces a newer header.** The mark could make the
+  slot look older than a truncation, and a replaced entry could come back.
+- **Writes staged before one sync now see each other.** When a host staged an entry a second
+  time, or went back to an older one, the WAL compared it with the entries on disk instead
+  of the staged ones. It could remove newer staged entries or keep stale ones.
+- **Recovery cleans up after a power loss in the middle of a write.** It finishes an
+  interrupted truncation and erases appends that never finished. Before, their remains
+  could return after later writes and show up as damaged slots. A torn write that
+  replaces entries can still leave a damaged slot, which a peer repairs.
+
+### Changed
+- Hosts that call `unanime_kernel::step` themselves must call the new `begin_wal_write`
+  before they start the write of a `PersistWalEntry` effect. `UnanimeReplica` does this in
+  `take_ready`.
 
 ### Compatibility
 - The WAL format is unchanged from 0.1.4: new entries still use the 152-byte
@@ -70,7 +100,10 @@ All notable changes to Unanime are documented in this file.
   file, ignores the hint and erases it with its next write.
 - The wire format is unchanged. A replica on this version repairs lost headers from
   0.1.4 peers; a damaged 0.1.4 replica must be upgraded first.
-- Upgrading from 0.1.1 or 0.1.4 works all at once or one replica at a time.
+- Upgrading from 0.1.1 or 0.1.4 works all at once or one replica at a time. A batch that
+  0.1.4 wrote keeps one weakness until it is compacted: if the disk stores the truncation
+  marker of a slot but loses the header written over it in the same sync, that entry looks
+  removed.
 - Call `propose_end_lease` only when every replica runs this version. Older replicas
   can serve a stale read after a handover.
 - Returning to 0.1.4 works once every uncompacted entry was written by 0.1.2 or

@@ -14,7 +14,7 @@ use unanime_kernel::{
     SnapshotAnchor, Term,
 };
 
-use crate::block_io::{BlockDevice, SECTOR_SIZE, StorageError};
+use crate::block_io::{BlockDevice, SECTOR_SIZE, SUBSECTOR_SIZE, StorageError};
 use crate::checksum::{crc32c, payload_digest_128};
 
 /// Fixed size of each redundant header slot in `wal_headers` (128 bytes).
@@ -355,7 +355,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         for &(entry, payload) in batch {
             validate_prepare_payload(entry, payload)?;
             let stamp = next_write_stamp(&mut sim_gen, &mut sim_seq)?;
-            let item_trunc = should_tombstone && entry.index == batch_max_entry.index;
+            // Each replacing entry says so itself: after a crash, it can be the only one on disk.
+            let item_trunc = truncate_suffix && self.needs_suffix_tombstone(entry);
             let previous_conflict = self.read_header_record_at(entry.index).filter(|h| {
                 (h.slot.flags & FLAG_CONFLICT_TRUNCATE_ABOVE) != 0
                     && h.slot.term == entry.term
@@ -396,13 +397,6 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             planned.push((record, frame));
         }
 
-        // Reserve suffix tombstone stamp upfront so no error can arise mid-flush.
-        let tombstone_stamp = if should_tombstone {
-            Some(next_write_stamp(&mut sim_gen, &mut sim_seq)?)
-        } else {
-            None
-        };
-
         for &(offset, len) in &batch_pinned {
             self.mark_lost_slots_in(offset, u64::from(len))?;
         }
@@ -419,9 +413,9 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         // Pass 2: Write ALL redundant headers (and optional suffix tombstones) to Ring 2 and sync!
         for (rec, _) in &planned {
             self.stage_header(*rec)?;
-        }
-        if let Some(tomb_stamp) = tombstone_stamp {
-            self.write_suffix_tombstones_with_stamp(batch_max_entry.index, tomb_stamp)?;
+            if should_tombstone && rec.slot.index == batch_max_entry.index {
+                self.write_suffix_tombstones_with_stamp(rec.slot.index, rec.stamp)?;
+            }
         }
         if let Err(e) = self.headers.sync_data() {
             self.sync_poisoned = true;
@@ -592,10 +586,10 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             return Ok(());
         }
         for lost in hit {
+            // A header that is not older says more than the mark, and it stays. With the older
+            // stamp of the mark, the slot could look like one that a conflict removed.
             let on_disk = self.read_header_record_at(lost.index);
-            if on_disk.is_some_and(|h| {
-                h.slot.flags & FLAG_FAULTY_INVALID != 0 && !lost.stamp.is_after(h.stamp)
-            }) {
+            if on_disk.is_some_and(|h| !lost.stamp.is_after(h.stamp)) {
                 continue;
             }
             let mark = WalHeaderSlot {
@@ -657,8 +651,14 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     /// the existing suffix (duplicate `AppendReq` or CTRL repair) so tail slots MUST NOT be
     /// tombstoned.
     fn preserves_existing_suffix(&self, entry: EntryMeta) -> bool {
-        if let Some(next) = self
-            .read_header_at(entry.index.saturating_add(1))
+        // Ring 2 does not show staged entries yet, and they replace what it shows.
+        let staged = |index| {
+            let ops = self.staged.iter().flat_map(|s| s.ops.iter().rev());
+            ops.map(|(r, _)| r.slot).find(|h| h.index == index)
+        };
+        let above = entry.index.saturating_add(1);
+        if let Some(next) = staged(above)
+            .or_else(|| self.read_header_at(above))
             .filter(|n| is_valid_header_flags(n.flags))
         {
             return next.parent_hash == entry.entry_hash && next.term >= entry.term;
@@ -699,13 +699,13 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 .by_index
                 .values()
                 .flatten()
-                .map(|p| (p.offset, p.len))
+                .map(|p| own_bytes(p.offset, p.len))
                 .chain(
                     retired
                         .damaged
                         .values()
                         .flatten()
-                        .map(|p| (p.offset, p.erase_len)),
+                        .map(|p| own_bytes(p.offset, p.erase_len)),
                 );
             let retained: Vec<_> = self
                 .slot_locations
@@ -840,25 +840,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
     pub fn sync_both_rings(&mut self) -> Result<(), StorageError> {
         self.check_not_poisoned()?;
 
-        // Reserve any tombstone stamps BEFORE writing or syncing so stamp overflow fails cleanly.
-        let mut staged = self.staged.take();
-        let mut tomb_stamps: Vec<Option<(LogIndex, WriteStamp)>> = Vec::new();
-        if let Some(ref mut s) = staged {
-            for (_, tomb_limit) in &s.ops {
-                if let Some(limit) = *tomb_limit {
-                    let st = match next_write_stamp(&mut s.segment_gen, &mut s.write_sequence) {
-                        Ok(st) => st,
-                        Err(e) => {
-                            self.staged = staged;
-                            return Err(e);
-                        }
-                    };
-                    tomb_stamps.push(Some((limit, st)));
-                } else {
-                    tomb_stamps.push(None);
-                }
-            }
-        }
+        let staged = self.staged.take();
 
         // Pass 1: Sync Ring 1 (`wal_prepares`) strictly BEFORE touching Ring 2 (`wal_headers`)!
         if let Err(e) = self.prepares.sync_data() {
@@ -868,10 +850,12 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
 
         // Pass 2: Write staged Ring 2 headers + optional suffix tombstones and sync Ring 2!
         if let Some(ref s) = staged {
-            for ((rec, _), tomb) in s.ops.iter().zip(tomb_stamps.iter()) {
+            // A tombstone carries the stamp of the write that removed the suffix. Later entries
+            // of this batch have newer stamps, so they outlive it even if their headers are lost.
+            for (rec, tomb_limit) in &s.ops {
                 self.stage_header(*rec)?;
-                if let Some((limit, st)) = *tomb {
-                    self.write_suffix_tombstones_up_to(rec.slot.index, limit, st)?;
+                if let Some(limit) = *tomb_limit {
+                    self.write_suffix_tombstones_up_to(rec.slot.index, limit, rec.stamp)?;
                 }
             }
         }
@@ -1069,6 +1053,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let mut cursor_stamp = WriteStamp::default();
         let mut header_fence: Option<WriteStamp> = None;
         let mut past_fence_valid = false;
+        let mut evidence = Evidence::default();
+        let mut newest_header = WriteStamp::default();
 
         for step in 1..=scan_limit {
             let Some(idx) = anchor.index.checked_add(step as u64) else {
@@ -1085,6 +1071,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 HeaderScan::Blank
             } else if let Some(record) = HeaderRecord::decode(&raw) {
                 self.observe_write_stamp(record.stamp);
+                evidence.add_header(&record);
+                newest_header = newest_header.max(record.stamp);
                 let h = record.slot;
                 if h.index == idx && h.flags & FLAG_TRUNCATED != 0 {
                     header_fence =
@@ -1133,11 +1121,19 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
 
         // Read Ring 1 before accepting any Ring 2 header: a stale sector can point to
         // a perfectly intact older version of an entry.
-        let catalog = self.scan_prepares(
+        let mut catalog = self.scan_prepares(
             anchor.index,
             decoded_headers.last().map_or(anchor.index, |&(idx, _)| idx),
         );
         self.observe_write_stamp(catalog.latest);
+        let mut dead = catalog.take_overwritten();
+        dead.extend(catalog.take_unfinished(anchor, &decoded_headers, newest_header));
+        for p in catalog.by_index.values().flatten() {
+            if p.stamp.sequence != 0 {
+                evidence.add(p.meta.index, p.meta.term, p.stamp, p.conflict);
+            }
+        }
+        let last_written = evidence.last_live_index(anchor, scan_limit as u64);
 
         // Validate chain and term continuity, while preserving a verifiable suffix above a
         // damaged mid-log header. A genuine chain break still fences its entire lineage.
@@ -1158,59 +1154,73 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             let mut pin = (0, 0);
             let mut pin_parent = 0;
             let mut next_conflict = None;
+            let parent = prev_hash_known.then_some(prev_hash);
+            let fence = prev_conflict.max(gap_fence);
+            let replacement = if chain_broken_suffix {
+                Replacement::Unchanged
+            } else {
+                let later = decoded_headers.get(position + 1..).unwrap_or_default();
+                match scan {
+                    HeaderScan::Valid(old) => {
+                        catalog.replacement_for(old, parent, max_intact_term, fence)
+                    }
+                    HeaderScan::Truncated(old) => {
+                        let fence = fence.max(Some(old.stamp));
+                        catalog.confirmed_by(later, idx, parent, max_intact_term, fence)
+                    }
+                    HeaderScan::Blank | HeaderScan::PriorWrap => {
+                        catalog.confirmed_by(later, idx, parent, max_intact_term, fence)
+                    }
+                    HeaderScan::CorruptHeader => Replacement::Unchanged,
+                }
+            };
+            if let Replacement::Intact(candidate) = replacement {
+                let len = candidate.len as u32;
+                // Drop the replaced stale header's old Ring 1 interval before recording the
+                // replacement interval so wrapped headerless tail prepares are never masked.
+                live_intervals.retain(|&(i, _, _)| i != idx);
+                live_intervals.push((idx, candidate.offset, len));
+                if candidate.stamp.is_after(cursor_stamp) {
+                    highest_prepare_end = candidate.offset + candidate.len;
+                    cursor_stamp = candidate.stamp;
+                }
+                // Preserve conflict-truncation boundaries recorded directly in Ring 1 (or on
+                // the matching Ring 2 header during repair) so healed lower-term conflicts
+                // still truncate stale higher-term suffixes!
+                let replacement_conflict = if candidate.conflict.sequence != 0 {
+                    Some(candidate.conflict)
+                } else if let HeaderScan::Valid(old) = scan
+                    && old.slot.flags & FLAG_CONFLICT_TRUNCATE_ABOVE != 0
+                    && old.slot.entry_hash == candidate.meta.entry_hash
+                {
+                    Some(old.conflict)
+                } else {
+                    None
+                };
+                if let Some(p) = self.heal_prepare_header(candidate, replacement_conflict) {
+                    log.push_new(p.meta, local_boot_ts).map_err(|_| {
+                        StorageError::MalformedRecord {
+                            reason: "replacement WAL entry rejected by LogWindow",
+                        }
+                    })?;
+                    self.slot_locations.insert(idx, (candidate.offset, len));
+                    payloads.insert(idx, p.payload);
+                    prev_hash = p.meta.entry_hash;
+                    prev_hash_known = true;
+                    max_intact_term = p.meta.term;
+                    prev_conflict = replacement_conflict;
+                    if let Some(c) = replacement_conflict {
+                        active_conflict_fence = Some(active_conflict_fence.map_or(c, |f| f.max(c)));
+                    }
+                    gap_fence = None;
+                    continue;
+                }
+            }
+
             if let HeaderScan::Valid(record) = scan {
                 let h = record.slot;
                 let conflict =
                     (h.flags & FLAG_CONFLICT_TRUNCATE_ABOVE != 0).then_some(record.conflict);
-                let replacement = if is_valid_header_flags(h.flags) && !chain_broken_suffix {
-                    catalog.replacement_for(
-                        record,
-                        prev_hash_known.then_some(prev_hash),
-                        max_intact_term,
-                        prev_conflict.max(gap_fence),
-                    )
-                } else {
-                    Replacement::Unchanged
-                };
-                if let Replacement::Intact(candidate) = replacement {
-                    let len = candidate.len as u32;
-                    // Drop the replaced stale header's old Ring 1 interval before recording the
-                    // replacement interval so wrapped headerless tail prepares are never masked.
-                    live_intervals.retain(|&(i, _, _)| i != idx);
-                    live_intervals.push((idx, candidate.offset, len));
-                    if candidate.stamp.is_after(cursor_stamp) {
-                        highest_prepare_end = candidate.offset + candidate.len;
-                        cursor_stamp = candidate.stamp;
-                    }
-                    // Preserve conflict-truncation boundaries recorded directly in Ring 1 (or on
-                    // the matching Ring 2 header during repair) so healed lower-term conflicts
-                    // still truncate stale higher-term suffixes!
-                    let replacement_conflict = if candidate.conflict.sequence != 0 {
-                        Some(candidate.conflict)
-                    } else {
-                        conflict.filter(|_| candidate.meta.entry_hash == h.entry_hash)
-                    };
-                    if let Some(p) = self.heal_prepare_header(candidate, replacement_conflict) {
-                        log.push_new(p.meta, local_boot_ts).map_err(|_| {
-                            StorageError::MalformedRecord {
-                                reason: "replacement WAL entry rejected by LogWindow",
-                            }
-                        })?;
-                        self.slot_locations.insert(idx, (candidate.offset, len));
-                        payloads.insert(idx, p.payload);
-                        prev_hash = p.meta.entry_hash;
-                        prev_hash_known = true;
-                        max_intact_term = p.meta.term;
-                        prev_conflict = replacement_conflict;
-                        if let Some(c) = replacement_conflict {
-                            active_conflict_fence =
-                                Some(active_conflict_fence.map_or(c, |f| f.max(c)));
-                        }
-                        gap_fence = None;
-                        continue;
-                    }
-                }
-
                 // A competing newer prepare disqualifies the old header even if
                 // the replacement could not be verified or healed.
                 let use_header = matches!(replacement, Replacement::Unchanged);
@@ -1361,8 +1371,8 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
 
         if !truncated_stale_suffix && !chain_broken_suffix {
             // A `FLAG_TRUNCATED` tombstone at index `k` only fences prepares at indices `>= k`,
-            // never at lower indices `< k` (whose own conflict write has an earlier stamp than
-            // its suffix tombstone at `k = conflict_idx + 1`).
+            // never at lower indices `< k` (the conflict write itself is not newer than its
+            // suffix tombstones, which start at `k = conflict_idx + 1`).
             let mut tail_header_fence: Option<WriteStamp> = decoded_headers
                 .iter()
                 .filter(|&&(h_idx, _)| h_idx <= highest_seen_idx)
@@ -1406,8 +1416,24 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                     tagged_interval_overlaps_any(&live_intervals, p.offset, p.len)
                 };
                 let Some(first) = linked.clone().find(|p| !overlaps(p)) else {
+                    // After a truncation, the next write follows the last retired prepare.
+                    let retired_ends = decoded_headers.iter().filter_map(|(_, scan)| match scan {
+                        HeaderScan::Truncated(t) if t.slot.prepare_len != 0 => Some(
+                            t.slot
+                                .prepare_offset
+                                .saturating_add(u64::from(t.slot.prepare_len)),
+                        ),
+                        _ => None,
+                    });
                     if max_inflight_writes > 0
-                        && [highest_prepare_end, 0].into_iter().any(|offset| {
+                        && [
+                            highest_prepare_end,
+                            whole_prefix_offset(highest_prepare_end),
+                            0,
+                        ]
+                        .into_iter()
+                        .chain(retired_ends)
+                        .any(|offset| {
                             damaged.clone().all(|p| p.offset == offset)
                                 && self.is_torn_tail_at(
                                     offset,
@@ -1496,8 +1522,64 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             }
         }
 
+        // The passes above stop at the first slot that they cannot link to the log. A newer
+        // record of a later slot proves that the log went on, so report the rest as faulty.
+        truncated_torn_tail.retain(|&idx| idx > last_written);
+        for idx in log.last_index().saturating_add(1)..=last_written {
+            let parent = log.last_hash();
+            push_faulty_placeholder(
+                &mut log,
+                faulty_placeholder(idx, 0, parent, 0),
+                idx,
+                local_boot_ts,
+            )?;
+            faulty_indices.push(idx);
+            // Keep the next write off the newest prepare of this slot (see D-33).
+            let newest = catalog.by_index.get(&idx).into_iter().flatten();
+            if let Some(p) = newest.max_by_key(|p| p.stamp)
+                && p.stamp.is_after(cursor_stamp)
+            {
+                highest_prepare_end = p.offset + p.len;
+                cursor_stamp = p.stamp;
+            }
+        }
+
+        // Finish an interrupted truncation. The next write can replace the only tombstone.
+        let end = log.last_index();
+        let left_over = |&&(idx, scan): &&(LogIndex, HeaderScan)| {
+            let retired = match scan {
+                HeaderScan::Valid(_) | HeaderScan::CorruptHeader => return idx > end,
+                HeaderScan::Truncated(record) => record.stamp,
+                HeaderScan::Blank | HeaderScan::PriorWrap => WriteStamp::default(),
+            };
+            let mut prepares = catalog.by_index.get(&idx).into_iter().flatten();
+            idx > end && prepares.any(|p| p.stamp.is_after(retired))
+        };
+        if let Some(&(last, _)) = decoded_headers.iter().rfind(left_over) {
+            let stamp = self.allocate_write_stamp()?;
+            self.write_suffix_tombstones_up_to(end, last, stamp)?;
+            if let Err(e) = self.headers.sync_data() {
+                self.sync_poisoned = true;
+                return Err(e);
+            }
+        }
+
+        // Later writes get newer stamps, and then unfinished prepares would look like finished ones.
+        let mut erased = false;
+        for offset in dead {
+            let (last_of_magic, _) = own_bytes(offset, 0);
+            if !tagged_interval_overlaps_any(&live_intervals, last_of_magic, 1) {
+                self.write_prepares_checked(last_of_magic, &[0])?;
+                erased = true;
+            }
+        }
+        if erased && let Err(e) = self.prepares.sync_data() {
+            self.sync_poisoned = true;
+            return Err(e);
+        }
+
         self.faulty_headers.extend(faulty_indices.iter().copied());
-        self.next_prepare_offset = highest_prepare_end;
+        self.next_prepare_offset = whole_prefix_offset(highest_prepare_end);
         self.highest_written_index = log.last_index().max(highest_seen_idx);
 
         let newest = WriteStamp {
@@ -1665,6 +1747,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
         let mut catalog = PrepareCatalog {
             by_index: BTreeMap::new(),
             damaged: BTreeMap::new(),
+            intact: Vec::new(),
             latest: WriteStamp::default(),
             complete: true,
         };
@@ -1724,6 +1807,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                 };
                 if let Some((frame, len)) = self.read_scanned_prepare(&prefix) {
                     catalog.latest = catalog.latest.max(frame.stamp);
+                    catalog.intact.push((offset, len));
                     if frame.meta.index > after && frame.meta.index <= through {
                         if frame.digest_ok() {
                             catalog.by_index.entry(frame.meta.index).or_default().push(
@@ -1739,8 +1823,10 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
                             catalog.record_damage(&prefix, len, len);
                         }
                     }
-                    // Skip payload bytes, which may themselves contain encoded WAL data.
-                    pos += len as usize - 1;
+                    // Skip payload bytes, which may themselves contain encoded WAL data. If an old
+                    // frame ends with the first bytes of the magic, a newer frame that starts
+                    // there leaves the old one intact.
+                    pos += len as usize - MAGIC_PREP.len();
                 } else if prefix.index > after && prefix.index <= through {
                     // The layout is unknown. Use the shorter length: the longer one could
                     // reach into the next live frame and hide an acknowledged entry.
@@ -1886,6 +1972,8 @@ struct PrepareLocation {
 struct PrepareCatalog {
     by_index: BTreeMap<LogIndex, Vec<PrepareLocation>>,
     damaged: BTreeMap<LogIndex, Vec<PrepareDamage>>,
+    /// Offset and length of every intact prepare, also of slots outside the scanned range.
+    intact: Vec<(u64, u64)>,
     latest: WriteStamp,
     complete: bool,
 }
@@ -1905,6 +1993,51 @@ struct PrepareDamage {
     erase_len: u64,
 }
 
+/// What the records of both rings say about which slots were written last.
+#[derive(Default)]
+struct Evidence {
+    /// Index, term and stamp of every record. Headers of the old format have no stamp.
+    records: Vec<(LogIndex, Term, WriteStamp)>,
+    /// Slots from this index on were empty when this stamp was given out.
+    cuts: Vec<(LogIndex, WriteStamp)>,
+}
+
+impl Evidence {
+    fn add_header(&mut self, record: &HeaderRecord) {
+        let h = &record.slot;
+        if h.flags & FLAG_TRUNCATED == 0 {
+            self.add(h.index, h.term, record.stamp, record.conflict);
+        } else if record.stamp.sequence != 0 {
+            self.cuts.push((h.index, record.stamp));
+        }
+    }
+
+    fn add(&mut self, index: LogIndex, term: Term, stamp: WriteStamp, conflict: WriteStamp) {
+        self.records.push((index, term, stamp));
+        if conflict.sequence != 0 {
+            self.cuts.push((index.saturating_add(1), conflict));
+        }
+    }
+
+    /// The last slot above `anchor` with a record that no later write removed.
+    fn last_live_index(&self, anchor: SnapshotAnchor, slots: u64) -> LogIndex {
+        let live = self.records.iter().filter(|&&(index, term, stamp)| {
+            let cut = |&(from, at): &(LogIndex, WriteStamp)| from <= index && !stamp.is_after(at);
+            // Terms never go down along the log, so a newer entry below with a higher term
+            // means that this one was already gone.
+            let outdated = |&(below, newer_term, at): &(LogIndex, Term, WriteStamp)| {
+                below < index && newer_term > term && (at.sequence == 0 || at.is_after(stamp))
+            };
+            stamp.sequence != 0
+                && index > anchor.index
+                && index - anchor.index <= slots
+                && (term == 0 || (term >= anchor.term && !self.records.iter().any(outdated)))
+                && !self.cuts.iter().any(cut)
+        });
+        live.map(|&(index, ..)| index).max().unwrap_or(anchor.index)
+    }
+}
+
 enum Replacement<'a> {
     Unchanged,
     Intact(&'a PrepareLocation),
@@ -1922,6 +2055,93 @@ impl PrepareCatalog {
                 len,
                 erase_len,
             });
+    }
+
+    /// Removes the damaged prepares whose stamp an intact prepare has overwritten, and returns
+    /// their offsets. They were dead by then, and what looks like their stamp means nothing.
+    fn take_overwritten(&mut self) -> Vec<u64> {
+        let mut overwritten = Vec::new();
+        for prepares in self.damaged.values_mut() {
+            prepares.retain(|p| {
+                // A small prepare in the old format ends before a new prefix would.
+                let prefix = p.len.min(PREPARE_PREFIX_SIZE as u64);
+                let (start, end) = (p.offset + MAGIC_PREP.len() as u64, p.offset + prefix);
+                let keep = !self
+                    .intact
+                    .iter()
+                    .any(|&(offset, len)| offset < end && start < offset + len);
+                if !keep {
+                    overwritten.push(p.offset);
+                }
+                keep
+            });
+        }
+        overwritten
+    }
+
+    /// Removes the prepares of appends that never finished, and returns their offsets.
+    ///
+    /// The headers of a write follow only after all its prepares were synced. So a prepare that is
+    /// newer than every header is part of the log only if the slot before it leads to it. That
+    /// also holds after one fault in each slot.
+    ///
+    /// Damaged prepares do not show what they follow. They go only if nothing leads to their slot
+    /// and it has no header. Any other could be the last trace of an acknowledged entry.
+    fn take_unfinished(
+        &mut self,
+        anchor: SnapshotAnchor,
+        headers: &[(LogIndex, HeaderScan)],
+        newest_header: WriteStamp,
+    ) -> Vec<u64> {
+        let mut unfinished = Vec::new();
+        if !self.complete {
+            return unfinished;
+        }
+        // Entry hashes that the slot before can have. Zero stands for an unknown one.
+        let mut hashes = vec![anchor.entry_hash];
+        for &(index, scan) in headers {
+            let mut next = Vec::new();
+            let has_header = match scan {
+                HeaderScan::Valid(record) => {
+                    next.push(record.slot.entry_hash);
+                    true
+                }
+                HeaderScan::CorruptHeader => {
+                    next.push(0);
+                    true
+                }
+                HeaderScan::Blank | HeaderScan::PriorWrap | HeaderScan::Truncated(_) => false,
+            };
+            if let Some(prepares) = self.by_index.get_mut(&index) {
+                prepares.retain(|p| {
+                    let keep = !p.stamp.is_after(newest_header)
+                        || hashes.contains(&0)
+                        || hashes.contains(&p.meta.parent_hash);
+                    if keep {
+                        next.push(p.meta.entry_hash);
+                    } else {
+                        unfinished.push(p.offset);
+                    }
+                    keep
+                });
+            }
+            if !has_header
+                && hashes.is_empty()
+                && let Some(damaged) = self.damaged.get_mut(&index)
+            {
+                damaged.retain(|p| {
+                    // A tear through the prefix can leave no stamp at all.
+                    let no_stamp = p.stamp.sequence == 0 && newest_header.sequence != 0;
+                    let keep = !no_stamp && !p.stamp.is_after(newest_header);
+                    if !keep {
+                        unfinished.push(p.offset);
+                    }
+                    keep
+                });
+            }
+            hashes = next;
+        }
+        unfinished
     }
 
     fn damaged_at(&self, index: LogIndex) -> impl Iterator<Item = &PrepareDamage> + Clone {
@@ -1966,6 +2186,65 @@ impl PrepareCatalog {
         } else {
             Replacement::Ambiguous
         }
+    }
+
+    /// The prepare of a slot without a header, if a header in `later` proves that the log
+    /// contained it.
+    fn confirmed_by(
+        &self,
+        later: &[(LogIndex, HeaderScan)],
+        index: LogIndex,
+        parent: Option<Digest>,
+        min_term: Term,
+        fence: Option<WriteStamp>,
+    ) -> Replacement<'_> {
+        let newest = |index: LogIndex, parent: Digest| {
+            let prepares = self.by_index.get(&index).into_iter().flatten();
+            prepares
+                .filter(|p| p.stamp.sequence != 0 && survives_fence(p.stamp, fence))
+                .max_by_key(|p| p.stamp)
+                .filter(|p| {
+                    p.meta.parent_hash == parent
+                        && !self.damaged_at(index).any(|d| d.stamp >= p.stamp)
+                })
+        };
+        let Some(found) = parent.and_then(|parent| newest(index, parent)) else {
+            return Replacement::Unchanged;
+        };
+        if !self.complete || found.meta.term < min_term || found.meta.entry_hash == 0 {
+            return Replacement::Unchanged;
+        }
+        let mut last = found;
+        for &(index, scan) in later {
+            if let HeaderScan::Valid(next) = scan
+                && next.stamp.is_after(found.stamp)
+            {
+                return if next.slot.parent_hash == last.meta.entry_hash {
+                    Replacement::Intact(found)
+                } else {
+                    Replacement::Unchanged
+                };
+            }
+            let Some(next) = newest(index, last.meta.entry_hash) else {
+                break;
+            };
+            last = next;
+        }
+        Replacement::Unchanged
+    }
+}
+
+/// Where to write the next frame after a restart, if the log ends at `offset`.
+///
+/// A torn write can have left all of a frame here except its first bytes. If the next write is torn
+/// too, its magic could complete the old frame. So the stamp must be in the same sector.
+fn whole_prefix_offset(offset: u64) -> u64 {
+    let sector = SUBSECTOR_SIZE as u64;
+    let left = sector - offset % sector;
+    if left < PREPARE_PREFIX_SIZE as u64 {
+        offset.saturating_add(left)
+    } else {
+        offset
     }
 }
 
@@ -2046,6 +2325,13 @@ fn interval_overlaps_any(intervals: &[(u64, u32)], start: u64, len: u64) -> bool
         let live_end = live_off.saturating_add(live_len as u64);
         start < live_end && live_off < end
     })
+}
+
+/// Offset and length of the bytes that a prepare shares with no other intact one. One can end with
+/// the first bytes of the magic of the next one, so the outer seven bytes can belong to both.
+fn own_bytes(offset: u64, len: u64) -> (u64, u64) {
+    let edge = MAGIC_PREP.len() as u64 - 1;
+    (offset + edge, len.saturating_sub(2 * edge).max(1))
 }
 
 fn tagged_interval_overlaps_any(intervals: &[(LogIndex, u64, u32)], start: u64, len: u64) -> bool {
