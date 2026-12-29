@@ -58,6 +58,11 @@ All notable changes to Unanime are documented in this file.
   replicas at once on those versions halted the group with
   `CtrlUnrecoverableCorruption`. Recovery now reads both layouts.
 
+### Documentation
+- `ReadyWork` now requires hosts to acknowledge each WAL write before any other input.
+  Earlier versions need the same rule: without it, a term change during a write that
+  replaces older entries, followed by a restart, can lose a committed entry.
+
 ### Compatibility
 - The WAL format is unchanged from 0.1.4: new entries still use the 152-byte
   prefix.

@@ -6,9 +6,14 @@
 > under your own storage and network conditions before relying on it in
 > production.
 
-Unanime is a Raft-based Rust library for services that manage their own
-storage and networking. It runs in your event loop without starting a
-background thread or requiring an async runtime.
+**Raft for replicated databases, queues and metadata stores in Rust. No vote or
+acknowledgement leaves until the write behind it is on disk.**
+
+Unanime is a Raft library for building replicated databases, queues and metadata
+stores in Rust. It includes the consensus logic, a write-ahead log and a wire
+format. You supply the state machine and its snapshots, the event loop, and the
+connections between replicas. It starts no background thread and needs no async
+runtime.
 
 ## Why Unanime if we already have Raft?
 

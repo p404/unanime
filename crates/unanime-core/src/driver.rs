@@ -149,6 +149,17 @@ impl RemovalLatch {
 /// `superblock.term >= T`. Finally, apply `applies` strictly **before** installing
 /// `persist_snapshots` from the same `ReadyWork` batch so pre-snapshot entries are reflected
 /// before local checkpoints and are never re-applied on top of a newly installed follower snapshot.
+///
+/// # One WAL Write at a Time
+///
+/// After taking `persist_wal`, hosts MUST write, sync and acknowledge those entries before they
+/// give the replica any other input: a message, a tick, a proposal or a snapshot acknowledgement.
+/// While a write that replaces older entries is unacknowledged, the replica still counts on the
+/// older entries. If its term changes in that time, a restart can lose a committed entry.
+///
+/// A write that fails with `StorageError::WalCapacityExceeded` has changed nothing on disk. The
+/// host may acknowledge the writes before it, compact, and try again. It must drop the write if
+/// `kernel_state().volatile.vol_log` no longer holds that entry.
 #[derive(Clone, Debug, Default)]
 pub struct ReadyWork {
     /// Superblock `HardState` updates to persist via `SuperblockStore` (`4/5` verify).

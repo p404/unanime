@@ -47,6 +47,10 @@ progress. It asks the application hosting the replica to perform I/O. The
 host reports completed writes through `PersistAck` events. This lets a
 service overlap disk and network operations in its own event loop.
 
+One limit applies for now. A host must acknowledge each WAL write before it gives
+the replica any other input. Otherwise a restart can lose a committed entry. The
+documentation of `ReadyWork` has the details.
+
 ### What a heartbeat tells us
 
 A leader with a slow disk can keep sending heartbeats even as writes stall.
