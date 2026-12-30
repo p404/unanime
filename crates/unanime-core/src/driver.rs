@@ -609,6 +609,14 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Shared sticky removal latch for concurrent I/O senders.
+    ///
+    /// It closes when this replica applies its own removal. The leader repeats the removal until
+    /// then, so a removed replica needs a connection to the leader to find out. If the removal is
+    /// compacted and the leader changes first, nobody tells the replica: stop it yourself.
+    ///
+    /// To use the id again, add it to the group first, drop messages that still wait for the old
+    /// replica, and then start one with empty storage. A new replica that hears of the old
+    /// removal first closes its latch.
     pub fn removal_latch(&self) -> RemovalLatch {
         self.latch.clone()
     }

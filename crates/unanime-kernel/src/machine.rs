@@ -283,10 +283,11 @@ pub struct VolatileState {
     pub applied_index: LogIndex,
     /// Per-peer replication & Layer-1 flow-control state (`peers[id - 1]`).
     pub peers: [PeerProgress; MAX_PEERS],
-    /// Committed removal boundaries awaiting notification during this leadership.
+    /// Committed removals that this leader repeats to each removed peer on every tick.
+    ///
+    /// An acknowledgement does not end this: a replica that knows of its removal sends nothing,
+    /// so it left the replica before the removal took effect there.
     pub(crate) pending_departed_commit: [LogIndex; MAX_PEERS],
-    /// Peers sent a message capable of committing their pending removal.
-    pub(crate) notified_departures: NodeSet,
     /// Voters that granted `VoteResp` in `staged_term`.
     pub votes_granted: NodeSet,
     /// Voters that granted `PreVoteResp` for the active Pre-Vote probe.
@@ -618,7 +619,6 @@ const fn opt_u64_lt(opt: Option<u64>, limit: u64) -> bool {
         r.volatile.spec_end_lease_committed_term() == 0,
         r.volatile.spec_staged_snapshot_id() == 0,
         r.volatile.spec_staged_compaction_index() == 0,
-        r.volatile.spec_notified_departures() == NodeSet::spec_empty(),
         r.volatile.spec_observed_max_clock() == boot_now.latest,
         r.volatile.spec_halted() is None,
         persisted.log.spec_faulty_bits() == 0u64 ==> (
@@ -692,7 +692,6 @@ pub fn crash_recover(
         applied_index: anchor_idx,
         peers: [PeerProgress::default(); MAX_PEERS],
         pending_departed_commit: [0; MAX_PEERS],
-        notified_departures: NodeSet::EMPTY,
         votes_granted: NodeSet::EMPTY,
         pre_votes_granted: NodeSet::EMPTY,
         pre_vote_term: 0,
@@ -2073,7 +2072,6 @@ fn can_fill_lost_header(state: &NodeState, e: EntryMeta) -> bool {
         final(state).volatile.dedup == old(state).volatile.dedup,
         final(state).volatile.peers == old(state).volatile.peers,
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.halted == old(state).volatile.halted,
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
@@ -2775,7 +2773,6 @@ fn reset_election_deadline(state: &mut NodeState, now: u64, retry_jitter: u64) {
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.spec_staged_snapshot_id() == old(state).volatile.spec_staged_snapshot_id(),
         final(state).volatile.spec_staged_compaction_index() == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).persisted.log.spec_faulty_bits() == 0u64 ==> (
             (new_term > old(state).volatile.staged_term ==> final(state).volatile.ctrl_query.target_index == 0)
@@ -2797,7 +2794,6 @@ fn become_follower(state: &mut NodeState, new_term: Term, leader: NodeId, now: u
     }
     state.volatile.current_leader = leader;
     state.volatile.pending_departed_commit = [0; MAX_PEERS];
-    state.volatile.notified_departures = NodeSet::EMPTY;
     state.volatile.votes_granted = NodeSet::EMPTY;
     state.volatile.pre_votes_granted = NodeSet::EMPTY;
     state.volatile.pre_vote_term = 0;
@@ -2947,7 +2943,6 @@ fn start_pre_vote(
             && final(state).volatile.spec_staged_compaction_index() == 0
             && final(state).volatile.ctrl_query == old(state).volatile.ctrl_query
             && final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit
-            && final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures()
             && final(out).spec_effects() == old(out).spec_effects().push(Effect::PersistHardState {
                 persist_id: old(state).volatile.next_persist_id,
                 term: target_term,
@@ -3054,7 +3049,6 @@ pub(crate) fn start_real_election(
             state.volatile.spec_staged_compaction_index() == 0,
             state.volatile.ctrl_query == old(state).volatile.ctrl_query,
             state.volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-            state.volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
             out.spec_wf(),
             out.spec_effects() == old(out).spec_effects().push(Effect::PersistHardState {
                 persist_id: old(state).volatile.next_persist_id,
@@ -3143,8 +3137,8 @@ pub(crate) fn start_real_election(
         final(state).volatile.spec_staged_snapshot_id() == 0,
         final(state).volatile.spec_staged_compaction_index() == 0,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
+        old(state).persisted.log.spec_wave1_clean() ==>
+            final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len() <= old(out).spec_len() + MAX_PEERS as int,
         forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
@@ -3188,6 +3182,7 @@ fn become_leader(state: &mut NodeState, now: u64, out: &mut StepEffects) {
     state.volatile.staged_compaction_index = 0;
     state.volatile.vol_log = state.persisted.log;
     state.volatile.staged_leader_commit = state.volatile.commit_index;
+    restore_departure_notices(state);
     let membership = state.volatile.vol_log.latest_membership();
     state.volatile.role = Role::Leader;
     state.volatile.current_leader = state.cfg.self_id;
@@ -3250,8 +3245,8 @@ fn become_leader(state: &mut NodeState, now: u64, out: &mut StepEffects) {
             state.volatile.spec_staged_snapshot_id() == 0,
             state.volatile.spec_staged_compaction_index() == 0,
             state.volatile.ctrl_query == old(state).volatile.ctrl_query,
-            state.volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-            state.volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
+            old(state).persisted.log.spec_wave1_clean() ==>
+                state.volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
         decreases (MAX_PEERS as int) + 1 - (id as int),
     ))]
     while (id as usize) <= MAX_PEERS {
@@ -3469,7 +3464,6 @@ const fn can_grant_vote(voted_for: NodeId, cand: NodeId) -> bool {
         old(state).volatile.role == Role::Leader,
         old(state).volatile.end_lease_committed_term == 0,
         old(state).volatile.ctrl_query.target_index == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -3497,7 +3491,6 @@ const fn can_grant_vote(voted_for: NodeId, cand: NodeId) -> bool {
         final(state).volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index()
             || final(state).volatile.spec_staged_compaction_index() == 0,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -3748,7 +3741,6 @@ pub(crate) fn handle_tick(
                     state.volatile.spec_staged_snapshot_id() == old(state).volatile.spec_staged_snapshot_id(),
                     state.volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
                     state.volatile.ctrl_query == old(state).volatile.ctrl_query,
-                    state.volatile.spec_notified_departures() == NodeSet::spec_empty(),
                     forall|k: int| 0 <= k < MAX_PEERS as int ==> state.volatile.pending_departed_commit[k] == 0u64,
                     state.volatile.dedup.spec_wf(),
                     state.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -3871,16 +3863,13 @@ pub(crate) fn handle_tick(
                     if bool_and(is_departed, removal_index <= anchor_i) {
                         // The current durable snapshot now carries the removal in its
                         // membership. It also catches up peers missing the removed entry.
-                        if out.push(Effect::NetSendData {
+                        out.push(Effect::NetSendData {
                             to: id,
                             msg: NetMsg::InstallSnapshot {
                                 term: state.volatile.staged_term,
                                 anchor: state.volatile.vol_log.anchor,
                             },
-                        }) {
-                            state.volatile.notified_departures =
-                                state.volatile.notified_departures.insert(id);
-                        }
+                        });
                     } else if next_i <= anchor_i && anchor_i > 0 {
                         if state
                             .volatile
@@ -3931,7 +3920,7 @@ pub(crate) fn handle_tick(
                                     assert(state.volatile.vol_log.spec_term_of(prev_idx) == Some(prev_term));
                                     assert(state.volatile.vol_log.spec_hash_of(prev_idx) == Some(prev_hash));
                                 }
-                                let sent = out.push(Effect::NetSendData {
+                                out.push(Effect::NetSendData {
                                     to: id,
                                     msg: NetMsg::AppendReq {
                                         term: state.volatile.staged_term,
@@ -3942,10 +3931,6 @@ pub(crate) fn handle_tick(
                                         leader_commit: peer_leader_commit,
                                     },
                                 });
-                                if bool_and(sent, bool_and(is_departed, next_i == removal_index)) {
-                                    state.volatile.notified_departures =
-                                        state.volatile.notified_departures.insert(id);
-                                }
                                 #[cfg(feature = "trace")]
                                 {
                                     out.push_trace(make_trace(
@@ -3970,7 +3955,7 @@ pub(crate) fn handle_tick(
                             assert(hb_prev_term == state.volatile.vol_log.spec_last_term());
                             assert(hb_prev_hash == state.volatile.vol_log.spec_last_hash());
                         }
-                        let sent = out.push(Effect::NetSendControl {
+                        out.push(Effect::NetSendControl {
                             to: id,
                             msg: NetMsg::AppendReq {
                                 term: state.volatile.staged_term,
@@ -3981,10 +3966,6 @@ pub(crate) fn handle_tick(
                                 leader_commit: peer_leader_commit,
                             },
                         });
-                        if bool_and(sent, is_departed) {
-                            state.volatile.notified_departures =
-                                state.volatile.notified_departures.insert(id);
-                        }
                     }
                 }
                 #[cfg(verus_keep_ghost)]
@@ -4088,7 +4069,6 @@ pub(crate) fn handle_tick(
         final(state).volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==>
             final(state).volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
         final(out).spec_wf(),
@@ -4341,7 +4321,6 @@ pub(crate) fn handle_propose(
             state.volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
             state.volatile.ctrl_query == old(state).volatile.ctrl_query,
             state.volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-            state.volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==>
                 state.volatile.peers[k].match_index == old(state).volatile.peers[k].match_index,
             members == old(state).volatile.vol_log.spec_anchor().membership.spec_all_members(),
@@ -4677,7 +4656,6 @@ fn follower_headroom_blocks_append(
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.halted is None,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -4699,7 +4677,6 @@ fn follower_headroom_blocks_append(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -4924,7 +4901,6 @@ pub(crate) fn handle_net_vote_req(
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.halted is None,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -4946,7 +4922,6 @@ pub(crate) fn handle_net_vote_req(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock >= old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5118,7 +5093,6 @@ pub(crate) fn handle_net_vote_resp(
         old(state).volatile.role == Role::Follower,
         old(state).volatile.staged_term == term,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5143,7 +5117,6 @@ pub(crate) fn handle_net_vote_resp(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5311,7 +5284,6 @@ fn handle_net_append_heartbeat(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
         final(state).volatile.dedup == old(state).volatile.dedup,
         final(state).volatile.peers == old(state).volatile.peers,
@@ -5443,7 +5415,6 @@ fn stage_follower_wal_persist_id(
         old(state).volatile.role == Role::Follower,
         old(state).volatile.staged_term == term,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5472,7 +5443,6 @@ fn stage_follower_wal_persist_id(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5704,6 +5674,7 @@ fn handle_net_append_entry_stage_wal(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verifier::rlimit(60))]
 #[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
@@ -5719,7 +5690,6 @@ fn handle_net_append_entry_stage_wal(
         old(state).volatile.halted is None,
         old(state).volatile.staged_term == term,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5746,7 +5716,6 @@ fn handle_net_append_entry_stage_wal(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6176,6 +6145,7 @@ fn handle_net_append_entry(
 }
 
 #[allow(clippy::too_many_arguments)]
+#[cfg_attr(verus_keep_ghost, verifier::rlimit(60))]
 #[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
@@ -6191,7 +6161,6 @@ fn handle_net_append_entry(
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.halted is None,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6217,7 +6186,6 @@ fn handle_net_append_entry(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6752,7 +6720,6 @@ pub(crate) fn handle_net_append_req(
         old(state).volatile.role != Role::RecoveringHead,
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6774,7 +6741,6 @@ pub(crate) fn handle_net_append_req(
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6936,18 +6902,6 @@ pub(crate) fn handle_net_append_resp(
         }
         #[cfg(verus_keep_ghost)]
         vstd::prelude::proof! {
-            NodeSet::lemma_empty_contains(from);
-        }
-        let removal_index = state.volatile.pending_departed_commit[peer_idx];
-        if bool_and(
-            state.volatile.notified_departures.contains(from),
-            match_idx >= removal_index.max(state.volatile.vol_log.anchor.index),
-        ) {
-            state.volatile.pending_departed_commit[peer_idx] = 0;
-            state.volatile.notified_departures = state.volatile.notified_departures.remove(from);
-        }
-        #[cfg(verus_keep_ghost)]
-        vstd::prelude::proof! {
             assert(state.volatile.spec_pending_sends() =~= old(state).volatile.spec_pending_sends());
             assert(state.volatile.spec_pending_wal_writes() =~= old(state).volatile.spec_pending_wal_writes());
         }
@@ -7012,7 +6966,6 @@ pub(crate) fn handle_net_append_resp(
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.halted is None,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -7042,7 +6995,6 @@ pub(crate) fn handle_net_append_resp(
         final(state).volatile.removal_latch == old(state).volatile.removal_latch,
         final(state).volatile.end_lease_proposed_term == old(state).volatile.end_lease_proposed_term,
         final(state).volatile.end_lease_committed_term == old(state).volatile.end_lease_committed_term,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -7779,29 +7731,6 @@ pub(crate) fn handle_net_recv(
                 0
             };
             if !anchor.membership.all_members().contains(state.cfg.self_id) {
-                // Idempotently acknowledge an already-installed removal snapshot so a leader
-                // whose first AppendResp was dropped can retire its departure notice.
-                if state.volatile.removal_latch
-                    && anchor.index <= state.persisted.log.anchor.index
-                    && anchor.membership.all_voters().contains(from)
-                {
-                    let resp = NetMsg::AppendResp {
-                        term: state.volatile.staged_term,
-                        success: true,
-                        match_idx: anchor.index,
-                        conflict_idx: 0,
-                        conflict_term: 0,
-                    };
-                    if hs_pid != 0 {
-                        queue_pending_send(state, hs_pid, from, true, resp);
-                    } else {
-                        out.push(Effect::NetSendControl {
-                            to: from,
-                            msg: resp,
-                        });
-                    }
-                    return;
-                }
                 // A snapshot can notify a current member of a compacted removal.
                 // Older snapshots must never fence an incoming or re-added member.
                 let committed = state
@@ -8078,7 +8007,6 @@ pub(crate) fn handle_net_recv(
         old(state).volatile.role != Role::RecoveringHead,
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8104,7 +8032,6 @@ pub(crate) fn handle_net_recv(
         final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8687,7 +8614,6 @@ fn sync_persisted_log_to_wal(
         old(state).volatile.role != Role::RecoveringHead,
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8724,7 +8650,6 @@ fn sync_persisted_log_to_wal(
         final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8940,7 +8865,6 @@ pub(crate) fn handle_persist_ack_wal(
         old(state).volatile.role != Role::RecoveringHead,
         old(state).volatile.role != Role::PreCandidate,
         old(state).volatile.end_lease_committed_term == 0,
-        old(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> old(state).volatile.pending_departed_commit[k] == 0u64,
         old(state).volatile.dedup.spec_wf(),
         old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8978,7 +8902,6 @@ pub(crate) fn handle_persist_ack_wal(
         final(state).volatile.next_persist_id == old(state).volatile.next_persist_id,
         final(state).volatile.observed_max_clock == old(state).volatile.observed_max_clock,
         old(state).volatile.ctrl_query.target_index == 0 ==> final(state).volatile.ctrl_query.target_index == 0,
-        final(state).volatile.spec_notified_departures() == NodeSet::spec_empty(),
         forall|k: int| 0 <= k < MAX_PEERS as int ==> final(state).volatile.pending_departed_commit[k] == 0u64,
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -9375,7 +9298,6 @@ fn handle_local_corrupt_slot(
         if index > state.volatile.commit_index {
             state.volatile.role = Role::RecoveringHead;
             state.volatile.pending_departed_commit = [0; MAX_PEERS];
-            state.volatile.notified_departures = NodeSet::EMPTY;
             drop_pending_election_sends(state);
         }
         refresh_recovery_role(state);
@@ -9492,7 +9414,6 @@ fn can_commit_under_lease_guard(state: &NodeState, now: ClockInterval) -> bool {
         final(state).volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.commit_index >= old(state).volatile.commit_index,
         final(state).volatile.commit_index > old(state).volatile.commit_index ==> ({
@@ -9566,7 +9487,6 @@ fn try_advance_commit_and_apply(state: &mut NodeState, now: ClockInterval, out: 
         final(state).volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.dedup.spec_wf(),
         final(state).volatile.commit_index >= old(state).volatile.commit_index,
         final(state).volatile.commit_index > old(state).volatile.commit_index ==> ({
@@ -9734,23 +9654,16 @@ fn try_advance_commit_and_apply_inner(
                 vstd::prelude::proof! {
                     assert(e == state.volatile.vol_log.spec_entries()[(scan - 1) as int]);
                 }
+                note_committed_config(state, e);
                 match e.kind {
                     EntryKind::EnterJoint(joint_cfg) => {
                         pending_leave = Some(joint_cfg);
-                        update_departure_notices(
-                            state,
-                            joint_cfg.all_members(),
-                            NodeSet::EMPTY,
-                            scan,
-                        );
                     }
                     EntryKind::EndLease => {
                         state.volatile.end_lease_committed_term = e.term;
                     }
-                    EntryKind::LeaveJoint(new_cfg) => {
+                    EntryKind::LeaveJoint(_) => {
                         pending_leave = None;
-                        let (_, departed) = state.volatile.vol_log.committed_departures(scan);
-                        update_departure_notices(state, new_cfg.all_members(), departed, scan);
                     }
                     EntryKind::Data | EntryKind::NoOp => {}
                 }
@@ -9812,10 +9725,91 @@ fn try_advance_commit_and_apply_inner(
     }
 }
 
+/// Notes the replicas that a committed configuration entry removed or kept.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).volatile.vol_log.spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+        final(state).volatile == (VolatileState {
+            pending_departed_commit: final(state).volatile.pending_departed_commit,
+            ..old(state).volatile
+        }),
+        (e.kind is Data || e.kind is NoOp) ==> *final(state) == *old(state),
+))]
+fn note_committed_config(state: &mut NodeState, e: EntryMeta) {
+    match e.kind {
+        EntryKind::EnterJoint(joint_cfg) => {
+            update_departure_notices(state, joint_cfg.all_members(), NodeSet::EMPTY, e.index);
+        }
+        EntryKind::LeaveJoint(new_cfg) => {
+            let (_, departed) = state.volatile.vol_log.committed_departures(e.index);
+            update_departure_notices(state, new_cfg.all_members(), departed, e.index);
+        }
+        EntryKind::Data | EntryKind::NoOp | EntryKind::EndLease => {}
+    }
+}
+
+/// Rebuilds the removal notices from the committed part of the log.
+///
+/// The leader that committed a removal can stop before the removed replica hears of it. That
+/// replica is no longer a member, so without this the next leader would never contact it.
+/// A removal that is already compacted into the snapshot cannot be rebuilt.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).volatile.vol_log.spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+        final(state).volatile == (VolatileState {
+            pending_departed_commit: final(state).volatile.pending_departed_commit,
+            ..old(state).volatile
+        }),
+        old(state).volatile.vol_log.spec_wave1_clean() ==> *final(state) == *old(state),
+))]
+fn restore_departure_notices(state: &mut NodeState) {
+    let last = state
+        .volatile
+        .commit_index
+        .min(state.volatile.vol_log.last_index());
+    let mut scan = state.volatile.vol_log.anchor.index;
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        invariant
+            old(state).volatile.vol_log.spec_wf(),
+            last <= old(state).volatile.vol_log.spec_last_index(),
+            old(state).volatile.vol_log.spec_anchor().index <= scan,
+            state.cfg == old(state).cfg,
+            state.persisted == old(state).persisted,
+            state.volatile == (VolatileState {
+                pending_departed_commit: state.volatile.pending_departed_commit,
+                ..old(state).volatile
+            }),
+            old(state).volatile.vol_log.spec_wave1_clean() ==> *state == *old(state),
+        decreases if scan < last { (last - scan) as int } else { 0int },
+    ))]
+    while scan < last {
+        scan += 1;
+        if let Some(e) = state.volatile.vol_log.get(scan) {
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                if old(state).volatile.vol_log.spec_wave1_clean() {
+                    assert(e == state.volatile.vol_log.spec_entries()[(scan - 1) as int]);
+                }
+            }
+            note_committed_config(state, e);
+        }
+    }
+}
+
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     ensures
         final(state).cfg == old(state).cfg,
         final(state).persisted == old(state).persisted,
+        final(state).volatile == (VolatileState {
+            pending_departed_commit: final(state).volatile.pending_departed_commit,
+            ..old(state).volatile
+        }),
 ))]
 fn update_departure_notices(
     state: &mut NodeState,
@@ -9829,16 +9823,18 @@ fn update_departure_notices(
             1 <= id <= (MAX_PEERS as u16) + 1,
             state.cfg == old(state).cfg,
             state.persisted == old(state).persisted,
+            state.volatile == (VolatileState {
+                pending_departed_commit: state.volatile.pending_departed_commit,
+                ..old(state).volatile
+            }),
         decreases (MAX_PEERS as int) + 1 - (id as int),
     ))]
     while (id as usize) <= MAX_PEERS {
         let peer_idx = (id - 1) as usize;
         if departed.contains(id) {
             state.volatile.pending_departed_commit[peer_idx] = index;
-            state.volatile.notified_departures = state.volatile.notified_departures.remove(id);
         } else if members.contains(id) {
             state.volatile.pending_departed_commit[peer_idx] = 0;
-            state.volatile.notified_departures = state.volatile.notified_departures.remove(id);
         }
         id += 1;
     }
@@ -9882,7 +9878,6 @@ fn update_departure_notices(
         final(state).volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
         final(state).volatile.ctrl_query == old(state).volatile.ctrl_query,
         final(state).volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-        final(state).volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
         final(state).volatile.dedup.spec_wf(),
         final(out).spec_wf(),
         old(out).spec_len() <= final(out).spec_len(),
@@ -9934,7 +9929,6 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
             state.volatile.spec_staged_compaction_index() == old(state).volatile.spec_staged_compaction_index(),
             state.volatile.ctrl_query == old(state).volatile.ctrl_query,
             state.volatile.pending_departed_commit == old(state).volatile.pending_departed_commit,
-            state.volatile.spec_notified_departures() == old(state).volatile.spec_notified_departures(),
             state.volatile.dedup.spec_wf(),
             out.spec_wf(),
             old(out).spec_wf(),
@@ -10333,10 +10327,6 @@ verus! {
             Seq::new(MAX_PEERS as nat, |i: int| self.pending_departed_commit[i])
         }
 
-        pub open(crate) spec fn spec_notified_departures(&self) -> NodeSet {
-            self.notified_departures
-        }
-
         pub open(crate) spec fn spec_staged_snapshot_id(&self) -> PersistId {
             self.staged_snapshot_id
         }
@@ -10361,7 +10351,6 @@ verus! {
             && self.applied_index == other.applied_index
             && self.peers == other.peers
             && self.pending_departed_commit == other.pending_departed_commit
-            && self.spec_notified_departures() == other.spec_notified_departures()
             && self.votes_granted == other.votes_granted
             && self.pre_votes_granted == other.pre_votes_granted
             && self.pre_vote_term == other.pre_vote_term
@@ -10401,7 +10390,6 @@ verus! {
             && self.applied_index == other.applied_index
             && self.peers == other.peers
             && self.pending_departed_commit == other.pending_departed_commit
-            && self.spec_notified_departures() == other.spec_notified_departures()
             && self.votes_granted == other.votes_granted
             && self.pre_votes_granted == other.pre_votes_granted
             && self.pre_vote_term == other.pre_vote_term
@@ -10437,7 +10425,6 @@ verus! {
             && self.applied_index == other.applied_index
             && self.peers == other.peers
             && self.pending_departed_commit == other.pending_departed_commit
-            && self.spec_notified_departures() == other.spec_notified_departures()
             && self.votes_granted == other.votes_granted
             && self.pre_votes_granted == other.pre_votes_granted
             && self.pre_vote_term == other.pre_vote_term
@@ -10477,7 +10464,6 @@ verus! {
             && self.applied_index == other.applied_index
             && self.peers == other.peers
             && self.pending_departed_commit == other.pending_departed_commit
-            && self.spec_notified_departures() == other.spec_notified_departures()
             && self.votes_granted == other.votes_granted
             && self.pre_votes_granted == other.pre_votes_granted
             && self.pre_vote_term == other.pre_vote_term

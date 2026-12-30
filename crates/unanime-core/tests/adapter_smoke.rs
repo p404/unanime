@@ -410,6 +410,68 @@ fn connected_outgoing_learner_applies_removal_and_closes_latch() {
     assert_eq!(recovered.log.get(leave.index), Some(leave));
 }
 
+/// Leaders repeat the old removal for as long as they lead. It must not stop a new replica that
+/// reuses the id, if the group added the id back before the replica started.
+#[test]
+fn replica_that_is_added_back_before_it_starts_keeps_its_latch_open() {
+    for change_leader in [false, true] {
+        let voters = NodeSet::EMPTY.insert(1).insert(2);
+        let learners = NodeSet::EMPTY.insert(3);
+        let clock = ManualClock::new(ClockMode::BoundedUncertainty, 10, 1);
+        let mut nodes = [
+            new_adapter_node(1, voters, learners, &clock),
+            new_adapter_node(2, voters, learners, &clock),
+            new_adapter_node(3, voters, learners, &clock),
+        ];
+        let current_leader = |nodes: &[AdapterNode]| {
+            nodes
+                .iter()
+                .position(|n| n.replica.role() == Role::Leader)
+                .unwrap()
+        };
+        step_cluster(&mut nodes, &clock, 60);
+        let mut leader = current_leader(&nodes);
+        nodes[leader]
+            .replica
+            .propose(1, 1, 1, b"before".to_vec(), clock.now())
+            .unwrap();
+        step_cluster(&mut nodes, &clock, 12);
+        nodes[leader]
+            .replica
+            .propose_reconfig(voters, NodeSet::EMPTY, clock.now());
+        step_cluster(&mut nodes, &clock, 40);
+        assert!(nodes[2].replica.removal_latch().is_removed());
+
+        if change_leader {
+            let target = if leader == 0 { 2 } else { 1 };
+            nodes[leader].replica.request_takeover(target);
+            step_cluster(&mut nodes, &clock, 80);
+            leader = current_leader(&nodes);
+            assert_eq!(leader + 1, usize::from(target));
+            nodes[leader]
+                .replica
+                .propose(1, 2, 1, b"barrier".to_vec(), clock.now())
+                .unwrap();
+            step_cluster(&mut nodes, &clock, 80);
+        }
+        let state = nodes[leader].replica.kernel_state();
+        assert_ne!(state.volatile.pending_departure(3), 0);
+
+        nodes[leader]
+            .replica
+            .propose_reconfig(voters, learners, clock.now());
+        nodes[2] = new_adapter_node(3, voters, learners, &clock);
+        step_cluster(&mut nodes, &clock, 60);
+        assert!(!nodes[2].replica.removal_latch().is_removed());
+        assert_eq!(
+            nodes[2].replica.commit_index(),
+            nodes[leader].replica.commit_index()
+        );
+        let state = nodes[leader].replica.kernel_state();
+        assert_eq!(state.volatile.pending_departure(3), 0);
+    }
+}
+
 #[test]
 fn disconnected_learner_receives_removal_after_leader_compaction() {
     use unanime_kernel::{EntryKind, Input, NetMsg, step};
@@ -476,10 +538,11 @@ fn disconnected_learner_receives_removal_after_leader_compaction() {
     assert_eq!(nodes[2].sb.current().snapshot_anchor, anchor);
     assert!(latch.is_removed());
 
-    // Check acknowledgement handling independently of the closed driver's egress fence.
+    // An acknowledgement proves that the entries are stored, not that the replica applied its
+    // removal, so the leader must keep repeating the notice.
     let mut state = *nodes[leader].replica.kernel_state();
     let term = state.volatile.staged_term;
-    for (match_idx, pending) in [(removal, removal), (after, 0)] {
+    for match_idx in [removal, after] {
         step(
             &mut state,
             Input::NetRecv {
@@ -494,7 +557,7 @@ fn disconnected_learner_receives_removal_after_leader_compaction() {
                 now: clock.now(),
             },
         );
-        assert_eq!(state.volatile.pending_departure(3), pending);
+        assert_eq!(state.volatile.pending_departure(3), removal);
     }
 
     nodes[leader]

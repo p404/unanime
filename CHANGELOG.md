@@ -90,6 +90,13 @@ All notable changes to Unanime are documented in this file.
   interrupted truncation and erases appends that never finished. Before, their remains
   could return after later writes and show up as damaged slots. A torn write that
   replaces entries can still leave a damaged slot, which a peer repairs.
+- **A removed replica learns that it was removed (`unanime-kernel`).** The leader stopped
+  sending the notice once the replica had stored the removal, even if the replica did not
+  know yet that the removal was committed. A new leader never sent it at all. After a slow
+  write, a short network outage or a leader change, the replica could keep running with its
+  `RemovalLatch` open. The leader now repeats the notice for as long as it leads, and a new
+  leader continues. One case is left: if the removal is compacted and the leader then
+  changes before the replica hears of it, stop that replica yourself.
 
 ### Changed
 - Hosts that call `unanime_kernel::step` themselves must call the new `begin_wal_write`
@@ -107,6 +114,10 @@ All notable changes to Unanime are documented in this file.
   0.1.4 wrote keeps one weakness until it is compacted: if the disk stores the truncation
   marker of a slot but loses the header written over it in the same sync, that entry looks
   removed.
+- To use the id of a removed replica again, add it to the group and drop messages that
+  still wait for the old replica before you start the new one. Before, the other order
+  could work after a leader change. Now the new replica can hear of the old removal and
+  stop.
 - Call `propose_end_lease` only when every replica runs this version. Older replicas
   can serve a stale read after a handover.
 - Returning to 0.1.4 works once every uncompacted entry was written by 0.1.2 or

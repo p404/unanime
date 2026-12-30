@@ -30,28 +30,28 @@ On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and defer
 
 ## Authoritative Verification & Clean-Room VIR AST Audit (`vir-audit.json`)
 
-- **Authoritative Full-Crate Run:** `verify-88mntzes8v8dgp66` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 8 --threads 8 --memory 12Gi --rlimit 20 --timeout 3300`)
-- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`609` verified, `0` errors**)
-- **Companion Aeneas Lean 4 Verification:** Extraction `verify-skl129aavmawi4eo` (`pass`, 3 standard axioms), zero drift `verify-wbu9druk1jvv4pu8` + 6-kernel `--paranoid` replay `verify-13tjw9zytw6m0njt` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
+- **Authoritative Full-Crate Run:** `verify-k1hrxm92121qvwjc` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 8 --threads 8 --memory 12Gi --rlimit 20 --timeout 3300`)
+- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`612` verified, `0` errors**)
+- **Companion Aeneas Lean 4 Verification:** Extraction `verify-qlh0gru699hulw07` (`pass`, 3 standard axioms), zero drift `verify-l5d7zyxywcdlex79` + 6-kernel `--paranoid` replay `verify-4qpfd2k4saxljw0a` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
 - **Digests & Pins:**
-  - `bundle_sha256`: `9b4a3b0e3b9b0442972a9ea47bcd97f02e2e4034f7bc2aab99355e3985a61e3a`
-  - `crate_vir_sha256`: `9ecd5732edc662942659beab8ff9d3d1e27453bdd8ad04f6706a2d443b8d8ea8`
+  - `bundle_sha256`: `c2bddff4f9290d94e8b22b607727523c71da8867290b4ed1d5a1fe883d204448`
+  - `crate_vir_sha256`: `84abcf874e53b26c6edaff33cda977839749d8761c59ff107397f3b2314f2a55`
   - `verus_version`: `0.2026.12.13.c2ee748` (`rustc 1.100.1`, `Z3 4.16.0`)
   - `reflex_rlib`: `87cd2ec91c2acc8b2a7487c21513dc6640f722ccc07fb6e442669c865795f10a`
   - `reflex_vir`: `b58bb5056e58ff104c32245849b9e5470c9c88df477409df6430fa4b65f21b9b`
 
-### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-88mntzes8v8dgp66`)
+### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-k1hrxm92121qvwjc`)
 
 | Audit Category | Value | Status |
 |---|---|---|
 | `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` | Clean |
-| `crate_functions` (`exec` / `proof` / `spec`) | `877` (`302` / `190` / `385`), `total_vir_functions: 1488` | Full crate |
+| `crate_functions` (`exec` / `proof` / `spec`) | `878` (`304` / `190` / `384`), `total_vir_functions: 1512` | Full crate |
 | `external_body_fns` | `[]` (0) | Clean |
 | `assume_or_admit_fns` | `[]` (0) | Clean |
 | `assume_spec_fns` | `[]` (0) | Clean |
 | `unsafe_fns` | `[]` (0) | Clean |
 | `exec_assume_termination_fns` | `[]` (0) | Clean |
-| `rlimit_override_fns` | `["unanime_kernel::reflex_spec::lemma_persist_fwal_inv_acked", "unanime_kernel::reflex_spec::lemma_step_persist_follower_wal"]` (2) | `rlimit(60)` on two proof lemmas, `rlimit: 20` elsewhere |
+| `rlimit_override_fns` | `["unanime_kernel::machine::handle_net_append_entry", "unanime_kernel::machine::handle_net_append_req", "unanime_kernel::reflex_spec::lemma_persist_fwal_inv_acked", "unanime_kernel::reflex_spec::lemma_step_persist_follower_wal"]` (4) | `rlimit(60)` on two handlers and two proof lemmas, `rlimit: 20` elsewhere |
 | `uninterp_spec_fns` | `[]` (0) | Clean |
 | `reflex_glog_rollback_sites` | `[]` (0) | Clean |
 | `reflex_glog_fresh_sites` | `["unanime_kernel::reflex_bridge::impl&%0::new"]` (1) | Matches constructor 1-to-1 |

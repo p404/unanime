@@ -7287,7 +7287,7 @@ inductive messages.SafeHaltReason where
 | HashChainIntegrityError : Std.U64 → messages.SafeHaltReason
 
 /-- [unanime_kernel::machine::VolatileState]
-    Source: 'src/machine.rs', lines 259:0-336:1
+    Source: 'src/machine.rs', lines 259:0-337:1
     Visibility: public -/
 structure machine.VolatileState where
   role : types.Role
@@ -7305,7 +7305,6 @@ structure machine.VolatileState where
   applied_index : Std.U64
   peers : Array machine.PeerProgress 7#usize
   pending_departed_commit : Array Std.U64 7#usize
-  notified_departures : types.NodeSet
   votes_granted : types.NodeSet
   pre_votes_granted : types.NodeSet
   pre_vote_term : Std.U64
@@ -7331,7 +7330,7 @@ structure machine.VolatileState where
   halted : Option messages.SafeHaltReason
 
 /-- [unanime_kernel::machine::{unanime_kernel::machine::VolatileState}::pending_departure]:
-    Source: 'src/machine.rs', lines 346:4-352:5
+    Source: 'src/machine.rs', lines 347:4-353:5
     Visibility: public -/
 def machine.VolatileState.pending_departure
   (self : machine.VolatileState) (peer : Std.U16) : Result Std.U64 := do
@@ -7367,7 +7366,7 @@ structure types.KernelConfig where
   liveness_fabric_enabled : Bool
 
 /-- [unanime_kernel::machine::NodeState]
-    Source: 'src/machine.rs', lines 375:0-385:1
+    Source: 'src/machine.rs', lines 376:0-386:1
     Visibility: public -/
 structure machine.NodeState where
   cfg : types.KernelConfig
@@ -7375,7 +7374,7 @@ structure machine.NodeState where
   volatile : machine.VolatileState
 
 /-- [unanime_kernel::machine::sat_mul_u64]:
-    Source: 'src/machine.rs', lines 399:0-417:1 -/
+    Source: 'src/machine.rs', lines 400:0-418:1 -/
 def machine.sat_mul_u64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
   if b = 0#u64
   then ok 0#u64
@@ -7386,7 +7385,7 @@ def machine.sat_mul_u64 (a : Std.U64) (b : Std.U64) : Result Std.U64 := do
     else a * b
 
 /-- [unanime_kernel::machine::opt_u64_eq_val]:
-    Source: 'src/machine.rs', lines 423:0-428:1 -/
+    Source: 'src/machine.rs', lines 424:0-429:1 -/
 def machine.opt_u64_eq_val
   (opt : Option Std.U64) (val : Std.U64) : Result Bool := do
   match opt with
@@ -7394,7 +7393,7 @@ def machine.opt_u64_eq_val
   | some v => ok (v = val)
 
 /-- [unanime_kernel::machine::opt_u128_eq_val]:
-    Source: 'src/machine.rs', lines 434:0-439:1 -/
+    Source: 'src/machine.rs', lines 435:0-440:1 -/
 def machine.opt_u128_eq_val
   (opt : Option Std.U128) (val : Std.U128) : Result Bool := do
   match opt with
@@ -7402,7 +7401,7 @@ def machine.opt_u128_eq_val
   | some v => ok (v = val)
 
 /-- [unanime_kernel::machine::opt_u64_eq]:
-    Source: 'src/machine.rs', lines 445:0-451:1 -/
+    Source: 'src/machine.rs', lines 446:0-452:1 -/
 def machine.opt_u64_eq
   (a : Option Std.U64) (b : Option Std.U64) : Result Bool := do
   match a with
@@ -7414,7 +7413,7 @@ def machine.opt_u64_eq
               | some y => ok (x = y)
 
 /-- [unanime_kernel::machine::opt_u128_eq]:
-    Source: 'src/machine.rs', lines 457:0-463:1 -/
+    Source: 'src/machine.rs', lines 458:0-464:1 -/
 def machine.opt_u128_eq
   (a : Option Std.U128) (b : Option Std.U128) : Result Bool := do
   match a with
@@ -7426,7 +7425,7 @@ def machine.opt_u128_eq
               | some y => ok (x = y)
 
 /-- [unanime_kernel::machine::is_follower_or_recovering]:
-    Source: 'src/machine.rs', lines 469:0-474:1 -/
+    Source: 'src/machine.rs', lines 470:0-475:1 -/
 def machine.is_follower_or_recovering (role : types.Role) : Result Bool := do
   match role with
   | types.Role.Follower => ok true
@@ -7436,7 +7435,7 @@ def machine.is_follower_or_recovering (role : types.Role) : Result Bool := do
   | types.Role.RecoveringHead => ok true
 
 /-- [unanime_kernel::machine::lsu_blocks_reconfig]:
-    Source: 'src/machine.rs', lines 481:0-487:1 -/
+    Source: 'src/machine.rs', lines 482:0-488:1 -/
 def machine.lsu_blocks_reconfig
   (enabled : Bool) (current_lsu : Std.U64) (max_lsu : Std.U64) :
   Result Bool
@@ -7448,7 +7447,7 @@ def machine.lsu_blocks_reconfig
   else ok false
 
 /-- [unanime_kernel::machine::is_leader_fresh]:
-    Source: 'src/machine.rs', lines 496:0-517:1 -/
+    Source: 'src/machine.rs', lines 497:0-518:1 -/
 def machine.is_leader_fresh
   (role : types.Role) (current_leader : Std.U16) (ignore_sender : Std.U16)
   (now_earliest : Std.U64) (last_contact : Std.U64) (detect_ticks : Std.U64) :
@@ -7502,7 +7501,7 @@ def machine.is_leader_fresh
     else ok false
 
 /-- [unanime_kernel::machine::pre_vote_has_active_leader]:
-    Source: 'src/machine.rs', lines 524:0-539:1 -/
+    Source: 'src/machine.rs', lines 525:0-540:1 -/
 def machine.pre_vote_has_active_leader
   (role : types.Role) (bypass_leader_stickiness : Bool) (leader_fresh : Bool) :
   Result Bool
@@ -7535,7 +7534,7 @@ def machine.pre_vote_has_active_leader
          else ok false
 
 /-- [unanime_kernel::machine::bool_or]:
-    Source: 'src/machine.rs', lines 546:0-554:1 -/
+    Source: 'src/machine.rs', lines 547:0-555:1 -/
 def machine.bool_or (a : Bool) (b : Bool) : Result Bool := do
   if a
   then ok true
@@ -7544,7 +7543,7 @@ def machine.bool_or (a : Bool) (b : Bool) : Result Bool := do
        else ok false
 
 /-- [unanime_kernel::machine::bool_and]:
-    Source: 'src/machine.rs', lines 561:0-563:1 -/
+    Source: 'src/machine.rs', lines 562:0-564:1 -/
 def machine.bool_and (a : Bool) (b : Bool) : Result Bool := do
   if a
   then if b
@@ -7553,7 +7552,7 @@ def machine.bool_and (a : Bool) (b : Bool) : Result Bool := do
   else ok false
 
 /-- [unanime_kernel::machine::opt_u64_ne_val]:
-    Source: 'src/machine.rs', lines 569:0-574:1 -/
+    Source: 'src/machine.rs', lines 570:0-575:1 -/
 def machine.opt_u64_ne_val
   (opt : Option Std.U64) (val : Std.U64) : Result Bool := do
   match opt with
@@ -7561,7 +7560,7 @@ def machine.opt_u64_ne_val
   | some v => ok (v != val)
 
 /-- [unanime_kernel::machine::opt_u64_lt]:
-    Source: 'src/machine.rs', lines 580:0-585:1 -/
+    Source: 'src/machine.rs', lines 581:0-586:1 -/
 def machine.opt_u64_lt
   (opt : Option Std.U64) (limit : Std.U64) : Result Bool := do
   match opt with
@@ -7601,7 +7600,7 @@ def types.Role.Insts.CoreCmpPartialEqRole.eq
   ok (self1 = other1)
 
 /-- [unanime_kernel::machine::ctrl_query_min_term]:
-    Source: 'src/machine.rs', lines 1994:0-2011:1 -/
+    Source: 'src/machine.rs', lines 1993:0-2010:1 -/
 def machine.ctrl_query_min_term
   (state : machine.NodeState) (index : Std.U64) : Result Std.U64 := do
   let (pers_max, pers_unbounded) ←
@@ -7631,7 +7630,7 @@ def machine.ctrl_query_min_term
       else ok max_t
 
 /-- [unanime_kernel::machine::refresh_recovery_role]:
-    Source: 'src/machine.rs', lines 2097:0-2120:1 -/
+    Source: 'src/machine.rs', lines 2095:0-2118:1 -/
 def machine.refresh_recovery_role
   (state : machine.NodeState) : Result machine.NodeState := do
   let o ← log_window.LogWindow.lowest_faulty_index state.persisted.log
@@ -7701,7 +7700,7 @@ def machine.refresh_recovery_role
       else ok state
 
 /-- [unanime_kernel::machine::failover_rank]:
-    Source: 'src/machine.rs', lines 814:0-822:1
+    Source: 'src/machine.rs', lines 813:0-821:1
     Visibility: public -/
 def machine.failover_rank
   (self_id : Std.U16) (prev_term : Std.U64) (voters : types.NodeSet) :
@@ -7721,7 +7720,7 @@ def machine.failover_rank
     i3 % n
 
 /-- [unanime_kernel::machine::crash_recover]:
-    Source: 'src/machine.rs', lines 633:0-734:1
+    Source: 'src/machine.rs', lines 633:0-733:1
     Visibility: public -/
 def machine.crash_recover
   (cfg : types.KernelConfig) (persisted : machine.PersistedState)
@@ -7790,7 +7789,6 @@ def machine.crash_recover
             applied_index := persisted1.log.anchor.index,
             peers := a2,
             pending_departed_commit := a3,
-            notified_departures := types.NodeSet.EMPTY,
             votes_granted := types.NodeSet.EMPTY,
             pre_votes_granted := types.NodeSet.EMPTY,
             pre_vote_term := 0#u64,
@@ -7839,7 +7837,6 @@ def machine.crash_recover
             applied_index := persisted1.log.anchor.index,
             peers := a2,
             pending_departed_commit := a3,
-            notified_departures := types.NodeSet.EMPTY,
             votes_granted := types.NodeSet.EMPTY,
             pre_votes_granted := types.NodeSet.EMPTY,
             pre_vote_term := 0#u64,
@@ -7867,7 +7864,7 @@ def machine.crash_recover
       }
 
 /-- [unanime_kernel::machine::begin_wal_write]:
-    Source: 'src/machine.rs', lines 768:0-781:1
+    Source: 'src/machine.rs', lines 767:0-780:1
     Visibility: public -/
 def machine.begin_wal_write
   (state : machine.NodeState) (entry : types.EntryMeta) :
@@ -7898,7 +7895,7 @@ def machine.begin_wal_write
   else ok state
 
 /-- [unanime_kernel::machine::next_owned_term]:
-    Source: 'src/machine.rs', lines 796:0-807:1
+    Source: 'src/machine.rs', lines 795:0-806:1
     Visibility: public -/
 def machine.next_owned_term
   (self_id : Std.U16) (base : Std.U64) (_voter_count : Std.Usize) :
@@ -8001,7 +7998,7 @@ def types.DedupRing.record
         ok { self with entries := a, cursor := i1 }
 
 /-- [unanime_kernel::machine::replay_dedup_range]: loop body 0:
-    Source: 'src/machine.rs', lines 862:4-872:5 -/
+    Source: 'src/machine.rs', lines 861:4-871:5 -/
 @[rust_loop_body]
 def machine.replay_dedup_range_loop.body
   (log : log_window.LogWindow) (upto_index : Std.U64) (ring : types.DedupRing)
@@ -8030,7 +8027,7 @@ def machine.replay_dedup_range_loop.body
       else ok (cont (ring1, ok2, idx, true))
 
 /-- [unanime_kernel::machine::replay_dedup_range]: loop 0:
-    Source: 'src/machine.rs', lines 862:4-872:5 -/
+    Source: 'src/machine.rs', lines 861:4-871:5 -/
 @[rust_loop]
 def machine.replay_dedup_range_loop
   (ring : types.DedupRing) (log : log_window.LogWindow) (upto_index : Std.U64)
@@ -8043,7 +8040,7 @@ def machine.replay_dedup_range_loop
     (ring, ok1, idx, done1)
 
 /-- [unanime_kernel::machine::replay_dedup_range]:
-    Source: 'src/machine.rs', lines 843:0-874:1 -/
+    Source: 'src/machine.rs', lines 842:0-873:1 -/
 def machine.replay_dedup_range
   (ring : types.DedupRing) (log : log_window.LogWindow) (from_index : Std.U64)
   (upto_index : Std.U64) :
@@ -8059,7 +8056,7 @@ def machine.replay_dedup_range
     else ok none
 
 /-- [unanime_kernel::machine::build_local_snapshot_anchor]:
-    Source: 'src/machine.rs', lines 890:0-960:1
+    Source: 'src/machine.rs', lines 889:0-959:1
     Visibility: public -/
 def machine.build_local_snapshot_anchor
   (state : machine.NodeState) (anchor_index : Std.U64) :
@@ -8197,7 +8194,7 @@ impl_def types.Role.Insts.CoreCmpPartialEqRole : core.cmp.PartialEq types.Role
 }
 
 /-- [unanime_kernel::machine::compaction_needed_for_members]:
-    Source: 'src/machine.rs', lines 972:0-1009:1
+    Source: 'src/machine.rs', lines 971:0-1008:1
     Visibility: public -/
 def machine.compaction_needed_for_members
   (state : machine.NodeState) : Result (Option Std.U64) := do
@@ -8295,7 +8292,7 @@ def messages.StepEffects.has_room
   ok (self.len < types.MAX_STEP_EFFECTS)
 
 /-- [unanime_kernel::machine::alloc_persist_id]:
-    Source: 'src/machine.rs', lines 1408:0-1412:1 -/
+    Source: 'src/machine.rs', lines 1407:0-1411:1 -/
 def machine.alloc_persist_id
   (state : machine.NodeState) : Result (Std.U64 × machine.NodeState) := do
   let i ←
@@ -8304,7 +8301,7 @@ def machine.alloc_persist_id
     { state with volatile := { state.volatile with next_persist_id := i } })
 
 /-- [unanime_kernel::machine::stage_membership_snapshot]:
-    Source: 'src/machine.rs', lines 1026:0-1040:1 -/
+    Source: 'src/machine.rs', lines 1025:0-1039:1 -/
 def machine.stage_membership_snapshot
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -8340,7 +8337,7 @@ def machine.stage_membership_snapshot
   else ok (state, out)
 
 /-- [unanime_kernel::machine::log_at_least_as_up_to_date]:
-    Source: 'src/machine.rs', lines 1047:0-1049:1
+    Source: 'src/machine.rs', lines 1046:0-1048:1
     Visibility: public -/
 def machine.log_at_least_as_up_to_date
   (t1 : Std.U64) (i1 : Std.U64) (t2 : Std.U64) (i2 : Std.U64) :
@@ -8362,7 +8359,7 @@ inductive types.ReadAuth where
 | NoLease : types.ReadAuth
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 0:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop0.body
@@ -8381,7 +8378,7 @@ def machine.authorize_read_loop0.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 0:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop0
@@ -8396,7 +8393,7 @@ def machine.authorize_read_loop0
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 1:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop1.body
@@ -8415,7 +8412,7 @@ def machine.authorize_read_loop1.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 1:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop1
@@ -8430,7 +8427,7 @@ def machine.authorize_read_loop1
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 2:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop2.body
@@ -8449,7 +8446,7 @@ def machine.authorize_read_loop2.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 2:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop2
@@ -8464,7 +8461,7 @@ def machine.authorize_read_loop2
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 3:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop3.body
@@ -8483,7 +8480,7 @@ def machine.authorize_read_loop3.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 3:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop3
@@ -8498,7 +8495,7 @@ def machine.authorize_read_loop3
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 4:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop4.body
@@ -8517,7 +8514,7 @@ def machine.authorize_read_loop4.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 4:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop4
@@ -8532,7 +8529,7 @@ def machine.authorize_read_loop4
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 5:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop5.body
@@ -8551,7 +8548,7 @@ def machine.authorize_read_loop5.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 5:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop5
@@ -8566,7 +8563,7 @@ def machine.authorize_read_loop5
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 6:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop6.body
@@ -8585,7 +8582,7 @@ def machine.authorize_read_loop6.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 6:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop6
@@ -8600,7 +8597,7 @@ def machine.authorize_read_loop6
     i1
 
 /-- [unanime_kernel::machine::authorize_read]: loop body 7:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop_body]
 def machine.authorize_read_loop7.body
@@ -8619,7 +8616,7 @@ def machine.authorize_read_loop7.body
   else ok (done (types.ReadAuth.LocalImmediate commit_idx))
 
 /-- [unanime_kernel::machine::authorize_read]: loop 7:
-    Source: 'src/machine.rs', lines 1197:12-1262:1
+    Source: 'src/machine.rs', lines 1196:12-1261:1
     Visibility: public -/
 @[rust_loop]
 def machine.authorize_read_loop7
@@ -8634,7 +8631,7 @@ def machine.authorize_read_loop7
     i1
 
 /-- [unanime_kernel::machine::authorize_read]:
-    Source: 'src/machine.rs', lines 1100:0-1262:1
+    Source: 'src/machine.rs', lines 1099:0-1261:1
     Visibility: public -/
 def machine.authorize_read
   (state : machine.NodeState) (key : Std.U64) (now : types.ClockInterval) :
@@ -9258,7 +9255,7 @@ inductive messages.Input where
 | TriggerCanaryRotation : types.ClockInterval → messages.Input
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop body 0:
-    Source: 'src/machine.rs', lines 3345:4-3354:5 -/
+    Source: 'src/machine.rs', lines 3340:4-3349:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_voters_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -9293,7 +9290,7 @@ def machine.broadcast_to_voters_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]: loop 0:
-    Source: 'src/machine.rs', lines 3345:4-3354:5 -/
+    Source: 'src/machine.rs', lines 3340:4-3349:5 -/
 @[rust_loop]
 def machine.broadcast_to_voters_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -9306,7 +9303,7 @@ def machine.broadcast_to_voters_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_voters]:
-    Source: 'src/machine.rs', lines 3311:0-3355:1 -/
+    Source: 'src/machine.rs', lines 3306:0-3350:1 -/
 def machine.broadcast_to_voters
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -9316,7 +9313,7 @@ def machine.broadcast_to_voters
   machine.broadcast_to_voters_loop state is_control msg out voters 1#u16
 
 /-- [unanime_kernel::machine::pending_wal_write_is_live]:
-    Source: 'src/machine.rs', lines 2342:0-2364:1 -/
+    Source: 'src/machine.rs', lines 2340:0-2362:1 -/
 def machine.pending_wal_write_is_live
   (state : machine.NodeState) (pw : machine.PendingWalWrite) :
   Result Bool
@@ -9344,7 +9341,7 @@ def machine.pending_wal_write_is_live
           else ok (cur.entry_hash = pw.entry.entry_hash)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 0:
-    Source: 'src/machine.rs', lines 1874:4-1894:5 -/
+    Source: 'src/machine.rs', lines 1873:4-1893:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop0.body
   (stale_id : Std.U64) (old_len : Std.Usize)
@@ -9373,7 +9370,7 @@ def machine.drop_pending_sends_exact_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 0:
-    Source: 'src/machine.rs', lines 1874:4-1894:5 -/
+    Source: 'src/machine.rs', lines 1873:4-1893:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop0
   (a : Array machine.PendingSend 16#usize) (stale_id : Std.U64)
@@ -9386,7 +9383,7 @@ def machine.drop_pending_sends_exact_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop body 1:
-    Source: 'src/machine.rs', lines 1911:4-1914:5 -/
+    Source: 'src/machine.rs', lines 1910:4-1913:5 -/
 @[rust_loop_body]
 def machine.drop_pending_sends_exact_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9402,7 +9399,7 @@ def machine.drop_pending_sends_exact_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]: loop 1:
-    Source: 'src/machine.rs', lines 1911:4-1914:5 -/
+    Source: 'src/machine.rs', lines 1910:4-1913:5 -/
 @[rust_loop]
 def machine.drop_pending_sends_exact_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9414,7 +9411,7 @@ def machine.drop_pending_sends_exact_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_sends_exact]:
-    Source: 'src/machine.rs', lines 1856:0-1923:1 -/
+    Source: 'src/machine.rs', lines 1855:0-1922:1 -/
 def machine.drop_pending_sends_exact
   (state : machine.NodeState) (stale_id : Std.U64) :
   Result machine.NodeState
@@ -9438,7 +9435,7 @@ def machine.drop_pending_sends_exact
     }
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2422:4-2454:5 -/
+    Source: 'src/machine.rs', lines 2420:4-2452:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop0.body
   (old_len : Std.Usize) (state : machine.NodeState) (kept_len : Std.Usize)
@@ -9477,7 +9474,7 @@ def machine.prune_pending_wal_writes_loop0.body
   else ok (done (state, kept_len))
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2422:4-2454:5 -/
+    Source: 'src/machine.rs', lines 2420:4-2452:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop0
   (state : machine.NodeState) (old_len : Std.Usize) (kept_len : Std.Usize)
@@ -9490,7 +9487,7 @@ def machine.prune_pending_wal_writes_loop0
     (state, kept_len, i)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 2475:4-2484:5 -/
+    Source: 'src/machine.rs', lines 2473:4-2482:5 -/
 @[rust_loop_body]
 def machine.prune_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (state : machine.NodeState) (z : Std.Usize) :
@@ -9507,7 +9504,7 @@ def machine.prune_pending_wal_writes_loop1.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 2475:4-2484:5 -/
+    Source: 'src/machine.rs', lines 2473:4-2482:5 -/
 @[rust_loop]
 def machine.prune_pending_wal_writes_loop1
   (state : machine.NodeState) (old_len : Std.Usize) (z : Std.Usize) :
@@ -9519,7 +9516,7 @@ def machine.prune_pending_wal_writes_loop1
     (state, z)
 
 /-- [unanime_kernel::machine::prune_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2391:0-2492:1 -/
+    Source: 'src/machine.rs', lines 2389:0-2490:1 -/
 def machine.prune_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   if state.volatile.pending_wal_writes_len = 0#usize
@@ -9540,7 +9537,7 @@ def machine.prune_pending_wal_writes
       }
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop body 0:
-    Source: 'src/machine.rs', lines 1954:4-1971:5 -/
+    Source: 'src/machine.rs', lines 1953:4-1970:5 -/
 @[rust_loop_body]
 def machine.drop_pending_append_acks_from_loop0.body
   (corrupt_index : Std.U64) (old_len : Std.Usize)
@@ -9589,7 +9586,7 @@ def machine.drop_pending_append_acks_from_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop 0:
-    Source: 'src/machine.rs', lines 1954:4-1971:5 -/
+    Source: 'src/machine.rs', lines 1953:4-1970:5 -/
 @[rust_loop]
 def machine.drop_pending_append_acks_from_loop0
   (a : Array machine.PendingSend 16#usize) (corrupt_index : Std.U64)
@@ -9603,7 +9600,7 @@ def machine.drop_pending_append_acks_from_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop body 1:
-    Source: 'src/machine.rs', lines 1973:4-1976:5 -/
+    Source: 'src/machine.rs', lines 1972:4-1975:5 -/
 @[rust_loop_body]
 def machine.drop_pending_append_acks_from_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9619,7 +9616,7 @@ def machine.drop_pending_append_acks_from_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]: loop 1:
-    Source: 'src/machine.rs', lines 1973:4-1976:5 -/
+    Source: 'src/machine.rs', lines 1972:4-1975:5 -/
 @[rust_loop]
 def machine.drop_pending_append_acks_from_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9632,7 +9629,7 @@ def machine.drop_pending_append_acks_from_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_append_acks_from]:
-    Source: 'src/machine.rs', lines 1950:0-1978:1 -/
+    Source: 'src/machine.rs', lines 1949:0-1977:1 -/
 def machine.drop_pending_append_acks_from
   (state : machine.NodeState) (corrupt_index : Std.U64) :
   Result machine.NodeState
@@ -9656,7 +9653,7 @@ def machine.drop_pending_append_acks_from
     }
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop body 0:
-    Source: 'src/machine.rs', lines 1930:4-1940:5 -/
+    Source: 'src/machine.rs', lines 1929:4-1939:5 -/
 @[rust_loop_body]
 def machine.drop_pending_election_sends_loop0.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9696,7 +9693,7 @@ def machine.drop_pending_election_sends_loop0.body
   else ok (done (a, kept_len))
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop 0:
-    Source: 'src/machine.rs', lines 1930:4-1940:5 -/
+    Source: 'src/machine.rs', lines 1929:4-1939:5 -/
 @[rust_loop]
 def machine.drop_pending_election_sends_loop0
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9709,7 +9706,7 @@ def machine.drop_pending_election_sends_loop0
     (a, kept_len, i)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop body 1:
-    Source: 'src/machine.rs', lines 1942:4-1945:5 -/
+    Source: 'src/machine.rs', lines 1941:4-1944:5 -/
 @[rust_loop_body]
 def machine.drop_pending_election_sends_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -9725,7 +9722,7 @@ def machine.drop_pending_election_sends_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]: loop 1:
-    Source: 'src/machine.rs', lines 1942:4-1945:5 -/
+    Source: 'src/machine.rs', lines 1941:4-1944:5 -/
 @[rust_loop]
 def machine.drop_pending_election_sends_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -9738,7 +9735,7 @@ def machine.drop_pending_election_sends_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::drop_pending_election_sends]:
-    Source: 'src/machine.rs', lines 1926:0-1947:1 -/
+    Source: 'src/machine.rs', lines 1925:0-1946:1 -/
 def machine.drop_pending_election_sends
   (state : machine.NodeState) : Result machine.NodeState := do
   let (a, kept_len) ←
@@ -9760,7 +9757,7 @@ def machine.drop_pending_election_sends
     }
 
 /-- [unanime_kernel::machine::handle_local_corrupt_slot]:
-    Source: 'src/machine.rs', lines 9332:0-9397:1 -/
+    Source: 'src/machine.rs', lines 9255:0-9319:1 -/
 def machine.handle_local_corrupt_slot
   (state : machine.NodeState) (index : Std.U64) (is_proven_torn_tail : Bool)
   (out : messages.StepEffects) :
@@ -9831,8 +9828,7 @@ def machine.handle_local_corrupt_slot
                     state3.volatile
                       with
                       role := types.Role.RecoveringHead,
-                      pending_departed_commit := a,
-                      notified_departures := types.NodeSet.EMPTY
+                      pending_departed_commit := a
                   }
             }
         else ok state3
@@ -9883,7 +9879,7 @@ def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
   ok self.len
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop body 0:
-    Source: 'src/machine.rs', lines 9946:4-10000:5 -/
+    Source: 'src/machine.rs', lines 9940:4-9994:5 -/
 @[rust_loop_body]
 def machine.drain_committed_applies_loop.body
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (target : Std.U64)
@@ -9934,7 +9930,7 @@ def machine.drain_committed_applies_loop.body
   else ok (done (i, i1, dr, out))
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop 0:
-    Source: 'src/machine.rs', lines 9946:4-10000:5 -/
+    Source: 'src/machine.rs', lines 9940:4-9994:5 -/
 @[rust_loop]
 def machine.drain_committed_applies_loop
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (i : Std.U64)
@@ -9948,7 +9944,7 @@ def machine.drain_committed_applies_loop
     (i, i1, dr, out)
 
 /-- [unanime_kernel::machine::drain_committed_applies]:
-    Source: 'src/machine.rs', lines 9893:0-10033:1 -/
+    Source: 'src/machine.rs', lines 9888:0-10027:1 -/
 def machine.drain_committed_applies
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -10210,23 +10206,8 @@ def types.Membership.leave_joint
       outgoing_learners := types.NodeSet.EMPTY
     }
 
-/-- [unanime_kernel::types::{unanime_kernel::types::NodeSet}::remove]:
-    Source: 'src/types.rs', lines 234:4-242:5
-    Visibility: public -/
-def types.NodeSet.remove
-  (self : types.NodeSet) (id : Std.U16) : Result types.NodeSet := do
-  let b ← types.NodeSet.valid_id id
-  if b
-  then
-    let i ← id - 1#u16
-    let i1 ← 1#u16 <<< i
-    let i2 ← lift (~~~ i1)
-    let i3 ← lift (self.bits &&& i2)
-    ok { bits := i3 }
-  else ok self
-
 /-- [unanime_kernel::machine::update_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 9834:4-9844:5 -/
+    Source: 'src/machine.rs', lines 9832:4-9840:5 -/
 @[rust_loop_body]
 def machine.update_departure_notices_loop.body
   (members : types.NodeSet) (departed : types.NodeSet) (index : Std.U64)
@@ -10245,17 +10226,11 @@ def machine.update_departure_notices_loop.body
         do
         let a ←
           Array.update state.volatile.pending_departed_commit peer_idx index
-        let ns ← types.NodeSet.remove state.volatile.notified_departures id
         ok
           {
             state
               with
-              volatile :=
-                {
-                  state.volatile
-                    with
-                    pending_departed_commit := a, notified_departures := ns
-                }
+              volatile := { state.volatile with pending_departed_commit := a }
           }
       else
         do
@@ -10264,17 +10239,12 @@ def machine.update_departure_notices_loop.body
         then
           let a ←
             Array.update state.volatile.pending_departed_commit peer_idx 0#u64
-          let ns ← types.NodeSet.remove state.volatile.notified_departures id
           ok
             {
               state
                 with
                 volatile :=
-                  {
-                    state.volatile
-                      with
-                      pending_departed_commit := a, notified_departures := ns
-                  }
+                  { state.volatile with pending_departed_commit := a }
             }
         else ok state
     let id1 ← id + 1#u16
@@ -10282,7 +10252,7 @@ def machine.update_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 9834:4-9844:5 -/
+    Source: 'src/machine.rs', lines 9832:4-9840:5 -/
 @[rust_loop]
 def machine.update_departure_notices_loop
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10295,7 +10265,7 @@ def machine.update_departure_notices_loop
     (state, id)
 
 /-- [unanime_kernel::machine::update_departure_notices]:
-    Source: 'src/machine.rs', lines 9820:0-9845:1 -/
+    Source: 'src/machine.rs', lines 9814:0-9841:1 -/
 @[reducible]
 def machine.update_departure_notices
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10304,8 +10274,27 @@ def machine.update_departure_notices
   := do
   machine.update_departure_notices_loop state members departed index 1#u16
 
+/-- [unanime_kernel::machine::note_committed_config]:
+    Source: 'src/machine.rs', lines 9741:0-9752:1 -/
+def machine.note_committed_config
+  (state : machine.NodeState) (e : types.EntryMeta) :
+  Result machine.NodeState
+  := do
+  match e.kind with
+  | types.EntryKind.Data => ok state
+  | types.EntryKind.NoOp => ok state
+  | types.EntryKind.EndLease => ok state
+  | types.EntryKind.EnterJoint joint_cfg =>
+    let ns ← types.Membership.all_members joint_cfg
+    machine.update_departure_notices state ns types.NodeSet.EMPTY e.index
+  | types.EntryKind.LeaveJoint new_cfg =>
+    let (_, departed) ←
+      log_window.LogWindow.committed_departures state.volatile.vol_log e.index
+    let ns ← types.Membership.all_members new_cfg
+    machine.update_departure_notices state ns departed e.index
+
 /-- [unanime_kernel::machine::can_commit_under_lease_guard]:
-    Source: 'src/machine.rs', lines 9417:0-9454:1 -/
+    Source: 'src/machine.rs', lines 9339:0-9376:1 -/
 def machine.can_commit_under_lease_guard
   (state : machine.NodeState) (now : types.ClockInterval) : Result Bool := do
   if state.volatile.end_lease_committed_term > 0#u64
@@ -10479,7 +10468,7 @@ def types.EntryMeta.compute_full_hash
 def types.LOG_WINDOW_CONTROL_HEADROOM : Std.Usize := 8#usize
 
 /-- [unanime_kernel::machine::inflight_bytes_ok]:
-    Source: 'src/machine.rs', lines 3433:0-3441:1 -/
+    Source: 'src/machine.rs', lines 3428:0-3436:1 -/
 def machine.inflight_bytes_ok
   (inflight : Std.U64) (max_bytes : Std.U64) : Result Bool := do
   if inflight = 0#u64
@@ -10489,7 +10478,7 @@ def machine.inflight_bytes_ok
        else ok false
 
 /-- [unanime_kernel::machine::replication_members]:
-    Source: 'src/machine.rs', lines 2680:0-2695:1 -/
+    Source: 'src/machine.rs', lines 2678:0-2693:1 -/
 def machine.replication_members
   (state : machine.NodeState) : Result types.NodeSet := do
   let m ←
@@ -10501,7 +10490,7 @@ def machine.replication_members
   types.NodeSet.union ns ns1
 
 /-- [unanime_kernel::machine::leader_commit_for_peer]:
-    Source: 'src/machine.rs', lines 2660:0-2671:1 -/
+    Source: 'src/machine.rs', lines 2658:0-2669:1 -/
 def machine.leader_commit_for_peer
   (state : machine.NodeState) (peer : Std.U16) : Result Std.U64 := do
   if state.volatile.commit_index = 0#u64
@@ -10522,7 +10511,7 @@ def machine.leader_commit_for_peer
 @[global_simps, irreducible] def types.MAX_PENDING_WAL : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::emit_or_defer_wal_write]:
-    Source: 'src/machine.rs', lines 2305:0-2333:1 -/
+    Source: 'src/machine.rs', lines 2303:0-2331:1 -/
 def machine.emit_or_defer_wal_write
   (state : machine.NodeState) (persist_id : Std.U64) (entry : types.EntryMeta)
   (truncate_suffix : Bool) (out : messages.StepEffects) :
@@ -10579,7 +10568,7 @@ def machine.emit_or_defer_wal_write
     else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 0:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop0.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10660,7 +10649,7 @@ def machine.handle_propose_loop0.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 0:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop0
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10680,7 +10669,7 @@ def machine.handle_propose_loop0
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 1:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop1.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10761,7 +10750,7 @@ def machine.handle_propose_loop1.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 1:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop1
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10781,7 +10770,7 @@ def machine.handle_propose_loop1
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 2:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop2.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10862,7 +10851,7 @@ def machine.handle_propose_loop2.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 2:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop2
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10882,7 +10871,7 @@ def machine.handle_propose_loop2
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 3:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop3.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -10963,7 +10952,7 @@ def machine.handle_propose_loop3.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 3:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop3
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -10983,7 +10972,7 @@ def machine.handle_propose_loop3
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 4:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop4.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -11064,7 +11053,7 @@ def machine.handle_propose_loop4.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 4:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop4
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -11084,7 +11073,7 @@ def machine.handle_propose_loop4
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]: loop body 5:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop_body]
 def machine.handle_propose_loop5.body
   (payload_bytes : Std.U32) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -11165,7 +11154,7 @@ def machine.handle_propose_loop5.body
   else ok (done (state, out))
 
 /-- [unanime_kernel::machine::handle_propose]: loop 5:
-    Source: 'src/machine.rs', lines 4368:4-4391:5 -/
+    Source: 'src/machine.rs', lines 4347:4-4370:5 -/
 @[rust_loop]
 def machine.handle_propose_loop5
   (state : machine.NodeState) (payload_bytes : Std.U32)
@@ -11185,7 +11174,7 @@ def machine.handle_propose_loop5
     (state, out, id)
 
 /-- [unanime_kernel::machine::handle_propose]:
-    Source: 'src/machine.rs', lines 4137:0-4397:1 -/
+    Source: 'src/machine.rs', lines 4117:0-4376:1 -/
 def machine.handle_propose
   (state : machine.NodeState) (client_id : Std.U64) (seq_no : Std.U64)
   (key_hint : Std.U64) (payload_digest : Std.U128) (payload_bytes : Std.U32)
@@ -12081,7 +12070,7 @@ def machine.handle_propose
                        }, out1)
 
 /-- [unanime_kernel::machine::reset_election_deadline]:
-    Source: 'src/machine.rs', lines 2718:0-2734:1 -/
+    Source: 'src/machine.rs', lines 2716:0-2732:1 -/
 def machine.reset_election_deadline
   (state : machine.NodeState) (now : Std.U64) (retry_jitter : Std.U64) :
   Result machine.NodeState
@@ -12107,7 +12096,7 @@ def machine.reset_election_deadline
     }
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2194:4-2227:5 -/
+    Source: 'src/machine.rs', lines 2192:4-2225:5 -/
 @[rust_loop_body]
 def machine.clear_pending_wal_writes_loop.body
   (old_len : Std.Usize) (state : machine.NodeState) (i : Std.Usize) :
@@ -12142,7 +12131,7 @@ def machine.clear_pending_wal_writes_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2194:4-2227:5 -/
+    Source: 'src/machine.rs', lines 2192:4-2225:5 -/
 @[rust_loop]
 def machine.clear_pending_wal_writes_loop
   (state : machine.NodeState) (old_len : Std.Usize) (i : Std.Usize) :
@@ -12154,7 +12143,7 @@ def machine.clear_pending_wal_writes_loop
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2171:0-2235:1 -/
+    Source: 'src/machine.rs', lines 2169:0-2233:1 -/
 def machine.clear_pending_wal_writes
   (state : machine.NodeState) : Result machine.NodeState := do
   let state1 ←
@@ -12168,7 +12157,7 @@ def machine.clear_pending_wal_writes
     }
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop body 0:
-    Source: 'src/machine.rs', lines 2141:4-2144:5 -/
+    Source: 'src/machine.rs', lines 2139:4-2142:5 -/
 @[rust_loop_body]
 def machine.clear_pending_sends_loop.body
   (state : machine.NodeState) (i : Std.Usize) :
@@ -12177,11 +12166,11 @@ def machine.clear_pending_sends_loop.body
     log_window.LogWindow × (Array machine.PendingSend 16#usize) × (Array
     machine.PendingWalWrite 16#usize) × Std.Usize × Std.U64 × Std.U64 ×
     Std.U64 × Std.U64 × Std.U64 × (Array machine.PeerProgress 7#usize) ×
-    (Array Std.U64 7#usize) × types.NodeSet × types.NodeSet × types.NodeSet
-    × Std.U64 × Bool × Std.U64 × Std.U64 × Std.U32 × Std.U64 × Std.U64
-    × Std.U16 × Bool × Std.U64 × Std.U64 × Std.U64 × types.SnapshotAnchor
-    × Std.U16 × Std.U64 × Std.U64 × Std.U64 × Std.U64 × types.DedupRing
-    × machine.CtrlQueryState × (Option messages.SafeHaltReason)))
+    (Array Std.U64 7#usize) × types.NodeSet × types.NodeSet × Std.U64 ×
+    Bool × Std.U64 × Std.U64 × Std.U32 × Std.U64 × Std.U64 × Std.U16 ×
+    Bool × Std.U64 × Std.U64 × Std.U64 × types.SnapshotAnchor × Std.U16 ×
+    Std.U64 × Std.U64 × Std.U64 × Std.U64 × types.DedupRing ×
+    machine.CtrlQueryState × (Option messages.SafeHaltReason)))
   := do
   if i < state.volatile.pending_sends_len
   then
@@ -12199,8 +12188,7 @@ def machine.clear_pending_sends_loop.body
       state.volatile.next_persist_id, state.volatile.commit_index,
       state.volatile.staged_leader_commit, state.volatile.known_leader_commit,
       state.volatile.applied_index, state.volatile.peers,
-      state.volatile.pending_departed_commit,
-      state.volatile.notified_departures, state.volatile.votes_granted,
+      state.volatile.pending_departed_commit, state.volatile.votes_granted,
       state.volatile.pre_votes_granted, state.volatile.pre_vote_term,
       state.volatile.pre_vote_bypass_stickiness,
       state.volatile.pre_vote_base_term, state.volatile.election_deadline_tick,
@@ -12215,7 +12203,7 @@ def machine.clear_pending_sends_loop.body
       state.volatile.dedup, state.volatile.ctrl_query, state.volatile.halted))
 
 /-- [unanime_kernel::machine::clear_pending_sends]: loop 0:
-    Source: 'src/machine.rs', lines 2141:4-2144:5 -/
+    Source: 'src/machine.rs', lines 2139:4-2142:5 -/
 @[rust_loop]
 def machine.clear_pending_sends_loop
   (state : machine.NodeState) (i : Std.Usize) :
@@ -12224,23 +12212,22 @@ def machine.clear_pending_sends_loop
     × (Array machine.PendingWalWrite 16#usize) × Std.Usize × Std.U64 ×
     Std.U64 × Std.U64 × Std.U64 × Std.U64 × (Array machine.PeerProgress
     7#usize) × (Array Std.U64 7#usize) × types.NodeSet × types.NodeSet ×
-    types.NodeSet × Std.U64 × Bool × Std.U64 × Std.U64 × Std.U32 ×
-    Std.U64 × Std.U64 × Std.U16 × Bool × Std.U64 × Std.U64 × Std.U64 ×
-    types.SnapshotAnchor × Std.U16 × Std.U64 × Std.U64 × Std.U64 × Std.U64
-    × types.DedupRing × machine.CtrlQueryState × (Option
-    messages.SafeHaltReason))
+    Std.U64 × Bool × Std.U64 × Std.U64 × Std.U32 × Std.U64 × Std.U64 ×
+    Std.U16 × Bool × Std.U64 × Std.U64 × Std.U64 × types.SnapshotAnchor ×
+    Std.U16 × Std.U64 × Std.U64 × Std.U64 × Std.U64 × types.DedupRing ×
+    machine.CtrlQueryState × (Option messages.SafeHaltReason))
   := do
   loop
     (fun (state1, i1) => machine.clear_pending_sends_loop.body state1 i1)
     (state, i)
 
 /-- [unanime_kernel::machine::clear_pending_sends]:
-    Source: 'src/machine.rs', lines 2131:0-2150:1 -/
+    Source: 'src/machine.rs', lines 2129:0-2148:1 -/
 def machine.clear_pending_sends
   (state : machine.NodeState) : Result machine.NodeState := do
   let (kc, ps, r, i, i1, lw, a, a1, i2, i3, i4, i5, i6, i7, a2, a3, ns, ns1,
-    ns2, i8, b, i9, i10, i11, i12, i13, i14, b1, i15, i16, i17, sa, i18, i19,
-    i20, i21, i22, dr, cqs, o) ←
+    i8, b, i9, i10, i11, i12, i13, i14, b1, i15, i16, i17, sa, i18, i19, i20,
+    i21, i22, dr, cqs, o) ←
     machine.clear_pending_sends_loop state 0#usize
   ok
     {
@@ -12263,9 +12250,8 @@ def machine.clear_pending_sends
           applied_index := i7,
           peers := a2,
           pending_departed_commit := a3,
-          notified_departures := ns,
-          votes_granted := ns1,
-          pre_votes_granted := ns2,
+          votes_granted := ns,
+          pre_votes_granted := ns1,
           pre_vote_term := i8,
           pre_vote_bypass_stickiness := b,
           pre_vote_base_term := i9,
@@ -12291,7 +12277,7 @@ def machine.clear_pending_sends
     }
 
 /-- [unanime_kernel::machine::become_follower]:
-    Source: 'src/machine.rs', lines 2785:0-2833:1 -/
+    Source: 'src/machine.rs', lines 2782:0-2829:1 -/
 def machine.become_follower
   (state : machine.NodeState) (new_term : Std.U64) (leader : Std.U16)
   (now : Std.U64) :
@@ -12343,7 +12329,6 @@ def machine.become_follower
                 with
                 role := r,
                 pending_departed_commit := a,
-                notified_departures := types.NodeSet.EMPTY,
                 votes_granted := types.NodeSet.EMPTY,
                 pre_votes_granted := types.NodeSet.EMPTY,
                 pre_vote_term := 0#u64,
@@ -12369,7 +12354,7 @@ def machine.become_follower
     } now 0#u64
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 1:
-    Source: 'src/machine.rs', lines 9664:12-9682:13 -/
+    Source: 'src/machine.rs', lines 9584:12-9602:13 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12397,7 +12382,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   else ok (done replicated)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 1:
-    Source: 'src/machine.rs', lines 9664:12-9682:13 -/
+    Source: 'src/machine.rs', lines 9584:12-9602:13 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12411,7 +12396,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0
     (replicated, id)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 0:
-    Source: 'src/machine.rs', lines 9642:4-9688:5 -/
+    Source: 'src/machine.rs', lines 9562:4-9608:5 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0.body
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12439,7 +12424,7 @@ def machine.try_advance_commit_and_apply_inner_loop0.body
   else ok (done candidate_commit)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 0:
-    Source: 'src/machine.rs', lines 9642:4-9688:5 -/
+    Source: 'src/machine.rs', lines 9562:4-9608:5 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12454,7 +12439,7 @@ def machine.try_advance_commit_and_apply_inner_loop0
     (candidate_commit, idx)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 2:
-    Source: 'src/machine.rs', lines 9731:8-9759:9 -/
+    Source: 'src/machine.rs', lines 9651:8-9672:9 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop1.body
   (candidate_commit : Std.U64) (state : machine.NodeState)
@@ -12469,38 +12454,27 @@ def machine.try_advance_commit_and_apply_inner_loop1.body
       match o with
       | none => ok (state, pending_leave)
       | some e =>
+        do
+        let state2 ← machine.note_committed_config state e
         match e.kind with
-        | types.EntryKind.Data => ok (state, pending_leave)
-        | types.EntryKind.NoOp => ok (state, pending_leave)
+        | types.EntryKind.Data => ok (state2, pending_leave)
+        | types.EntryKind.NoOp => ok (state2, pending_leave)
         | types.EntryKind.EndLease =>
           ok
             ({
-               state
+               state2
                  with
                  volatile :=
-                   { state.volatile with end_lease_committed_term := e.term }
+                   { state2.volatile with end_lease_committed_term := e.term }
              }, pending_leave)
-        | types.EntryKind.EnterJoint joint_cfg =>
-          do
-          let ns ← types.Membership.all_members joint_cfg
-          let state2 ←
-            machine.update_departure_notices state ns types.NodeSet.EMPTY scan
-          ok (state2, some joint_cfg)
-        | types.EntryKind.LeaveJoint new_cfg =>
-          do
-          let (_, departed) ←
-            log_window.LogWindow.committed_departures state.volatile.vol_log
-              scan
-          let ns ← types.Membership.all_members new_cfg
-          let state2 ←
-            machine.update_departure_notices state ns departed scan
-          ok (state2, none)
+        | types.EntryKind.EnterJoint joint_cfg => ok (state2, some joint_cfg)
+        | types.EntryKind.LeaveJoint _ => ok (state2, none)
     let scan1 ← scan + 1#u64
     ok (cont (state1, pending_leave1, scan1))
   else ok (done (state, pending_leave))
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 2:
-    Source: 'src/machine.rs', lines 9731:8-9759:9 -/
+    Source: 'src/machine.rs', lines 9651:8-9672:9 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop1
   (state : machine.NodeState) (candidate_commit : Std.U64)
@@ -12514,7 +12488,7 @@ def machine.try_advance_commit_and_apply_inner_loop1
     (state, pending_leave, scan)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]:
-    Source: 'src/machine.rs', lines 9599:0-9813:1 -/
+    Source: 'src/machine.rs', lines 9519:0-9726:1 -/
 def machine.try_advance_commit_and_apply_inner
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) (drain_applies : Bool) :
@@ -12619,7 +12593,7 @@ def machine.try_advance_commit_and_apply_inner
     else ok (state, out)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply]:
-    Source: 'src/machine.rs', lines 9525:0-9527:1 -/
+    Source: 'src/machine.rs', lines 9446:0-9448:1 -/
 def machine.try_advance_commit_and_apply
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -12628,7 +12602,7 @@ def machine.try_advance_commit_and_apply
   machine.try_advance_commit_and_apply_inner state now out true
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop body 0:
-    Source: 'src/machine.rs', lines 8323:4-8355:5 -/
+    Source: 'src/machine.rs', lines 8250:4-8282:5 -/
 @[rust_loop_body]
 def machine.find_persisted_divergence_loop.body
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12819,7 +12793,7 @@ def machine.find_persisted_divergence_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop 0:
-    Source: 'src/machine.rs', lines 8323:4-8355:5 -/
+    Source: 'src/machine.rs', lines 8250:4-8282:5 -/
 @[rust_loop]
 def machine.find_persisted_divergence_loop
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12836,7 +12810,7 @@ def machine.find_persisted_divergence_loop
     scan
 
 /-- [unanime_kernel::machine::find_persisted_divergence]:
-    Source: 'src/machine.rs', lines 8282:0-8357:1 -/
+    Source: 'src/machine.rs', lines 8209:0-8284:1 -/
 def machine.find_persisted_divergence
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (scan_limit : Std.U64) :
@@ -12852,7 +12826,7 @@ def machine.find_persisted_divergence
     pers_log.max_compacted_local_ts vol_log scan_limit scan
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 8615:4-8657:5 -/
+    Source: 'src/machine.rs', lines 8542:4-8584:5 -/
 @[rust_loop_body]
 def machine.sync_persisted_log_to_wal_loop.body
   (vol_log : log_window.LogWindow) (target : Std.U64)
@@ -12886,7 +12860,7 @@ def machine.sync_persisted_log_to_wal_loop.body
   else ok (done (pers_log, now))
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop 0:
-    Source: 'src/machine.rs', lines 8615:4-8657:5 -/
+    Source: 'src/machine.rs', lines 8542:4-8584:5 -/
 @[rust_loop]
 def machine.sync_persisted_log_to_wal_loop
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
@@ -12901,7 +12875,7 @@ def machine.sync_persisted_log_to_wal_loop
     (pers_log, now, idx, sync_ok)
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]:
-    Source: 'src/machine.rs', lines 8494:0-8673:1 -/
+    Source: 'src/machine.rs', lines 8421:0-8600:1 -/
 def machine.sync_persisted_log_to_wal
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (durable_index : Std.U64) (now : types.ClockInterval) :
@@ -12978,7 +12952,7 @@ def machine.sync_persisted_log_to_wal
     ok pers_log5
 
 /-- [unanime_kernel::machine::emit_pending_send]:
-    Source: 'src/machine.rs', lines 1515:0-1527:1 -/
+    Source: 'src/machine.rs', lines 1514:0-1526:1 -/
 def machine.emit_pending_send
   (ps : machine.PendingSend) (out : messages.StepEffects) :
   Result messages.StepEffects
@@ -12995,7 +12969,7 @@ def machine.emit_pending_send
     ok out1
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 1769:4-1809:5 -/
+    Source: 'src/machine.rs', lines 1768:4-1808:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop0.body
   (ps : machine.PersistedState) (acked_id : Std.U64) (old_len : Std.Usize)
@@ -13034,7 +13008,7 @@ def machine.flush_pending_sends_after_wal_loop0.body
   else ok (done (ps, a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 0:
-    Source: 'src/machine.rs', lines 1769:4-1809:5 -/
+    Source: 'src/machine.rs', lines 1768:4-1808:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop0
   (ps : machine.PersistedState) (a : Array machine.PendingSend 16#usize)
@@ -13050,7 +13024,7 @@ def machine.flush_pending_sends_after_wal_loop0
     (a, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop body 1:
-    Source: 'src/machine.rs', lines 1826:4-1829:5 -/
+    Source: 'src/machine.rs', lines 1825:4-1828:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_wal_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -13066,7 +13040,7 @@ def machine.flush_pending_sends_after_wal_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]: loop 1:
-    Source: 'src/machine.rs', lines 1826:4-1829:5 -/
+    Source: 'src/machine.rs', lines 1825:4-1828:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_wal_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -13079,7 +13053,7 @@ def machine.flush_pending_sends_after_wal_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_wal]:
-    Source: 'src/machine.rs', lines 1733:0-1837:1 -/
+    Source: 'src/machine.rs', lines 1732:0-1836:1 -/
 def machine.flush_pending_sends_after_wal
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -13106,7 +13080,7 @@ def machine.flush_pending_sends_after_wal
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_wal]:
-    Source: 'src/machine.rs', lines 8825:0-8927:1 -/
+    Source: 'src/machine.rs', lines 8750:0-8852:1 -/
 def machine.handle_persist_ack_wal
   (state : machine.NodeState) (persist_id : Std.U64) (durable_index : Std.U64)
   (durable_term : Std.U64) (now : types.ClockInterval)
@@ -13342,8 +13316,47 @@ def machine.handle_persist_ack_wal
     let state1 ← machine.drop_pending_sends_exact state persist_id
     ok (state1, out)
 
+/-- [unanime_kernel::machine::restore_departure_notices]: loop body 0:
+    Source: 'src/machine.rs', lines 9791:4-9802:5 -/
+@[rust_loop_body]
+def machine.restore_departure_notices_loop.body
+  (last : Std.U64) (state : machine.NodeState) (scan : Std.U64) :
+  Result (ControlFlow (machine.NodeState × Std.U64) machine.NodeState)
+  := do
+  if scan < last
+  then
+    let scan1 ← scan + 1#u64
+    let o ← log_window.LogWindow.get state.volatile.vol_log scan1
+    match o with
+    | none => ok (cont (state, scan1))
+    | some e =>
+      let state1 ← machine.note_committed_config state e
+      ok (cont (state1, scan1))
+  else ok (done state)
+
+/-- [unanime_kernel::machine::restore_departure_notices]: loop 0:
+    Source: 'src/machine.rs', lines 9791:4-9802:5 -/
+@[rust_loop]
+def machine.restore_departure_notices_loop
+  (state : machine.NodeState) (last : Std.U64) (scan : Std.U64) :
+  Result machine.NodeState
+  := do
+  loop
+    (fun (state1, scan1) => machine.restore_departure_notices_loop.body last
+      state1 scan1)
+    (state, scan)
+
+/-- [unanime_kernel::machine::restore_departure_notices]:
+    Source: 'src/machine.rs', lines 9771:0-9803:1 -/
+def machine.restore_departure_notices
+  (state : machine.NodeState) : Result machine.NodeState := do
+  let i ← log_window.LogWindow.last_index state.volatile.vol_log
+  let last ← lift (core.cmp.impls.OrdU64.min state.volatile.commit_index i)
+  machine.restore_departure_notices_loop state last
+    state.volatile.vol_log.anchor.index
+
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop body 0:
-    Source: 'src/machine.rs', lines 3414:4-3423:5 -/
+    Source: 'src/machine.rs', lines 3409:4-3418:5 -/
 @[rust_loop_body]
 def machine.broadcast_to_all_members_loop.body
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -13378,7 +13391,7 @@ def machine.broadcast_to_all_members_loop.body
   else ok (done out)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]: loop 0:
-    Source: 'src/machine.rs', lines 3414:4-3423:5 -/
+    Source: 'src/machine.rs', lines 3409:4-3418:5 -/
 @[rust_loop]
 def machine.broadcast_to_all_members_loop
   (state : machine.NodeState) (is_control : Bool) (msg : messages.NetMsg)
@@ -13391,7 +13404,7 @@ def machine.broadcast_to_all_members_loop
     (out, id)
 
 /-- [unanime_kernel::machine::broadcast_to_all_members]:
-    Source: 'src/machine.rs', lines 3380:0-3424:1 -/
+    Source: 'src/machine.rs', lines 3375:0-3419:1 -/
 def machine.broadcast_to_all_members
   (state : machine.NodeState) (membership : types.Membership)
   (is_control : Bool) (msg : messages.NetMsg) (out : messages.StepEffects) :
@@ -13401,7 +13414,7 @@ def machine.broadcast_to_all_members
   machine.broadcast_to_all_members_loop state is_control msg out members 1#u16
 
 /-- [unanime_kernel::machine::become_leader]: loop body 0:
-    Source: 'src/machine.rs', lines 3257:4-3274:5 -/
+    Source: 'src/machine.rs', lines 3252:4-3269:5 -/
 @[rust_loop_body]
 def machine.become_leader_loop.body
   (i : Std.U16) (now : Std.U64) (last_idx : Std.U64)
@@ -13433,7 +13446,7 @@ def machine.become_leader_loop.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::become_leader]: loop 0:
-    Source: 'src/machine.rs', lines 3257:4-3274:5 -/
+    Source: 'src/machine.rs', lines 3252:4-3269:5 -/
 @[rust_loop]
 def machine.become_leader_loop
   (i : Std.U16) (a : Array machine.PeerProgress 7#usize) (now : Std.U64)
@@ -13445,23 +13458,14 @@ def machine.become_leader_loop
     (a, id)
 
 /-- [unanime_kernel::machine::become_leader]:
-    Source: 'src/machine.rs', lines 3168:0-3286:1 -/
+    Source: 'src/machine.rs', lines 3162:0-3281:1 -/
 def machine.become_leader
   (state : machine.NodeState) (now : Std.U64) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
   := do
   let state1 ← machine.clear_pending_wal_writes state
-  let membership ←
-    log_window.LogWindow.latest_membership state1.persisted.log
-  let last_idx ← log_window.LogWindow.last_index state1.persisted.log
-  let a ←
-    machine.become_leader_loop state1.cfg.self_id state1.volatile.peers now
-      last_idx 1#u16
-  let i ← log_window.LogWindow.last_index state1.persisted.log
-  let i1 ← log_window.LogWindow.last_term state1.persisted.log
-  let i2 ← log_window.LogWindow.last_hash state1.persisted.log
-  let out1 ←
-    machine.broadcast_to_all_members
+  let state2 ←
+    machine.restore_departure_notices
       {
         state1
           with
@@ -13469,44 +13473,59 @@ def machine.become_leader
             {
               state1.volatile
                 with
-                role := types.Role.Leader,
                 vol_log := state1.persisted.log,
                 staged_leader_commit := state1.volatile.commit_index,
+                staged_snapshot_id := 0#u64,
+                staged_snapshot_from := 0#u16,
+                staged_compaction_index := 0#u64
+            }
+      }
+  let membership ←
+    log_window.LogWindow.latest_membership state2.volatile.vol_log
+  let last_idx ← log_window.LogWindow.last_index state2.persisted.log
+  let a ←
+    machine.become_leader_loop state2.cfg.self_id state2.volatile.peers now
+      last_idx 1#u16
+  let i ← log_window.LogWindow.last_index state2.volatile.vol_log
+  let i1 ← log_window.LogWindow.last_term state2.volatile.vol_log
+  let i2 ← log_window.LogWindow.last_hash state2.volatile.vol_log
+  let out1 ←
+    machine.broadcast_to_all_members
+      {
+        state2
+          with
+          volatile :=
+            {
+              state2.volatile
+                with
+                role := types.Role.Leader,
                 peers := a,
                 last_leader_contact_tick := now,
                 last_quorum_ack_tick := now,
-                current_leader := state1.cfg.self_id,
-                staged_snapshot_id := 0#u64,
-                staged_snapshot_from := 0#u16,
-                staged_compaction_index := 0#u64,
-                max_lsu := state1.volatile.current_lsu
+                current_leader := state2.cfg.self_id,
+                max_lsu := state2.volatile.current_lsu
             }
-      } membership true (messages.NetMsg.AppendReq state1.volatile.staged_term
-      i i1 i2 none state1.volatile.commit_index) out
+      } membership true (messages.NetMsg.AppendReq state2.volatile.staged_term
+      i i1 i2 none state2.volatile.commit_index) out
   ok
     ({
-       state1
+       state2
          with
          volatile :=
            {
-             state1.volatile
+             state2.volatile
                with
                role := types.Role.Leader,
-               vol_log := state1.persisted.log,
-               staged_leader_commit := state1.volatile.commit_index,
                peers := a,
                last_leader_contact_tick := now,
                last_quorum_ack_tick := now,
-               current_leader := state1.cfg.self_id,
-               staged_snapshot_id := 0#u64,
-               staged_snapshot_from := 0#u16,
-               staged_compaction_index := 0#u64,
-               max_lsu := state1.volatile.current_lsu
+               current_leader := state2.cfg.self_id,
+               max_lsu := state2.volatile.current_lsu
            }
      }, out1)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 0:
-    Source: 'src/machine.rs', lines 2566:4-2607:5 -/
+    Source: 'src/machine.rs', lines 2564:4-2605:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop0.body
   (old_len : Std.Usize) (state : machine.NodeState)
@@ -13573,7 +13592,7 @@ def machine.flush_pending_wal_writes_loop0.body
   else ok (done (state, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 0:
-    Source: 'src/machine.rs', lines 2566:4-2607:5 -/
+    Source: 'src/machine.rs', lines 2564:4-2605:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop0
   (state : machine.NodeState) (out : messages.StepEffects)
@@ -13587,7 +13606,7 @@ def machine.flush_pending_wal_writes_loop0
     (state, out, kept_len, i)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop body 1:
-    Source: 'src/machine.rs', lines 2628:4-2637:5 -/
+    Source: 'src/machine.rs', lines 2626:4-2635:5 -/
 @[rust_loop_body]
 def machine.flush_pending_wal_writes_loop1.body
   (old_len : Std.Usize) (state : machine.NodeState) (z : Std.Usize) :
@@ -13604,7 +13623,7 @@ def machine.flush_pending_wal_writes_loop1.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]: loop 1:
-    Source: 'src/machine.rs', lines 2628:4-2637:5 -/
+    Source: 'src/machine.rs', lines 2626:4-2635:5 -/
 @[rust_loop]
 def machine.flush_pending_wal_writes_loop1
   (state : machine.NodeState) (old_len : Std.Usize) (z : Std.Usize) :
@@ -13616,7 +13635,7 @@ def machine.flush_pending_wal_writes_loop1
     (state, z)
 
 /-- [unanime_kernel::machine::flush_pending_wal_writes]:
-    Source: 'src/machine.rs', lines 2529:0-2645:1 -/
+    Source: 'src/machine.rs', lines 2527:0-2643:1 -/
 def machine.flush_pending_wal_writes
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -13639,7 +13658,7 @@ def machine.flush_pending_wal_writes
        }, out1)
 
 /-- [unanime_kernel::machine::hardstate_barrier_met]:
-    Source: 'src/machine.rs', lines 1534:0-1542:1 -/
+    Source: 'src/machine.rs', lines 1533:0-1541:1 -/
 def machine.hardstate_barrier_met
   (pid : Std.U64) (acked_id : Std.U64) : Result Bool := do
   if pid = acked_id
@@ -13649,7 +13668,7 @@ def machine.hardstate_barrier_met
        else ok false
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 0:
-    Source: 'src/machine.rs', lines 1629:4-1666:5 -/
+    Source: 'src/machine.rs', lines 1628:4-1665:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop0.body
   (i : Std.U64) (acked_id : Std.U64) (block_elections : Bool)
@@ -13743,7 +13762,7 @@ def machine.flush_pending_sends_after_hardstate_loop0.body
   else ok (done (a, out, kept_len))
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 0:
-    Source: 'src/machine.rs', lines 1629:4-1666:5 -/
+    Source: 'src/machine.rs', lines 1628:4-1665:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop0
   (i : Std.U64) (a : Array machine.PendingSend 16#usize) (acked_id : Std.U64)
@@ -13759,7 +13778,7 @@ def machine.flush_pending_sends_after_hardstate_loop0
     (a, out, kept_len, i1)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop body 1:
-    Source: 'src/machine.rs', lines 1683:4-1686:5 -/
+    Source: 'src/machine.rs', lines 1682:4-1685:5 -/
 @[rust_loop_body]
 def machine.flush_pending_sends_after_hardstate_loop1.body
   (old_len : Std.Usize) (a : Array machine.PendingSend 16#usize)
@@ -13775,7 +13794,7 @@ def machine.flush_pending_sends_after_hardstate_loop1.body
   else ok (done a)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]: loop 1:
-    Source: 'src/machine.rs', lines 1683:4-1686:5 -/
+    Source: 'src/machine.rs', lines 1682:4-1685:5 -/
 @[rust_loop]
 def machine.flush_pending_sends_after_hardstate_loop1
   (a : Array machine.PendingSend 16#usize) (old_len : Std.Usize)
@@ -13788,7 +13807,7 @@ def machine.flush_pending_sends_after_hardstate_loop1
     (a, z)
 
 /-- [unanime_kernel::machine::flush_pending_sends_after_hardstate]:
-    Source: 'src/machine.rs', lines 1583:0-1696:1 -/
+    Source: 'src/machine.rs', lines 1582:0-1695:1 -/
 def machine.flush_pending_sends_after_hardstate
   (state : machine.NodeState) (acked_id : Std.U64) (out : messages.StepEffects)
   :
@@ -13821,7 +13840,7 @@ def machine.flush_pending_sends_after_hardstate
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_hardstate]:
-    Source: 'src/machine.rs', lines 8191:0-8257:1 -/
+    Source: 'src/machine.rs', lines 8118:0-8184:1 -/
 def machine.handle_persist_ack_hardstate
   (state : machine.NodeState) (persist_id : Std.U64) (term : Std.U64)
   (voted_for : Std.U16) (now : types.ClockInterval)
@@ -13877,7 +13896,7 @@ def machine.handle_persist_ack_hardstate
 def types.MAX_PENDING_SENDS : Std.Usize := 16#usize
 
 /-- [unanime_kernel::machine::gated_msg_term]:
-    Source: 'src/machine.rs', lines 1417:0-1424:1 -/
+    Source: 'src/machine.rs', lines 1416:0-1423:1 -/
 def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   match msg with
   | messages.NetMsg.PreVoteReq _ _ _ _ => ok 0#u64
@@ -13892,7 +13911,7 @@ def machine.gated_msg_term (msg : messages.NetMsg) : Result Std.U64 := do
   | messages.NetMsg.CtrlRepairResp _ _ _ => ok 0#u64
 
 /-- [unanime_kernel::machine::queue_pending_send]:
-    Source: 'src/machine.rs', lines 1456:0-1496:1 -/
+    Source: 'src/machine.rs', lines 1455:0-1495:1 -/
 def machine.queue_pending_send
   (state : machine.NodeState) (persist_id : Std.U64) («to» : Std.U16)
   (is_control : Bool) (msg : messages.NetMsg) :
@@ -13917,7 +13936,7 @@ def machine.queue_pending_send
   else ok state
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 0:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop0.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13940,7 +13959,7 @@ def machine.handle_persist_ack_loop0.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 0:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop0
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13953,7 +13972,7 @@ def machine.handle_persist_ack_loop0
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 1:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop1.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -13976,7 +13995,7 @@ def machine.handle_persist_ack_loop1.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 1:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop1
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -13989,7 +14008,7 @@ def machine.handle_persist_ack_loop1
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 2:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop2.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14012,7 +14031,7 @@ def machine.handle_persist_ack_loop2.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 2:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop2
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14025,7 +14044,7 @@ def machine.handle_persist_ack_loop2
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 3:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop3.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14048,7 +14067,7 @@ def machine.handle_persist_ack_loop3.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 3:
-    Source: 'src/machine.rs', lines 9244:20-9250:21 -/
+    Source: 'src/machine.rs', lines 9167:20-9173:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop3
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14061,7 +14080,7 @@ def machine.handle_persist_ack_loop3
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]:
-    Source: 'src/machine.rs', lines 9154:0-9330:1 -/
+    Source: 'src/machine.rs', lines 9077:0-9253:1 -/
 def machine.handle_persist_ack
   (state : machine.NodeState) (persist_id : Std.U64)
   (kind : messages.PersistAckKind) (now : types.ClockInterval)
@@ -16333,7 +16352,7 @@ def types.NodeSet.Insts.CoreCmpPartialEqNodeSet.eq
   ok (self.bits = other.bits)
 
 /-- [unanime_kernel::machine::handle_net_append_resp]:
-    Source: 'src/machine.rs', lines 6877:0-6998:1 -/
+    Source: 'src/machine.rs', lines 6843:0-6952:1 -/
 def machine.handle_net_append_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (success : Bool) (match_idx : Std.U64) (conflict_idx : Std.U64)
@@ -16404,61 +16423,19 @@ def machine.handle_net_append_resp
                     then ok 0#u64
                     else ok p.inflight_bytes
                   ok (i2, i7)
-              let removal_index ←
-                Array.index_usize state.volatile.pending_departed_commit
-                  peer_idx
-              let b2 ←
-                types.NodeSet.contains state.volatile.notified_departures
-                  «from»
-              let i7 ←
-                lift (core.cmp.impls.OrdU64.max removal_index
-                  state.volatile.vol_log.anchor.index)
-              let b3 ← machine.bool_and b2 (match_idx >= i7)
-              if b3
-              then
-                let a ←
-                  Array.update state.volatile.pending_departed_commit peer_idx
-                    0#u64
-                let ns ←
-                  types.NodeSet.remove state.volatile.notified_departures
-                    «from»
-                let a1 :=
-                  index_mut_back
-                    {
-                      match_index := i1,
-                      next_index := i3,
-                      inflight_msgs := i5,
-                      inflight_bytes := i6,
-                      last_ack_tick := now.earliest,
-                      probing := false
-                    }
-                machine.try_advance_commit_and_apply
+              let a :=
+                index_mut_back
                   {
-                    state
-                      with
-                      volatile :=
-                        {
-                          state.volatile
-                            with
-                            peers := a1,
-                            pending_departed_commit := a,
-                            notified_departures := ns
-                        }
-                  } now out
-              else
-                let a :=
-                  index_mut_back
-                    {
-                      match_index := i1,
-                      next_index := i3,
-                      inflight_msgs := i5,
-                      inflight_bytes := i6,
-                      last_ack_tick := now.earliest,
-                      probing := false
-                    }
-                machine.try_advance_commit_and_apply
-                  { state with volatile := { state.volatile with peers := a } }
-                  now out
+                    match_index := i1,
+                    next_index := i3,
+                    inflight_msgs := i5,
+                    inflight_bytes := i6,
+                    last_ack_tick := now.earliest,
+                    probing := false
+                  }
+              machine.try_advance_commit_and_apply
+                { state with volatile := { state.volatile with peers := a } }
+                now out
             else
               if conflict_idx = 0#u64
               then
@@ -16860,7 +16837,7 @@ def machine.handle_net_append_resp
           else ok (state, out)
 
 /-- [unanime_kernel::machine::find_pending_wal_write]: loop body 0:
-    Source: 'src/machine.rs', lines 2256:4-2271:1 -/
+    Source: 'src/machine.rs', lines 2254:4-2269:1 -/
 @[rust_loop_body]
 def machine.find_pending_wal_write_loop.body
   (state : machine.NodeState) (entry : types.EntryMeta) (i : Std.Usize) :
@@ -16884,7 +16861,7 @@ def machine.find_pending_wal_write_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_pending_wal_write]: loop 0:
-    Source: 'src/machine.rs', lines 2256:4-2271:1 -/
+    Source: 'src/machine.rs', lines 2254:4-2269:1 -/
 @[rust_loop]
 def machine.find_pending_wal_write_loop
   (state : machine.NodeState) (entry : types.EntryMeta) (i : Std.Usize) :
@@ -16895,7 +16872,7 @@ def machine.find_pending_wal_write_loop
     i
 
 /-- [unanime_kernel::machine::find_pending_wal_write]:
-    Source: 'src/machine.rs', lines 2249:0-2271:1 -/
+    Source: 'src/machine.rs', lines 2247:0-2269:1 -/
 @[reducible]
 def machine.find_pending_wal_write
   (state : machine.NodeState) (entry : types.EntryMeta) :
@@ -16904,7 +16881,7 @@ def machine.find_pending_wal_write
   machine.find_pending_wal_write_loop state entry 0#usize
 
 /-- [unanime_kernel::machine::stage_follower_wal_persist_id]:
-    Source: 'src/machine.rs', lines 5348:0-5431:1 -/
+    Source: 'src/machine.rs', lines 5320:0-5403:1 -/
 def machine.stage_follower_wal_persist_id
   (state : machine.NodeState) (e : types.EntryMeta) (hs_pid : Std.U64)
   (was_matching_duplicate : Bool) (truncated_conflict : Bool)
@@ -16928,7 +16905,7 @@ def machine.stage_follower_wal_persist_id
   | some pid => ok (pid, state1, out)
 
 /-- [unanime_kernel::machine::handle_net_append_entry_stage_wal]:
-    Source: 'src/machine.rs', lines 5541:0-5704:1 -/
+    Source: 'src/machine.rs', lines 5511:0-5674:1 -/
 def machine.handle_net_append_entry_stage_wal
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (e : types.EntryMeta)
@@ -17009,7 +16986,7 @@ def machine.handle_net_append_entry_stage_wal
   else ok (state2, out1)
 
 /-- [unanime_kernel::machine::follower_headroom_blocks_append]:
-    Source: 'src/machine.rs', lines 4595:0-4662:1 -/
+    Source: 'src/machine.rs', lines 4574:0-4641:1 -/
 def machine.follower_headroom_blocks_append
   (log : log_window.LogWindow) (rpc_term : Std.U64) (leader_commit : Std.U64)
   (commit_index : Std.U64) (prev_idx : Std.U64) (prev_term : Std.U64)
@@ -17345,7 +17322,7 @@ def machine.follower_headroom_blocks_append
             else ok false
 
 /-- [unanime_kernel::machine::handle_net_append_entry]:
-    Source: 'src/machine.rs', lines 5932:0-6176:1 -/
+    Source: 'src/machine.rs', lines 5901:0-6145:1 -/
 def machine.handle_net_append_entry
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19234,7 +19211,7 @@ def machine.handle_net_append_entry
           else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_heartbeat]:
-    Source: 'src/machine.rs', lines 5202:0-5275:1 -/
+    Source: 'src/machine.rs', lines 5175:0-5248:1 -/
 def machine.handle_net_append_heartbeat
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19328,7 +19305,7 @@ def machine.handle_net_append_heartbeat
   else ok (state1, out1)
 
 /-- [unanime_kernel::machine::handle_net_append_req]:
-    Source: 'src/machine.rs', lines 6505:0-6738:1 -/
+    Source: 'src/machine.rs', lines 6473:0-6706:1 -/
 def machine.handle_net_append_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (prev_idx : Std.U64) (prev_term : Std.U64) (prev_hash : Std.U128)
@@ -19377,8 +19354,8 @@ def machine.handle_net_append_req
             else machine.become_follower state term «from» now.earliest
           ok (ns, now.earliest, now.latest)
       let (kc, ps, r, i2, i3, lw, a, i4, a1, i5, i6, i7, i8, i9, i10, a2, a3,
-        ns, ns1, ns2, i11, b, i12, i13, i14, i15, i16, i17, b1, i18, i19, i20,
-        sa, i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid) ←
+        ns, ns1, i11, b, i12, i13, i14, i15, i16, i17, b1, i18, i19, i20, sa,
+        i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid) ←
         if term > state.volatile.staged_term
         then
           do
@@ -19396,8 +19373,8 @@ def machine.handle_net_append_req
             state2.volatile.staged_leader_commit,
             state2.volatile.known_leader_commit, state2.volatile.applied_index,
             state2.volatile.peers, state2.volatile.pending_departed_commit,
-            state2.volatile.notified_departures, state2.volatile.votes_granted,
-            state2.volatile.pre_votes_granted, state2.volatile.pre_vote_term,
+            state2.volatile.votes_granted, state2.volatile.pre_votes_granted,
+            state2.volatile.pre_vote_term,
             state2.volatile.pre_vote_bypass_stickiness,
             state2.volatile.pre_vote_base_term,
             state2.volatile.election_deadline_tick,
@@ -19434,7 +19411,6 @@ def machine.handle_net_append_req
               state2.volatile.known_leader_commit,
               state2.volatile.applied_index, state2.volatile.peers,
               state2.volatile.pending_departed_commit,
-              state2.volatile.notified_departures,
               state2.volatile.votes_granted, state2.volatile.pre_votes_granted,
               state2.volatile.pre_vote_term,
               state2.volatile.pre_vote_bypass_stickiness,
@@ -19465,7 +19441,6 @@ def machine.handle_net_append_req
               state1.volatile.known_leader_commit,
               state1.volatile.applied_index, state1.volatile.peers,
               state1.volatile.pending_departed_commit,
-              state1.volatile.notified_departures,
               state1.volatile.votes_granted, state1.volatile.pre_votes_granted,
               state1.volatile.pre_vote_term,
               state1.volatile.pre_vote_bypass_stickiness,
@@ -19510,9 +19485,8 @@ def machine.handle_net_append_req
                 applied_index := i10,
                 peers := a2,
                 pending_departed_commit := a3,
-                notified_departures := ns,
-                votes_granted := ns1,
-                pre_votes_granted := ns2,
+                votes_granted := ns,
+                pre_votes_granted := ns1,
                 pre_vote_term := i11,
                 pre_vote_bypass_stickiness := b,
                 pre_vote_base_term := i12,
@@ -19561,9 +19535,8 @@ def machine.handle_net_append_req
                 applied_index := i10,
                 peers := a2,
                 pending_departed_commit := a3,
-                notified_departures := ns,
-                votes_granted := ns1,
-                pre_votes_granted := ns2,
+                votes_granted := ns,
+                pre_votes_granted := ns1,
                 pre_vote_term := i11,
                 pre_vote_bypass_stickiness := b,
                 pre_vote_base_term := i12,
@@ -19625,9 +19598,8 @@ def machine.handle_net_append_req
                 else machine.become_follower state term «from» now.earliest
               ok (ns, now.earliest, now.latest)
           let (kc, ps, r, i2, i3, lw, a, i4, a1, i5, i6, i7, i8, i9, i10, a2,
-            a3, ns, ns1, ns2, i11, b1, i12, i13, i14, i15, i16, i17, b2, i18,
-            i19, i20, sa, i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid)
-            ←
+            a3, ns, ns1, i11, b1, i12, i13, i14, i15, i16, i17, b2, i18, i19,
+            i20, sa, i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid) ←
             if term > state.volatile.staged_term
             then
               do
@@ -19647,7 +19619,6 @@ def machine.handle_net_append_req
                 state2.volatile.known_leader_commit,
                 state2.volatile.applied_index, state2.volatile.peers,
                 state2.volatile.pending_departed_commit,
-                state2.volatile.notified_departures,
                 state2.volatile.votes_granted,
                 state2.volatile.pre_votes_granted,
                 state2.volatile.pre_vote_term,
@@ -19690,7 +19661,6 @@ def machine.handle_net_append_req
                   state2.volatile.known_leader_commit,
                   state2.volatile.applied_index, state2.volatile.peers,
                   state2.volatile.pending_departed_commit,
-                  state2.volatile.notified_departures,
                   state2.volatile.votes_granted,
                   state2.volatile.pre_votes_granted,
                   state2.volatile.pre_vote_term,
@@ -19726,7 +19696,6 @@ def machine.handle_net_append_req
                   state1.volatile.known_leader_commit,
                   state1.volatile.applied_index, state1.volatile.peers,
                   state1.volatile.pending_departed_commit,
-                  state1.volatile.notified_departures,
                   state1.volatile.votes_granted,
                   state1.volatile.pre_votes_granted,
                   state1.volatile.pre_vote_term,
@@ -19774,9 +19743,8 @@ def machine.handle_net_append_req
                     applied_index := i10,
                     peers := a2,
                     pending_departed_commit := a3,
-                    notified_departures := ns,
-                    votes_granted := ns1,
-                    pre_votes_granted := ns2,
+                    votes_granted := ns,
+                    pre_votes_granted := ns1,
                     pre_vote_term := i11,
                     pre_vote_bypass_stickiness := b1,
                     pre_vote_base_term := i12,
@@ -19826,9 +19794,8 @@ def machine.handle_net_append_req
                     applied_index := i10,
                     peers := a2,
                     pending_departed_commit := a3,
-                    notified_departures := ns,
-                    votes_granted := ns1,
-                    pre_votes_granted := ns2,
+                    votes_granted := ns,
+                    pre_votes_granted := ns1,
                     pre_vote_term := i11,
                     pre_vote_bypass_stickiness := b1,
                     pre_vote_base_term := i12,
@@ -19882,8 +19849,8 @@ def machine.handle_net_append_req
               else machine.become_follower state term «from» now.earliest
             ok (ns, now.earliest, now.latest)
         let (kc, ps, r, i2, i3, lw, a, i4, a1, i5, i6, i7, i8, i9, i10, a2, a3,
-          ns, ns1, ns2, i11, b1, i12, i13, i14, i15, i16, i17, b2, i18, i19,
-          i20, sa, i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid) ←
+          ns, ns1, i11, b1, i12, i13, i14, i15, i16, i17, b2, i18, i19, i20,
+          sa, i21, i22, i23, i24, i25, dr, cqs, o, out1, hs_pid) ←
           if term > state.volatile.staged_term
           then
             do
@@ -19903,7 +19870,6 @@ def machine.handle_net_append_req
               state2.volatile.known_leader_commit,
               state2.volatile.applied_index, state2.volatile.peers,
               state2.volatile.pending_departed_commit,
-              state2.volatile.notified_departures,
               state2.volatile.votes_granted, state2.volatile.pre_votes_granted,
               state2.volatile.pre_vote_term,
               state2.volatile.pre_vote_bypass_stickiness,
@@ -19942,7 +19908,6 @@ def machine.handle_net_append_req
                 state2.volatile.known_leader_commit,
                 state2.volatile.applied_index, state2.volatile.peers,
                 state2.volatile.pending_departed_commit,
-                state2.volatile.notified_departures,
                 state2.volatile.votes_granted,
                 state2.volatile.pre_votes_granted,
                 state2.volatile.pre_vote_term,
@@ -19974,7 +19939,6 @@ def machine.handle_net_append_req
                 state1.volatile.known_leader_commit,
                 state1.volatile.applied_index, state1.volatile.peers,
                 state1.volatile.pending_departed_commit,
-                state1.volatile.notified_departures,
                 state1.volatile.votes_granted,
                 state1.volatile.pre_votes_granted,
                 state1.volatile.pre_vote_term,
@@ -20020,9 +19984,8 @@ def machine.handle_net_append_req
                   applied_index := i10,
                   peers := a2,
                   pending_departed_commit := a3,
-                  notified_departures := ns,
-                  votes_granted := ns1,
-                  pre_votes_granted := ns2,
+                  votes_granted := ns,
+                  pre_votes_granted := ns1,
                   pre_vote_term := i11,
                   pre_vote_bypass_stickiness := b1,
                   pre_vote_base_term := i12,
@@ -20072,9 +20035,8 @@ def machine.handle_net_append_req
                   applied_index := i10,
                   peers := a2,
                   pending_departed_commit := a3,
-                  notified_departures := ns,
-                  votes_granted := ns1,
-                  pre_votes_granted := ns2,
+                  votes_granted := ns,
+                  pre_votes_granted := ns1,
                   pre_vote_term := i11,
                   pre_vote_bypass_stickiness := b1,
                   pre_vote_base_term := i12,
@@ -20101,7 +20063,7 @@ def machine.handle_net_append_req
             { earliest := i, latest := i1 } out1
 
 /-- [unanime_kernel::machine::advance_observed_clock]:
-    Source: 'src/machine.rs', lines 1388:0-1392:1 -/
+    Source: 'src/machine.rs', lines 1387:0-1391:1 -/
 def machine.advance_observed_clock
   (state : machine.NodeState) (ts : Std.U64) : Result machine.NodeState := do
   if ts > state.volatile.observed_max_clock
@@ -20112,7 +20074,7 @@ def machine.advance_observed_clock
   else ok state
 
 /-- [unanime_kernel::machine::handle_net_vote_resp]:
-    Source: 'src/machine.rs', lines 5052:0-5104:1 -/
+    Source: 'src/machine.rs', lines 5027:0-5079:1 -/
 def machine.handle_net_vote_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (granted : Bool) (voter_clock : Std.U64) (now : types.ClockInterval)
@@ -20172,7 +20134,7 @@ def machine.handle_net_vote_resp
         else ok (state1, out)
 
 /-- [unanime_kernel::machine::can_grant_vote]:
-    Source: 'src/machine.rs', lines 3448:0-3456:1 -/
+    Source: 'src/machine.rs', lines 3443:0-3451:1 -/
 def machine.can_grant_vote
   (voted_for : Std.U16) (cand : Std.U16) : Result Bool := do
   if voted_for = 0#u16
@@ -20182,7 +20144,7 @@ def machine.can_grant_vote
        else ok false
 
 /-- [unanime_kernel::machine::handle_net_vote_req]:
-    Source: 'src/machine.rs', lines 4796:0-4909:1 -/
+    Source: 'src/machine.rs', lines 4773:0-4886:1 -/
 def machine.handle_net_vote_req
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (last_log_term : Std.U64) (last_log_idx : Std.U64) (force_transfer : Bool)
@@ -20278,7 +20240,7 @@ def machine.handle_net_vote_req
             ok (state3, out1)
 
 /-- [unanime_kernel::machine::start_real_election]: loop body 0:
-    Source: 'src/machine.rs', lines 3081:4-3092:5 -/
+    Source: 'src/machine.rs', lines 3075:4-3086:5 -/
 @[rust_loop_body]
 def machine.start_real_election_loop.body
   (persist_id : Std.U64) (target_term : Std.U64) (i : Std.U64) (i1 : Std.U64)
@@ -20305,7 +20267,7 @@ def machine.start_real_election_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::start_real_election]: loop 0:
-    Source: 'src/machine.rs', lines 3081:4-3092:5 -/
+    Source: 'src/machine.rs', lines 3075:4-3086:5 -/
 @[rust_loop]
 def machine.start_real_election_loop
   (state : machine.NodeState) (persist_id : Std.U64) (target_term : Std.U64)
@@ -20319,7 +20281,7 @@ def machine.start_real_election_loop
     (state, id)
 
 /-- [unanime_kernel::machine::start_real_election]:
-    Source: 'src/machine.rs', lines 2971:0-3103:1 -/
+    Source: 'src/machine.rs', lines 2966:0-3097:1 -/
 def machine.start_real_election
   (state : machine.NodeState) (target_term : Std.U64) (force_transfer : Bool)
   (out : messages.StepEffects) :
@@ -20381,7 +20343,7 @@ def machine.start_real_election
   else ok (state, out)
 
 /-- [unanime_kernel::machine::start_pre_vote]:
-    Source: 'src/machine.rs', lines 2848:0-2900:1 -/
+    Source: 'src/machine.rs', lines 2844:0-2896:1 -/
 def machine.start_pre_vote
   (state : machine.NodeState) (_now : Std.U64) (bypass_stickiness : Bool)
   (out : messages.StepEffects) :
@@ -20486,7 +20448,7 @@ def machine.start_pre_vote
         else ok (state, out)
 
 /-- [unanime_kernel::machine::can_fill_lost_header]:
-    Source: 'src/machine.rs', lines 2031:0-2048:1 -/
+    Source: 'src/machine.rs', lines 2030:0-2047:1 -/
 def machine.can_fill_lost_header
   (state : machine.NodeState) (e : types.EntryMeta) : Result Bool := do
   let own_hash ←
@@ -20500,7 +20462,7 @@ def machine.can_fill_lost_header
       state.persisted.term
 
 /-- [unanime_kernel::machine::handle_net_recv]:
-    Source: 'src/machine.rs', lines 7537:0-8064:1 -/
+    Source: 'src/machine.rs', lines 7489:0-7993:1 -/
 def machine.handle_net_recv
   (state : machine.NodeState) («from» : Std.U16) (msg : messages.NetMsg)
   (now : types.ClockInterval) (out : messages.StepEffects) :
@@ -20781,8 +20743,8 @@ def machine.handle_net_recv
                 } now.earliest 0#u64
             else machine.become_follower state term «from» now.earliest
         let (kc, ps, r, i, i1, lw, a, i2, a1, i3, i4, i5, i6, i7, i8, a2, a3,
-          ns, ns1, ns2, i9, b, i10, i11, i12, i13, i14, i15, b1, i16, i17, i18,
-          sa, i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid) ←
+          ns, ns1, i9, b, i10, i11, i12, i13, i14, i15, b1, i16, i17, i18, sa,
+          i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid) ←
           if term > state.volatile.staged_term
           then
             do
@@ -20802,7 +20764,6 @@ def machine.handle_net_recv
               state2.volatile.known_leader_commit,
               state2.volatile.applied_index, state2.volatile.peers,
               state2.volatile.pending_departed_commit,
-              state2.volatile.notified_departures,
               state2.volatile.votes_granted, state2.volatile.pre_votes_granted,
               state2.volatile.pre_vote_term,
               state2.volatile.pre_vote_bypass_stickiness,
@@ -20841,7 +20802,6 @@ def machine.handle_net_recv
                 state2.volatile.known_leader_commit,
                 state2.volatile.applied_index, state2.volatile.peers,
                 state2.volatile.pending_departed_commit,
-                state2.volatile.notified_departures,
                 state2.volatile.votes_granted,
                 state2.volatile.pre_votes_granted,
                 state2.volatile.pre_vote_term,
@@ -20873,7 +20833,6 @@ def machine.handle_net_recv
                 state1.volatile.known_leader_commit,
                 state1.volatile.applied_index, state1.volatile.peers,
                 state1.volatile.pending_departed_commit,
-                state1.volatile.notified_departures,
                 state1.volatile.votes_granted,
                 state1.volatile.pre_votes_granted,
                 state1.volatile.pre_vote_term,
@@ -20893,8 +20852,8 @@ def machine.handle_net_recv
                 state1.volatile.current_lsu, state1.volatile.max_lsu,
                 state1.volatile.observed_max_clock, state1.volatile.dedup,
                 state1.volatile.ctrl_query, state1.volatile.halted, out, 0#u64)
-        let ns3 ← types.Membership.all_members anchor.membership
-        let b2 ← types.NodeSet.contains ns3 kc.self_id
+        let ns2 ← types.Membership.all_members anchor.membership
+        let b2 ← types.NodeSet.contains ns2 kc.self_id
         if b2
         then
           if anchor.index <= i5
@@ -20938,9 +20897,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b,
                                  pre_vote_base_term := i10,
@@ -20987,9 +20945,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b,
                                   pre_vote_base_term := i10,
@@ -21061,9 +21018,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b,
                                 pre_vote_base_term := i10,
@@ -21133,9 +21089,8 @@ def machine.handle_net_recv
                              applied_index := i8,
                              peers := a2,
                              pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
                              pre_vote_term := i9,
                              pre_vote_bypass_stickiness := b,
                              pre_vote_base_term := i10,
@@ -21185,9 +21140,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b,
                                pre_vote_base_term := i10,
@@ -21234,9 +21188,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b,
                                 pre_vote_base_term := i10,
@@ -21307,9 +21260,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b,
                               pre_vote_base_term := i10,
@@ -21382,9 +21334,8 @@ def machine.handle_net_recv
                             applied_index := i8,
                             peers := a2,
                             pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
                             pre_vote_term := i9,
                             pre_vote_bypass_stickiness := b,
                             pre_vote_base_term := i10,
@@ -21437,9 +21388,8 @@ def machine.handle_net_recv
                            applied_index := i8,
                            peers := a2,
                            pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
+                           votes_granted := ns,
+                           pre_votes_granted := ns1,
                            pre_vote_term := i9,
                            pre_vote_bypass_stickiness := b,
                            pre_vote_base_term := i10,
@@ -21496,9 +21446,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b,
                                pre_vote_base_term := i10,
@@ -21545,9 +21494,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b,
                                 pre_vote_base_term := i10,
@@ -21618,9 +21566,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b,
                               pre_vote_base_term := i10,
@@ -21690,9 +21637,8 @@ def machine.handle_net_recv
                            applied_index := i8,
                            peers := a2,
                            pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
+                           votes_granted := ns,
+                           pre_votes_granted := ns1,
                            pre_vote_term := i9,
                            pre_vote_bypass_stickiness := b,
                            pre_vote_base_term := i10,
@@ -21742,9 +21688,8 @@ def machine.handle_net_recv
                              applied_index := i8,
                              peers := a2,
                              pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
                              pre_vote_term := i9,
                              pre_vote_bypass_stickiness := b,
                              pre_vote_base_term := i10,
@@ -21791,9 +21736,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b,
                               pre_vote_base_term := i10,
@@ -21864,9 +21808,8 @@ def machine.handle_net_recv
                             applied_index := i8,
                             peers := a2,
                             pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
                             pre_vote_term := i9,
                             pre_vote_bypass_stickiness := b,
                             pre_vote_base_term := i10,
@@ -21940,9 +21883,8 @@ def machine.handle_net_recv
                          applied_index := i8,
                          peers := a2,
                          pending_departed_commit := a3,
-                         notified_departures := ns,
-                         votes_granted := ns1,
-                         pre_votes_granted := ns2,
+                         votes_granted := ns,
+                         pre_votes_granted := ns1,
                          pre_vote_term := i9,
                          pre_vote_bypass_stickiness := b,
                          pre_vote_base_term := i10,
@@ -21989,9 +21931,8 @@ def machine.handle_net_recv
                           applied_index := i8,
                           peers := a2,
                           pending_departed_commit := a3,
-                          notified_departures := ns,
-                          votes_granted := ns1,
-                          pre_votes_granted := ns2,
+                          votes_granted := ns,
+                          pre_votes_granted := ns1,
                           pre_vote_term := i9,
                           pre_vote_bypass_stickiness := b,
                           pre_vote_base_term := i10,
@@ -22062,9 +22003,8 @@ def machine.handle_net_recv
                         applied_index := i8,
                         peers := a2,
                         pending_departed_commit := a3,
-                        notified_departures := ns,
-                        votes_granted := ns1,
-                        pre_votes_granted := ns2,
+                        votes_granted := ns,
+                        pre_votes_granted := ns1,
                         pre_vote_term := i9,
                         pre_vote_bypass_stickiness := b,
                         pre_vote_base_term := i10,
@@ -22113,660 +22053,39 @@ def machine.handle_net_recv
                        }
                  }, out2)
         else
-          if b1
+          let committed ← log_window.LogWindow.membership_at ps.log i5
+          let advances ←
+            machine.bool_and (anchor.index > i5) (anchor.index >= i7)
+          let i24 ← log_window.LogWindow.last_conf_change_index lw
+          let b3 ← machine.bool_and advances (anchor.index >= i24)
+          let ns3 ← types.Membership.all_members committed
+          let b4 ← types.NodeSet.contains ns3 kc.self_id
+          let ns4 ← types.Membership.all_voters anchor.membership
+          let b5 ← types.NodeSet.contains ns4 «from»
+          let b6 ← machine.bool_and b4 b5
+          let removal_snapshot ← machine.bool_and b3 b6
+          if removal_snapshot
           then
-            if anchor.index <= ps.log.anchor.index
+            if anchor.index <= i5
             then
-              let ns4 ← types.Membership.all_voters anchor.membership
-              let b3 ← types.NodeSet.contains ns4 «from»
-              if b3
+              let i25 ← log_window.LogWindow.last_index ps.log
+              if anchor.index <= i25
               then
-                if hs_pid != 0#u64
+                let b7 ←
+                  log_window.LogWindow.has_faulty_upto ps.log anchor.index
+                if b7
                 then
-                  let state2 ←
-                    machine.queue_pending_send
-                      {
-                        cfg := kc,
-                        persisted := ps,
-                        volatile :=
-                          {
-                            role := r,
-                            staged_term := i,
-                            staged_voted_for := i1,
-                            vol_log := lw,
-                            pending_sends := a,
-                            pending_sends_len := i2,
-                            pending_wal_writes := a1,
-                            pending_wal_writes_len := i3,
-                            next_persist_id := i4,
-                            commit_index := i5,
-                            staged_leader_commit := i6,
-                            known_leader_commit := i7,
-                            applied_index := i8,
-                            peers := a2,
-                            pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
-                            pre_vote_term := i9,
-                            pre_vote_bypass_stickiness := b,
-                            pre_vote_base_term := i10,
-                            election_deadline_tick := i11,
-                            election_attempt := i12,
-                            last_leader_contact_tick := i13,
-                            last_quorum_ack_tick := i14,
-                            current_leader := i15,
-                            removal_latch := b1,
-                            end_lease_proposed_term := i16,
-                            end_lease_committed_term := i17,
-                            staged_snapshot_id := i18,
-                            staged_snapshot_anchor := sa,
-                            staged_snapshot_from := i19,
-                            staged_compaction_index := i20,
-                            current_lsu := i21,
-                            max_lsu := i22,
-                            observed_max_clock := i23,
-                            dedup := dr,
-                            ctrl_query := cqs,
-                            halted := o
-                          }
-                      } hs_pid «from» true (messages.NetMsg.AppendResp i true
-                      anchor.index 0#u64 0#u64)
-                  ok (state2, out1)
-                else
-                  let (_, out2) ←
-                    messages.StepEffects.push out1
-                      (messages.Effect.NetSendControl «from»
-                      (messages.NetMsg.AppendResp i true anchor.index 0#u64
-                      0#u64))
-                  ok
-                    ({
-                       cfg := kc,
-                       persisted := ps,
-                       volatile :=
-                         {
-                           role := r,
-                           staged_term := i,
-                           staged_voted_for := i1,
-                           vol_log := lw,
-                           pending_sends := a,
-                           pending_sends_len := i2,
-                           pending_wal_writes := a1,
-                           pending_wal_writes_len := i3,
-                           next_persist_id := i4,
-                           commit_index := i5,
-                           staged_leader_commit := i6,
-                           known_leader_commit := i7,
-                           applied_index := i8,
-                           peers := a2,
-                           pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
-                           pre_vote_term := i9,
-                           pre_vote_bypass_stickiness := b,
-                           pre_vote_base_term := i10,
-                           election_deadline_tick := i11,
-                           election_attempt := i12,
-                           last_leader_contact_tick := i13,
-                           last_quorum_ack_tick := i14,
-                           current_leader := i15,
-                           removal_latch := b1,
-                           end_lease_proposed_term := i16,
-                           end_lease_committed_term := i17,
-                           staged_snapshot_id := i18,
-                           staged_snapshot_anchor := sa,
-                           staged_snapshot_from := i19,
-                           staged_compaction_index := i20,
-                           current_lsu := i21,
-                           max_lsu := i22,
-                           observed_max_clock := i23,
-                           dedup := dr,
-                           ctrl_query := cqs,
-                           halted := o
-                         }
-                     }, out2)
-              else
-                let committed ← log_window.LogWindow.membership_at ps.log i5
-                let advances ←
-                  machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                let i24 ← log_window.LogWindow.last_conf_change_index lw
-                let b4 ← machine.bool_and advances (anchor.index >= i24)
-                let ns5 ← types.Membership.all_members committed
-                let b5 ← types.NodeSet.contains ns5 kc.self_id
-                let b6 ← types.NodeSet.contains ns4 «from»
-                let b7 ← machine.bool_and b5 b6
-                let removal_snapshot ← machine.bool_and b4 b7
-                if removal_snapshot
-                then
-                  if anchor.index <= i5
+                  if anchor.index < i5
                   then
-                    let i25 ← log_window.LogWindow.last_index ps.log
-                    if anchor.index <= i25
+                    let b8 ←
+                      log_window.LogWindow.snapshot_compatible_with_suffix
+                        ps.log anchor
+                    if b8
                     then
-                      let b8 ←
-                        log_window.LogWindow.has_faulty_upto ps.log
-                          anchor.index
-                      if b8
+                      if i18 != 0#u64
                       then
-                        if anchor.index < i5
+                        if sa.index >= anchor.index
                         then
-                          let b9 ←
-                            log_window.LogWindow.snapshot_compatible_with_suffix
-                              ps.log anchor
-                          if b9
-                          then
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b1,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b1,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b1,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b1,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                        else
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b1,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b1,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                      else
-                        if hs_pid != 0#u64
-                        then
-                          let state2 ←
-                            machine.queue_pending_send
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              } hs_pid «from» true
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64)
-                          ok (state2, out1)
-                        else
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.NetSendControl «from»
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64))
                           ok
                             ({
                                cfg := kc,
@@ -22788,266 +22107,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b1,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out2)
-                    else
-                      if anchor.index < i5
-                      then
-                        let b8 ←
-                          log_window.LogWindow.snapshot_compatible_with_suffix
-                            ps.log anchor
-                        if b8
-                        then
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b1,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b1,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b,
                                    pre_vote_base_term := i10,
@@ -23071,133 +22132,6 @@ def machine.handle_net_recv
                                    halted := o
                                  }
                              }, out1)
-                      else
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b1,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
                         else
                           let (persist_id, state2) ←
                             machine.alloc_persist_id
@@ -23221,9 +22155,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b,
                                     pre_vote_base_term := i10,
@@ -23273,6 +22206,126 @@ def machine.handle_net_recv
                                        staged_snapshot_from := «from»
                                    }
                              }, out2)
+                      else
+                        let (persist_id, state2) ←
+                          machine.alloc_persist_id
+                            {
+                              cfg := kc,
+                              persisted := ps,
+                              volatile :=
+                                {
+                                  role := r,
+                                  staged_term := i,
+                                  staged_voted_for := i1,
+                                  vol_log := lw,
+                                  pending_sends := a,
+                                  pending_sends_len := i2,
+                                  pending_wal_writes := a1,
+                                  pending_wal_writes_len := i3,
+                                  next_persist_id := i4,
+                                  commit_index := i5,
+                                  staged_leader_commit := i6,
+                                  known_leader_commit := i7,
+                                  applied_index := i8,
+                                  peers := a2,
+                                  pending_departed_commit := a3,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
+                                  pre_vote_term := i9,
+                                  pre_vote_bypass_stickiness := b,
+                                  pre_vote_base_term := i10,
+                                  election_deadline_tick := i11,
+                                  election_attempt := i12,
+                                  last_leader_contact_tick := i13,
+                                  last_quorum_ack_tick := i14,
+                                  current_leader := i15,
+                                  removal_latch := b1,
+                                  end_lease_proposed_term := i16,
+                                  end_lease_committed_term := i17,
+                                  staged_snapshot_id := i18,
+                                  staged_snapshot_anchor := sa,
+                                  staged_snapshot_from := i19,
+                                  staged_compaction_index := i20,
+                                  current_lsu := i21,
+                                  max_lsu := i22,
+                                  observed_max_clock := i23,
+                                  dedup := dr,
+                                  ctrl_query := cqs,
+                                  halted := o
+                                }
+                            }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
+                        let (_, out2) ←
+                          messages.StepEffects.push out1
+                            (messages.Effect.PersistSnapshot persist_id anchor)
+                        ok
+                          ({
+                             state2
+                               with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
+                               volatile :=
+                                 {
+                                   state2.volatile
+                                     with
+                                     vol_log := lw2,
+                                     staged_snapshot_id := persist_id,
+                                     staged_snapshot_anchor := anchor,
+                                     staged_snapshot_from := «from»
+                                 }
+                           }, out2)
+                    else
+                      ok
+                        ({
+                           cfg := kc,
+                           persisted := ps,
+                           volatile :=
+                             {
+                               role := r,
+                               staged_term := i,
+                               staged_voted_for := i1,
+                               vol_log := lw,
+                               pending_sends := a,
+                               pending_sends_len := i2,
+                               pending_wal_writes := a1,
+                               pending_wal_writes_len := i3,
+                               next_persist_id := i4,
+                               commit_index := i5,
+                               staged_leader_commit := i6,
+                               known_leader_commit := i7,
+                               applied_index := i8,
+                               peers := a2,
+                               pending_departed_commit := a3,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
+                               pre_vote_term := i9,
+                               pre_vote_bypass_stickiness := b,
+                               pre_vote_base_term := i10,
+                               election_deadline_tick := i11,
+                               election_attempt := i12,
+                               last_leader_contact_tick := i13,
+                               last_quorum_ack_tick := i14,
+                               current_leader := i15,
+                               removal_latch := b1,
+                               end_lease_proposed_term := i16,
+                               end_lease_committed_term := i17,
+                               staged_snapshot_id := i18,
+                               staged_snapshot_anchor := sa,
+                               staged_snapshot_from := i19,
+                               staged_compaction_index := i20,
+                               current_lsu := i21,
+                               max_lsu := i22,
+                               observed_max_clock := i23,
+                               dedup := dr,
+                               ctrl_query := cqs,
+                               halted := o
+                             }
+                         }, out1)
                   else
                     if i18 != 0#u64
                     then
@@ -23299,9 +22352,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b,
                                  pre_vote_base_term := i10,
@@ -23348,9 +22400,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b,
                                   pre_vote_base_term := i10,
@@ -23422,9 +22473,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b,
                                 pre_vote_base_term := i10,
@@ -23473,850 +22523,121 @@ def machine.handle_net_recv
                                }
                          }, out2)
                 else
-                  ok
-                    ({
-                       cfg := kc,
-                       persisted := ps,
-                       volatile :=
-                         {
-                           role := r,
-                           staged_term := i,
-                           staged_voted_for := i1,
-                           vol_log := lw,
-                           pending_sends := a,
-                           pending_sends_len := i2,
-                           pending_wal_writes := a1,
-                           pending_wal_writes_len := i3,
-                           next_persist_id := i4,
-                           commit_index := i5,
-                           staged_leader_commit := i6,
-                           known_leader_commit := i7,
-                           applied_index := i8,
-                           peers := a2,
-                           pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
-                           pre_vote_term := i9,
-                           pre_vote_bypass_stickiness := b,
-                           pre_vote_base_term := i10,
-                           election_deadline_tick := i11,
-                           election_attempt := i12,
-                           last_leader_contact_tick := i13,
-                           last_quorum_ack_tick := i14,
-                           current_leader := i15,
-                           removal_latch := b1,
-                           end_lease_proposed_term := i16,
-                           end_lease_committed_term := i17,
-                           staged_snapshot_id := i18,
-                           staged_snapshot_anchor := sa,
-                           staged_snapshot_from := i19,
-                           staged_compaction_index := i20,
-                           current_lsu := i21,
-                           max_lsu := i22,
-                           observed_max_clock := i23,
-                           dedup := dr,
-                           ctrl_query := cqs,
-                           halted := o
-                         }
-                     }, out1)
-            else
-              let committed ← log_window.LogWindow.membership_at ps.log i5
-              let advances ←
-                machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-              let i24 ← log_window.LogWindow.last_conf_change_index lw
-              let b3 ← machine.bool_and advances (anchor.index >= i24)
-              let ns4 ← types.Membership.all_members committed
-              let b4 ← types.NodeSet.contains ns4 kc.self_id
-              let ns5 ← types.Membership.all_voters anchor.membership
-              let b5 ← types.NodeSet.contains ns5 «from»
-              let b6 ← machine.bool_and b4 b5
-              let removal_snapshot ← machine.bool_and b3 b6
-              if removal_snapshot
-              then
-                if anchor.index <= i5
-                then
-                  let i25 ← log_window.LogWindow.last_index ps.log
-                  if anchor.index <= i25
+                  if hs_pid != 0#u64
                   then
-                    let b7 ←
-                      log_window.LogWindow.has_faulty_upto ps.log anchor.index
-                    if b7
-                    then
-                      if anchor.index < i5
-                      then
-                        let b8 ←
-                          log_window.LogWindow.snapshot_compatible_with_suffix
-                            ps.log anchor
-                        if b8
-                        then
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b1,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b1,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b1,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                      else
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b1,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                    else
-                      if hs_pid != 0#u64
-                      then
-                        let state2 ←
-                          machine.queue_pending_send
+                    let state2 ←
+                      machine.queue_pending_send
+                        {
+                          cfg := kc,
+                          persisted := ps,
+                          volatile :=
                             {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b1,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            } hs_pid «from» true (messages.NetMsg.AppendResp
-                            i true anchor.index 0#u64 0#u64)
-                        ok (state2, out1)
-                      else
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.NetSendControl «from»
-                            (messages.NetMsg.AppendResp i true anchor.index
-                            0#u64 0#u64))
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b1,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out2)
+                              role := r,
+                              staged_term := i,
+                              staged_voted_for := i1,
+                              vol_log := lw,
+                              pending_sends := a,
+                              pending_sends_len := i2,
+                              pending_wal_writes := a1,
+                              pending_wal_writes_len := i3,
+                              next_persist_id := i4,
+                              commit_index := i5,
+                              staged_leader_commit := i6,
+                              known_leader_commit := i7,
+                              applied_index := i8,
+                              peers := a2,
+                              pending_departed_commit := a3,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
+                              pre_vote_term := i9,
+                              pre_vote_bypass_stickiness := b,
+                              pre_vote_base_term := i10,
+                              election_deadline_tick := i11,
+                              election_attempt := i12,
+                              last_leader_contact_tick := i13,
+                              last_quorum_ack_tick := i14,
+                              current_leader := i15,
+                              removal_latch := b1,
+                              end_lease_proposed_term := i16,
+                              end_lease_committed_term := i17,
+                              staged_snapshot_id := i18,
+                              staged_snapshot_anchor := sa,
+                              staged_snapshot_from := i19,
+                              staged_compaction_index := i20,
+                              current_lsu := i21,
+                              max_lsu := i22,
+                              observed_max_clock := i23,
+                              dedup := dr,
+                              ctrl_query := cqs,
+                              halted := o
+                            }
+                        } hs_pid «from» true (messages.NetMsg.AppendResp i
+                        true anchor.index 0#u64 0#u64)
+                    ok (state2, out1)
                   else
-                    if anchor.index < i5
+                    let (_, out2) ←
+                      messages.StepEffects.push out1
+                        (messages.Effect.NetSendControl «from»
+                        (messages.NetMsg.AppendResp i true anchor.index 0#u64
+                        0#u64))
+                    ok
+                      ({
+                         cfg := kc,
+                         persisted := ps,
+                         volatile :=
+                           {
+                             role := r,
+                             staged_term := i,
+                             staged_voted_for := i1,
+                             vol_log := lw,
+                             pending_sends := a,
+                             pending_sends_len := i2,
+                             pending_wal_writes := a1,
+                             pending_wal_writes_len := i3,
+                             next_persist_id := i4,
+                             commit_index := i5,
+                             staged_leader_commit := i6,
+                             known_leader_commit := i7,
+                             applied_index := i8,
+                             peers := a2,
+                             pending_departed_commit := a3,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
+                             pre_vote_term := i9,
+                             pre_vote_bypass_stickiness := b,
+                             pre_vote_base_term := i10,
+                             election_deadline_tick := i11,
+                             election_attempt := i12,
+                             last_leader_contact_tick := i13,
+                             last_quorum_ack_tick := i14,
+                             current_leader := i15,
+                             removal_latch := b1,
+                             end_lease_proposed_term := i16,
+                             end_lease_committed_term := i17,
+                             staged_snapshot_id := i18,
+                             staged_snapshot_anchor := sa,
+                             staged_snapshot_from := i19,
+                             staged_compaction_index := i20,
+                             current_lsu := i21,
+                             max_lsu := i22,
+                             observed_max_clock := i23,
+                             dedup := dr,
+                             ctrl_query := cqs,
+                             halted := o
+                           }
+                       }, out2)
+              else
+                if anchor.index < i5
+                then
+                  let b7 ←
+                    log_window.LogWindow.snapshot_compatible_with_suffix 
+                      ps.log anchor
+                  if b7
+                  then
+                    if i18 != 0#u64
                     then
-                      let b7 ←
-                        log_window.LogWindow.snapshot_compatible_with_suffix
-                          ps.log anchor
-                      if b7
+                      if sa.index >= anchor.index
                       then
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b1,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
                         ok
                           ({
                              cfg := kc,
@@ -24338,9 +22659,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b,
                                  pre_vote_base_term := i10,
@@ -24364,133 +22684,6 @@ def machine.handle_net_recv
                                  halted := o
                                }
                            }, out1)
-                    else
-                      if i18 != 0#u64
-                      then
-                        if sa.index >= anchor.index
-                        then
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b1,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
                       else
                         let (persist_id, state2) ←
                           machine.alloc_persist_id
@@ -24514,9 +22707,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b,
                                   pre_vote_base_term := i10,
@@ -24565,6 +22757,125 @@ def machine.handle_net_recv
                                      staged_snapshot_from := «from»
                                  }
                            }, out2)
+                    else
+                      let (persist_id, state2) ←
+                        machine.alloc_persist_id
+                          {
+                            cfg := kc,
+                            persisted := ps,
+                            volatile :=
+                              {
+                                role := r,
+                                staged_term := i,
+                                staged_voted_for := i1,
+                                vol_log := lw,
+                                pending_sends := a,
+                                pending_sends_len := i2,
+                                pending_wal_writes := a1,
+                                pending_wal_writes_len := i3,
+                                next_persist_id := i4,
+                                commit_index := i5,
+                                staged_leader_commit := i6,
+                                known_leader_commit := i7,
+                                applied_index := i8,
+                                peers := a2,
+                                pending_departed_commit := a3,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
+                                pre_vote_term := i9,
+                                pre_vote_bypass_stickiness := b,
+                                pre_vote_base_term := i10,
+                                election_deadline_tick := i11,
+                                election_attempt := i12,
+                                last_leader_contact_tick := i13,
+                                last_quorum_ack_tick := i14,
+                                current_leader := i15,
+                                removal_latch := b1,
+                                end_lease_proposed_term := i16,
+                                end_lease_committed_term := i17,
+                                staged_snapshot_id := i18,
+                                staged_snapshot_anchor := sa,
+                                staged_snapshot_from := i19,
+                                staged_compaction_index := i20,
+                                current_lsu := i21,
+                                max_lsu := i22,
+                                observed_max_clock := i23,
+                                dedup := dr,
+                                ctrl_query := cqs,
+                                halted := o
+                              }
+                          }
+                      let lw1 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.persisted.log term
+                      let lw2 ←
+                        log_window.LogWindow.distrust_behind_lost_slots
+                          state2.volatile.vol_log term
+                      let (_, out2) ←
+                        messages.StepEffects.push out1
+                          (messages.Effect.PersistSnapshot persist_id anchor)
+                      ok
+                        ({
+                           state2
+                             with
+                             persisted := { state2.persisted with log := lw1 },
+                             volatile :=
+                               {
+                                 state2.volatile
+                                   with
+                                   vol_log := lw2,
+                                   staged_snapshot_id := persist_id,
+                                   staged_snapshot_anchor := anchor,
+                                   staged_snapshot_from := «from»
+                               }
+                         }, out2)
+                  else
+                    ok
+                      ({
+                         cfg := kc,
+                         persisted := ps,
+                         volatile :=
+                           {
+                             role := r,
+                             staged_term := i,
+                             staged_voted_for := i1,
+                             vol_log := lw,
+                             pending_sends := a,
+                             pending_sends_len := i2,
+                             pending_wal_writes := a1,
+                             pending_wal_writes_len := i3,
+                             next_persist_id := i4,
+                             commit_index := i5,
+                             staged_leader_commit := i6,
+                             known_leader_commit := i7,
+                             applied_index := i8,
+                             peers := a2,
+                             pending_departed_commit := a3,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
+                             pre_vote_term := i9,
+                             pre_vote_bypass_stickiness := b,
+                             pre_vote_base_term := i10,
+                             election_deadline_tick := i11,
+                             election_attempt := i12,
+                             last_leader_contact_tick := i13,
+                             last_quorum_ack_tick := i14,
+                             current_leader := i15,
+                             removal_latch := b1,
+                             end_lease_proposed_term := i16,
+                             end_lease_committed_term := i17,
+                             staged_snapshot_id := i18,
+                             staged_snapshot_anchor := sa,
+                             staged_snapshot_from := i19,
+                             staged_compaction_index := i20,
+                             current_lsu := i21,
+                             max_lsu := i22,
+                             observed_max_clock := i23,
+                             dedup := dr,
+                             ctrl_query := cqs,
+                             halted := o
+                           }
+                       }, out1)
                 else
                   if i18 != 0#u64
                   then
@@ -24591,9 +22902,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b,
                                pre_vote_base_term := i10,
@@ -24640,9 +22950,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b,
                                 pre_vote_base_term := i10,
@@ -24713,9 +23022,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b,
                               pre_vote_base_term := i10,
@@ -24763,1220 +23071,57 @@ def machine.handle_net_recv
                                  staged_snapshot_from := «from»
                              }
                        }, out2)
-              else
-                ok
-                  ({
-                     cfg := kc,
-                     persisted := ps,
-                     volatile :=
-                       {
-                         role := r,
-                         staged_term := i,
-                         staged_voted_for := i1,
-                         vol_log := lw,
-                         pending_sends := a,
-                         pending_sends_len := i2,
-                         pending_wal_writes := a1,
-                         pending_wal_writes_len := i3,
-                         next_persist_id := i4,
-                         commit_index := i5,
-                         staged_leader_commit := i6,
-                         known_leader_commit := i7,
-                         applied_index := i8,
-                         peers := a2,
-                         pending_departed_commit := a3,
-                         notified_departures := ns,
-                         votes_granted := ns1,
-                         pre_votes_granted := ns2,
-                         pre_vote_term := i9,
-                         pre_vote_bypass_stickiness := b,
-                         pre_vote_base_term := i10,
-                         election_deadline_tick := i11,
-                         election_attempt := i12,
-                         last_leader_contact_tick := i13,
-                         last_quorum_ack_tick := i14,
-                         current_leader := i15,
-                         removal_latch := b1,
-                         end_lease_proposed_term := i16,
-                         end_lease_committed_term := i17,
-                         staged_snapshot_id := i18,
-                         staged_snapshot_anchor := sa,
-                         staged_snapshot_from := i19,
-                         staged_compaction_index := i20,
-                         current_lsu := i21,
-                         max_lsu := i22,
-                         observed_max_clock := i23,
-                         dedup := dr,
-                         ctrl_query := cqs,
-                         halted := o
-                       }
-                   }, out1)
-          else
-            let committed ← log_window.LogWindow.membership_at ps.log i5
-            let advances ←
-              machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-            let i24 ← log_window.LogWindow.last_conf_change_index lw
-            let b3 ← machine.bool_and advances (anchor.index >= i24)
-            let ns4 ← types.Membership.all_members committed
-            let b4 ← types.NodeSet.contains ns4 kc.self_id
-            let ns5 ← types.Membership.all_voters anchor.membership
-            let b5 ← types.NodeSet.contains ns5 «from»
-            let b6 ← machine.bool_and b4 b5
-            let removal_snapshot ← machine.bool_and b3 b6
-            if removal_snapshot
-            then
-              if anchor.index <= i5
+            else
+              if i18 != 0#u64
               then
-                let i25 ← log_window.LogWindow.last_index ps.log
-                if anchor.index <= i25
+                if sa.index >= anchor.index
                 then
-                  let b7 ←
-                    log_window.LogWindow.has_faulty_upto ps.log anchor.index
-                  if b7
-                  then
-                    if anchor.index < i5
-                    then
-                      let b8 ←
-                        log_window.LogWindow.snapshot_compatible_with_suffix
-                          ps.log anchor
-                      if b8
-                      then
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b1,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b1,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b1,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out1)
-                    else
-                      if i18 != 0#u64
-                      then
-                        if sa.index >= anchor.index
-                        then
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b1,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
-                        let (persist_id, state2) ←
-                          machine.alloc_persist_id
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b1,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            }
-                        let lw1 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.persisted.log term
-                        let lw2 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.volatile.vol_log term
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.PersistSnapshot persist_id anchor)
-                        ok
-                          ({
-                             state2
-                               with
-                               persisted :=
-                                 { state2.persisted with log := lw1 },
-                               volatile :=
-                                 {
-                                   state2.volatile
-                                     with
-                                     vol_log := lw2,
-                                     staged_snapshot_id := persist_id,
-                                     staged_snapshot_anchor := anchor,
-                                     staged_snapshot_from := «from»
-                                 }
-                           }, out2)
-                  else
-                    if hs_pid != 0#u64
-                    then
-                      let state2 ←
-                        machine.queue_pending_send
-                          {
-                            cfg := kc,
-                            persisted := ps,
-                            volatile :=
-                              {
-                                role := r,
-                                staged_term := i,
-                                staged_voted_for := i1,
-                                vol_log := lw,
-                                pending_sends := a,
-                                pending_sends_len := i2,
-                                pending_wal_writes := a1,
-                                pending_wal_writes_len := i3,
-                                next_persist_id := i4,
-                                commit_index := i5,
-                                staged_leader_commit := i6,
-                                known_leader_commit := i7,
-                                applied_index := i8,
-                                peers := a2,
-                                pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
-                                pre_vote_term := i9,
-                                pre_vote_bypass_stickiness := b,
-                                pre_vote_base_term := i10,
-                                election_deadline_tick := i11,
-                                election_attempt := i12,
-                                last_leader_contact_tick := i13,
-                                last_quorum_ack_tick := i14,
-                                current_leader := i15,
-                                removal_latch := b1,
-                                end_lease_proposed_term := i16,
-                                end_lease_committed_term := i17,
-                                staged_snapshot_id := i18,
-                                staged_snapshot_anchor := sa,
-                                staged_snapshot_from := i19,
-                                staged_compaction_index := i20,
-                                current_lsu := i21,
-                                max_lsu := i22,
-                                observed_max_clock := i23,
-                                dedup := dr,
-                                ctrl_query := cqs,
-                                halted := o
-                              }
-                          } hs_pid «from» true (messages.NetMsg.AppendResp i
-                          true anchor.index 0#u64 0#u64)
-                      ok (state2, out1)
-                    else
-                      let (_, out2) ←
-                        messages.StepEffects.push out1
-                          (messages.Effect.NetSendControl «from»
-                          (messages.NetMsg.AppendResp i true anchor.index 0#u64
-                          0#u64))
-                      ok
-                        ({
-                           cfg := kc,
-                           persisted := ps,
-                           volatile :=
-                             {
-                               role := r,
-                               staged_term := i,
-                               staged_voted_for := i1,
-                               vol_log := lw,
-                               pending_sends := a,
-                               pending_sends_len := i2,
-                               pending_wal_writes := a1,
-                               pending_wal_writes_len := i3,
-                               next_persist_id := i4,
-                               commit_index := i5,
-                               staged_leader_commit := i6,
-                               known_leader_commit := i7,
-                               applied_index := i8,
-                               peers := a2,
-                               pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
-                               pre_vote_term := i9,
-                               pre_vote_bypass_stickiness := b,
-                               pre_vote_base_term := i10,
-                               election_deadline_tick := i11,
-                               election_attempt := i12,
-                               last_leader_contact_tick := i13,
-                               last_quorum_ack_tick := i14,
-                               current_leader := i15,
-                               removal_latch := b1,
-                               end_lease_proposed_term := i16,
-                               end_lease_committed_term := i17,
-                               staged_snapshot_id := i18,
-                               staged_snapshot_anchor := sa,
-                               staged_snapshot_from := i19,
-                               staged_compaction_index := i20,
-                               current_lsu := i21,
-                               max_lsu := i22,
-                               observed_max_clock := i23,
-                               dedup := dr,
-                               ctrl_query := cqs,
-                               halted := o
-                             }
-                         }, out2)
-                else
-                  if anchor.index < i5
-                  then
-                    let b7 ←
-                      log_window.LogWindow.snapshot_compatible_with_suffix
-                        ps.log anchor
-                    if b7
-                    then
-                      if i18 != 0#u64
-                      then
-                        if sa.index >= anchor.index
-                        then
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b1,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b1,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
-                        let (persist_id, state2) ←
-                          machine.alloc_persist_id
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b1,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            }
-                        let lw1 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.persisted.log term
-                        let lw2 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.volatile.vol_log term
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.PersistSnapshot persist_id anchor)
-                        ok
-                          ({
-                             state2
-                               with
-                               persisted :=
-                                 { state2.persisted with log := lw1 },
-                               volatile :=
-                                 {
-                                   state2.volatile
-                                     with
-                                     vol_log := lw2,
-                                     staged_snapshot_id := persist_id,
-                                     staged_snapshot_anchor := anchor,
-                                     staged_snapshot_from := «from»
-                                 }
-                           }, out2)
-                    else
-                      ok
-                        ({
-                           cfg := kc,
-                           persisted := ps,
-                           volatile :=
-                             {
-                               role := r,
-                               staged_term := i,
-                               staged_voted_for := i1,
-                               vol_log := lw,
-                               pending_sends := a,
-                               pending_sends_len := i2,
-                               pending_wal_writes := a1,
-                               pending_wal_writes_len := i3,
-                               next_persist_id := i4,
-                               commit_index := i5,
-                               staged_leader_commit := i6,
-                               known_leader_commit := i7,
-                               applied_index := i8,
-                               peers := a2,
-                               pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
-                               pre_vote_term := i9,
-                               pre_vote_bypass_stickiness := b,
-                               pre_vote_base_term := i10,
-                               election_deadline_tick := i11,
-                               election_attempt := i12,
-                               last_leader_contact_tick := i13,
-                               last_quorum_ack_tick := i14,
-                               current_leader := i15,
-                               removal_latch := b1,
-                               end_lease_proposed_term := i16,
-                               end_lease_committed_term := i17,
-                               staged_snapshot_id := i18,
-                               staged_snapshot_anchor := sa,
-                               staged_snapshot_from := i19,
-                               staged_compaction_index := i20,
-                               current_lsu := i21,
-                               max_lsu := i22,
-                               observed_max_clock := i23,
-                               dedup := dr,
-                               ctrl_query := cqs,
-                               halted := o
-                             }
-                         }, out1)
-                  else
-                    if i18 != 0#u64
-                    then
-                      if sa.index >= anchor.index
-                      then
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b1,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out1)
-                      else
-                        let (persist_id, state2) ←
-                          machine.alloc_persist_id
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b1,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            }
-                        let lw1 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.persisted.log term
-                        let lw2 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.volatile.vol_log term
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.PersistSnapshot persist_id anchor)
-                        ok
-                          ({
-                             state2
-                               with
-                               persisted :=
-                                 { state2.persisted with log := lw1 },
-                               volatile :=
-                                 {
-                                   state2.volatile
-                                     with
-                                     vol_log := lw2,
-                                     staged_snapshot_id := persist_id,
-                                     staged_snapshot_anchor := anchor,
-                                     staged_snapshot_from := «from»
-                                 }
-                           }, out2)
-                    else
-                      let (persist_id, state2) ←
-                        machine.alloc_persist_id
-                          {
-                            cfg := kc,
-                            persisted := ps,
-                            volatile :=
-                              {
-                                role := r,
-                                staged_term := i,
-                                staged_voted_for := i1,
-                                vol_log := lw,
-                                pending_sends := a,
-                                pending_sends_len := i2,
-                                pending_wal_writes := a1,
-                                pending_wal_writes_len := i3,
-                                next_persist_id := i4,
-                                commit_index := i5,
-                                staged_leader_commit := i6,
-                                known_leader_commit := i7,
-                                applied_index := i8,
-                                peers := a2,
-                                pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
-                                pre_vote_term := i9,
-                                pre_vote_bypass_stickiness := b,
-                                pre_vote_base_term := i10,
-                                election_deadline_tick := i11,
-                                election_attempt := i12,
-                                last_leader_contact_tick := i13,
-                                last_quorum_ack_tick := i14,
-                                current_leader := i15,
-                                removal_latch := b1,
-                                end_lease_proposed_term := i16,
-                                end_lease_committed_term := i17,
-                                staged_snapshot_id := i18,
-                                staged_snapshot_anchor := sa,
-                                staged_snapshot_from := i19,
-                                staged_compaction_index := i20,
-                                current_lsu := i21,
-                                max_lsu := i22,
-                                observed_max_clock := i23,
-                                dedup := dr,
-                                ctrl_query := cqs,
-                                halted := o
-                              }
-                          }
-                      let lw1 ←
-                        log_window.LogWindow.distrust_behind_lost_slots
-                          state2.persisted.log term
-                      let lw2 ←
-                        log_window.LogWindow.distrust_behind_lost_slots
-                          state2.volatile.vol_log term
-                      let (_, out2) ←
-                        messages.StepEffects.push out1
-                          (messages.Effect.PersistSnapshot persist_id anchor)
-                      ok
-                        ({
-                           state2
-                             with
-                             persisted := { state2.persisted with log := lw1 },
-                             volatile :=
-                               {
-                                 state2.volatile
-                                   with
-                                   vol_log := lw2,
-                                   staged_snapshot_id := persist_id,
-                                   staged_snapshot_anchor := anchor,
-                                   staged_snapshot_from := «from»
-                               }
-                         }, out2)
-              else
-                if i18 != 0#u64
-                then
-                  if sa.index >= anchor.index
-                  then
-                    ok
-                      ({
-                         cfg := kc,
-                         persisted := ps,
-                         volatile :=
-                           {
-                             role := r,
-                             staged_term := i,
-                             staged_voted_for := i1,
-                             vol_log := lw,
-                             pending_sends := a,
-                             pending_sends_len := i2,
-                             pending_wal_writes := a1,
-                             pending_wal_writes_len := i3,
-                             next_persist_id := i4,
-                             commit_index := i5,
-                             staged_leader_commit := i6,
-                             known_leader_commit := i7,
-                             applied_index := i8,
-                             peers := a2,
-                             pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
-                             pre_vote_term := i9,
-                             pre_vote_bypass_stickiness := b,
-                             pre_vote_base_term := i10,
-                             election_deadline_tick := i11,
-                             election_attempt := i12,
-                             last_leader_contact_tick := i13,
-                             last_quorum_ack_tick := i14,
-                             current_leader := i15,
-                             removal_latch := b1,
-                             end_lease_proposed_term := i16,
-                             end_lease_committed_term := i17,
-                             staged_snapshot_id := i18,
-                             staged_snapshot_anchor := sa,
-                             staged_snapshot_from := i19,
-                             staged_compaction_index := i20,
-                             current_lsu := i21,
-                             max_lsu := i22,
-                             observed_max_clock := i23,
-                             dedup := dr,
-                             ctrl_query := cqs,
-                             halted := o
-                           }
-                       }, out1)
-                  else
-                    let (persist_id, state2) ←
-                      machine.alloc_persist_id
-                        {
-                          cfg := kc,
-                          persisted := ps,
-                          volatile :=
-                            {
-                              role := r,
-                              staged_term := i,
-                              staged_voted_for := i1,
-                              vol_log := lw,
-                              pending_sends := a,
-                              pending_sends_len := i2,
-                              pending_wal_writes := a1,
-                              pending_wal_writes_len := i3,
-                              next_persist_id := i4,
-                              commit_index := i5,
-                              staged_leader_commit := i6,
-                              known_leader_commit := i7,
-                              applied_index := i8,
-                              peers := a2,
-                              pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
-                              pre_vote_term := i9,
-                              pre_vote_bypass_stickiness := b,
-                              pre_vote_base_term := i10,
-                              election_deadline_tick := i11,
-                              election_attempt := i12,
-                              last_leader_contact_tick := i13,
-                              last_quorum_ack_tick := i14,
-                              current_leader := i15,
-                              removal_latch := b1,
-                              end_lease_proposed_term := i16,
-                              end_lease_committed_term := i17,
-                              staged_snapshot_id := i18,
-                              staged_snapshot_anchor := sa,
-                              staged_snapshot_from := i19,
-                              staged_compaction_index := i20,
-                              current_lsu := i21,
-                              max_lsu := i22,
-                              observed_max_clock := i23,
-                              dedup := dr,
-                              ctrl_query := cqs,
-                              halted := o
-                            }
-                        }
-                    let lw1 ←
-                      log_window.LogWindow.distrust_behind_lost_slots
-                        state2.persisted.log term
-                    let lw2 ←
-                      log_window.LogWindow.distrust_behind_lost_slots
-                        state2.volatile.vol_log term
-                    let (_, out2) ←
-                      messages.StepEffects.push out1
-                        (messages.Effect.PersistSnapshot persist_id anchor)
-                    ok
-                      ({
-                         state2
-                           with
-                           persisted := { state2.persisted with log := lw1 },
-                           volatile :=
-                             {
-                               state2.volatile
-                                 with
-                                 vol_log := lw2,
-                                 staged_snapshot_id := persist_id,
-                                 staged_snapshot_anchor := anchor,
-                                 staged_snapshot_from := «from»
-                             }
-                       }, out2)
+                  ok
+                    ({
+                       cfg := kc,
+                       persisted := ps,
+                       volatile :=
+                         {
+                           role := r,
+                           staged_term := i,
+                           staged_voted_for := i1,
+                           vol_log := lw,
+                           pending_sends := a,
+                           pending_sends_len := i2,
+                           pending_wal_writes := a1,
+                           pending_wal_writes_len := i3,
+                           next_persist_id := i4,
+                           commit_index := i5,
+                           staged_leader_commit := i6,
+                           known_leader_commit := i7,
+                           applied_index := i8,
+                           peers := a2,
+                           pending_departed_commit := a3,
+                           votes_granted := ns,
+                           pre_votes_granted := ns1,
+                           pre_vote_term := i9,
+                           pre_vote_bypass_stickiness := b,
+                           pre_vote_base_term := i10,
+                           election_deadline_tick := i11,
+                           election_attempt := i12,
+                           last_leader_contact_tick := i13,
+                           last_quorum_ack_tick := i14,
+                           current_leader := i15,
+                           removal_latch := b1,
+                           end_lease_proposed_term := i16,
+                           end_lease_committed_term := i17,
+                           staged_snapshot_id := i18,
+                           staged_snapshot_anchor := sa,
+                           staged_snapshot_from := i19,
+                           staged_compaction_index := i20,
+                           current_lsu := i21,
+                           max_lsu := i22,
+                           observed_max_clock := i23,
+                           dedup := dr,
+                           ctrl_query := cqs,
+                           halted := o
+                         }
+                     }, out1)
                 else
                   let (persist_id, state2) ←
                     machine.alloc_persist_id
@@ -26000,9 +23145,8 @@ def machine.handle_net_recv
                             applied_index := i8,
                             peers := a2,
                             pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
                             pre_vote_term := i9,
                             pre_vote_bypass_stickiness := b,
                             pre_vote_base_term := i10,
@@ -26050,54 +23194,125 @@ def machine.handle_net_recv
                                staged_snapshot_from := «from»
                            }
                      }, out2)
-            else
-              ok
-                ({
-                   cfg := kc,
-                   persisted := ps,
-                   volatile :=
-                     {
-                       role := r,
-                       staged_term := i,
-                       staged_voted_for := i1,
-                       vol_log := lw,
-                       pending_sends := a,
-                       pending_sends_len := i2,
-                       pending_wal_writes := a1,
-                       pending_wal_writes_len := i3,
-                       next_persist_id := i4,
-                       commit_index := i5,
-                       staged_leader_commit := i6,
-                       known_leader_commit := i7,
-                       applied_index := i8,
-                       peers := a2,
-                       pending_departed_commit := a3,
-                       notified_departures := ns,
-                       votes_granted := ns1,
-                       pre_votes_granted := ns2,
-                       pre_vote_term := i9,
-                       pre_vote_bypass_stickiness := b,
-                       pre_vote_base_term := i10,
-                       election_deadline_tick := i11,
-                       election_attempt := i12,
-                       last_leader_contact_tick := i13,
-                       last_quorum_ack_tick := i14,
-                       current_leader := i15,
-                       removal_latch := b1,
-                       end_lease_proposed_term := i16,
-                       end_lease_committed_term := i17,
-                       staged_snapshot_id := i18,
-                       staged_snapshot_anchor := sa,
-                       staged_snapshot_from := i19,
-                       staged_compaction_index := i20,
-                       current_lsu := i21,
-                       max_lsu := i22,
-                       observed_max_clock := i23,
-                       dedup := dr,
-                       ctrl_query := cqs,
-                       halted := o
-                     }
-                 }, out1)
+              else
+                let (persist_id, state2) ←
+                  machine.alloc_persist_id
+                    {
+                      cfg := kc,
+                      persisted := ps,
+                      volatile :=
+                        {
+                          role := r,
+                          staged_term := i,
+                          staged_voted_for := i1,
+                          vol_log := lw,
+                          pending_sends := a,
+                          pending_sends_len := i2,
+                          pending_wal_writes := a1,
+                          pending_wal_writes_len := i3,
+                          next_persist_id := i4,
+                          commit_index := i5,
+                          staged_leader_commit := i6,
+                          known_leader_commit := i7,
+                          applied_index := i8,
+                          peers := a2,
+                          pending_departed_commit := a3,
+                          votes_granted := ns,
+                          pre_votes_granted := ns1,
+                          pre_vote_term := i9,
+                          pre_vote_bypass_stickiness := b,
+                          pre_vote_base_term := i10,
+                          election_deadline_tick := i11,
+                          election_attempt := i12,
+                          last_leader_contact_tick := i13,
+                          last_quorum_ack_tick := i14,
+                          current_leader := i15,
+                          removal_latch := b1,
+                          end_lease_proposed_term := i16,
+                          end_lease_committed_term := i17,
+                          staged_snapshot_id := i18,
+                          staged_snapshot_anchor := sa,
+                          staged_snapshot_from := i19,
+                          staged_compaction_index := i20,
+                          current_lsu := i21,
+                          max_lsu := i22,
+                          observed_max_clock := i23,
+                          dedup := dr,
+                          ctrl_query := cqs,
+                          halted := o
+                        }
+                    }
+                let lw1 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.persisted.log term
+                let lw2 ←
+                  log_window.LogWindow.distrust_behind_lost_slots
+                    state2.volatile.vol_log term
+                let (_, out2) ←
+                  messages.StepEffects.push out1
+                    (messages.Effect.PersistSnapshot persist_id anchor)
+                ok
+                  ({
+                     state2
+                       with
+                       persisted := { state2.persisted with log := lw1 },
+                       volatile :=
+                         {
+                           state2.volatile
+                             with
+                             vol_log := lw2,
+                             staged_snapshot_id := persist_id,
+                             staged_snapshot_anchor := anchor,
+                             staged_snapshot_from := «from»
+                         }
+                   }, out2)
+          else
+            ok
+              ({
+                 cfg := kc,
+                 persisted := ps,
+                 volatile :=
+                   {
+                     role := r,
+                     staged_term := i,
+                     staged_voted_for := i1,
+                     vol_log := lw,
+                     pending_sends := a,
+                     pending_sends_len := i2,
+                     pending_wal_writes := a1,
+                     pending_wal_writes_len := i3,
+                     next_persist_id := i4,
+                     commit_index := i5,
+                     staged_leader_commit := i6,
+                     known_leader_commit := i7,
+                     applied_index := i8,
+                     peers := a2,
+                     pending_departed_commit := a3,
+                     votes_granted := ns,
+                     pre_votes_granted := ns1,
+                     pre_vote_term := i9,
+                     pre_vote_bypass_stickiness := b,
+                     pre_vote_base_term := i10,
+                     election_deadline_tick := i11,
+                     election_attempt := i12,
+                     last_leader_contact_tick := i13,
+                     last_quorum_ack_tick := i14,
+                     current_leader := i15,
+                     removal_latch := b1,
+                     end_lease_proposed_term := i16,
+                     end_lease_committed_term := i17,
+                     staged_snapshot_id := i18,
+                     staged_snapshot_anchor := sa,
+                     staged_snapshot_from := i19,
+                     staged_compaction_index := i20,
+                     current_lsu := i21,
+                     max_lsu := i22,
+                     observed_max_clock := i23,
+                     dedup := dr,
+                     ctrl_query := cqs,
+                     halted := o
+                   }
+               }, out1)
       else
         let b ←
           types.Role.Insts.CoreCmpPartialEqRole.eq state.volatile.role
@@ -26130,9 +23345,8 @@ def machine.handle_net_recv
                     } now.earliest 0#u64
                 else machine.become_follower state term «from» now.earliest
             let (kc, ps, r, i, i1, lw, a, i2, a1, i3, i4, i5, i6, i7, i8, a2,
-              a3, ns, ns1, ns2, i9, b1, i10, i11, i12, i13, i14, i15, b2, i16,
-              i17, i18, sa, i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid)
-              ←
+              a3, ns, ns1, i9, b1, i10, i11, i12, i13, i14, i15, b2, i16, i17,
+              i18, sa, i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid) ←
               if term > state.volatile.staged_term
               then
                 do
@@ -26155,7 +23369,6 @@ def machine.handle_net_recv
                   state2.volatile.known_leader_commit,
                   state2.volatile.applied_index, state2.volatile.peers,
                   state2.volatile.pending_departed_commit,
-                  state2.volatile.notified_departures,
                   state2.volatile.votes_granted,
                   state2.volatile.pre_votes_granted,
                   state2.volatile.pre_vote_term,
@@ -26200,7 +23413,6 @@ def machine.handle_net_recv
                     state2.volatile.known_leader_commit,
                     state2.volatile.applied_index, state2.volatile.peers,
                     state2.volatile.pending_departed_commit,
-                    state2.volatile.notified_departures,
                     state2.volatile.votes_granted,
                     state2.volatile.pre_votes_granted,
                     state2.volatile.pre_vote_term,
@@ -26236,7 +23448,6 @@ def machine.handle_net_recv
                     state1.volatile.known_leader_commit,
                     state1.volatile.applied_index, state1.volatile.peers,
                     state1.volatile.pending_departed_commit,
-                    state1.volatile.notified_departures,
                     state1.volatile.votes_granted,
                     state1.volatile.pre_votes_granted,
                     state1.volatile.pre_vote_term,
@@ -26258,8 +23469,8 @@ def machine.handle_net_recv
                     state1.volatile.observed_max_clock, state1.volatile.dedup,
                     state1.volatile.ctrl_query, state1.volatile.halted, out,
                     0#u64)
-            let ns3 ← types.Membership.all_members anchor.membership
-            let b3 ← types.NodeSet.contains ns3 kc.self_id
+            let ns2 ← types.Membership.all_members anchor.membership
+            let b3 ← types.NodeSet.contains ns2 kc.self_id
             if b3
             then
               if anchor.index <= i5
@@ -26303,9 +23514,8 @@ def machine.handle_net_recv
                                      applied_index := i8,
                                      peers := a2,
                                      pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
+                                     votes_granted := ns,
+                                     pre_votes_granted := ns1,
                                      pre_vote_term := i9,
                                      pre_vote_bypass_stickiness := b1,
                                      pre_vote_base_term := i10,
@@ -26352,9 +23562,8 @@ def machine.handle_net_recv
                                       applied_index := i8,
                                       peers := a2,
                                       pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
+                                      votes_granted := ns,
+                                      pre_votes_granted := ns1,
                                       pre_vote_term := i9,
                                       pre_vote_bypass_stickiness := b1,
                                       pre_vote_base_term := i10,
@@ -26427,9 +23636,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -26501,9 +23709,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b1,
                                  pre_vote_base_term := i10,
@@ -26553,9 +23760,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -26602,9 +23808,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -26677,9 +23882,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -26753,9 +23957,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -26808,9 +24011,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b1,
                                pre_vote_base_term := i10,
@@ -26867,9 +24069,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -26916,9 +24117,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -26991,9 +24191,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -27064,9 +24263,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b1,
                                pre_vote_base_term := i10,
@@ -27116,9 +24314,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b1,
                                  pre_vote_base_term := i10,
@@ -27165,9 +24362,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -27239,9 +24435,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -27315,9 +24510,8 @@ def machine.handle_net_recv
                              applied_index := i8,
                              peers := a2,
                              pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
                              pre_vote_term := i9,
                              pre_vote_bypass_stickiness := b1,
                              pre_vote_base_term := i10,
@@ -27364,9 +24558,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b1,
                               pre_vote_base_term := i10,
@@ -27437,9 +24630,8 @@ def machine.handle_net_recv
                             applied_index := i8,
                             peers := a2,
                             pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
                             pre_vote_term := i9,
                             pre_vote_bypass_stickiness := b1,
                             pre_vote_base_term := i10,
@@ -27488,665 +24680,39 @@ def machine.handle_net_recv
                            }
                      }, out2)
             else
-              if b2
+              let committed ← log_window.LogWindow.membership_at ps.log i5
+              let advances ←
+                machine.bool_and (anchor.index > i5) (anchor.index >= i7)
+              let i24 ← log_window.LogWindow.last_conf_change_index lw
+              let b4 ← machine.bool_and advances (anchor.index >= i24)
+              let ns3 ← types.Membership.all_members committed
+              let b5 ← types.NodeSet.contains ns3 kc.self_id
+              let ns4 ← types.Membership.all_voters anchor.membership
+              let b6 ← types.NodeSet.contains ns4 «from»
+              let b7 ← machine.bool_and b5 b6
+              let removal_snapshot ← machine.bool_and b4 b7
+              if removal_snapshot
               then
-                if anchor.index <= ps.log.anchor.index
+                if anchor.index <= i5
                 then
-                  let ns4 ← types.Membership.all_voters anchor.membership
-                  let b4 ← types.NodeSet.contains ns4 «from»
-                  if b4
+                  let i25 ← log_window.LogWindow.last_index ps.log
+                  if anchor.index <= i25
                   then
-                    if hs_pid != 0#u64
+                    let b8 ←
+                      log_window.LogWindow.has_faulty_upto ps.log anchor.index
+                    if b8
                     then
-                      let state2 ←
-                        machine.queue_pending_send
-                          {
-                            cfg := kc,
-                            persisted := ps,
-                            volatile :=
-                              {
-                                role := r,
-                                staged_term := i,
-                                staged_voted_for := i1,
-                                vol_log := lw,
-                                pending_sends := a,
-                                pending_sends_len := i2,
-                                pending_wal_writes := a1,
-                                pending_wal_writes_len := i3,
-                                next_persist_id := i4,
-                                commit_index := i5,
-                                staged_leader_commit := i6,
-                                known_leader_commit := i7,
-                                applied_index := i8,
-                                peers := a2,
-                                pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
-                                pre_vote_term := i9,
-                                pre_vote_bypass_stickiness := b1,
-                                pre_vote_base_term := i10,
-                                election_deadline_tick := i11,
-                                election_attempt := i12,
-                                last_leader_contact_tick := i13,
-                                last_quorum_ack_tick := i14,
-                                current_leader := i15,
-                                removal_latch := b2,
-                                end_lease_proposed_term := i16,
-                                end_lease_committed_term := i17,
-                                staged_snapshot_id := i18,
-                                staged_snapshot_anchor := sa,
-                                staged_snapshot_from := i19,
-                                staged_compaction_index := i20,
-                                current_lsu := i21,
-                                max_lsu := i22,
-                                observed_max_clock := i23,
-                                dedup := dr,
-                                ctrl_query := cqs,
-                                halted := o
-                              }
-                          } hs_pid «from» true (messages.NetMsg.AppendResp i
-                          true anchor.index 0#u64 0#u64)
-                      ok (state2, out1)
-                    else
-                      let (_, out2) ←
-                        messages.StepEffects.push out1
-                          (messages.Effect.NetSendControl «from»
-                          (messages.NetMsg.AppendResp i true anchor.index 0#u64
-                          0#u64))
-                      ok
-                        ({
-                           cfg := kc,
-                           persisted := ps,
-                           volatile :=
-                             {
-                               role := r,
-                               staged_term := i,
-                               staged_voted_for := i1,
-                               vol_log := lw,
-                               pending_sends := a,
-                               pending_sends_len := i2,
-                               pending_wal_writes := a1,
-                               pending_wal_writes_len := i3,
-                               next_persist_id := i4,
-                               commit_index := i5,
-                               staged_leader_commit := i6,
-                               known_leader_commit := i7,
-                               applied_index := i8,
-                               peers := a2,
-                               pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
-                               pre_vote_term := i9,
-                               pre_vote_bypass_stickiness := b1,
-                               pre_vote_base_term := i10,
-                               election_deadline_tick := i11,
-                               election_attempt := i12,
-                               last_leader_contact_tick := i13,
-                               last_quorum_ack_tick := i14,
-                               current_leader := i15,
-                               removal_latch := b2,
-                               end_lease_proposed_term := i16,
-                               end_lease_committed_term := i17,
-                               staged_snapshot_id := i18,
-                               staged_snapshot_anchor := sa,
-                               staged_snapshot_from := i19,
-                               staged_compaction_index := i20,
-                               current_lsu := i21,
-                               max_lsu := i22,
-                               observed_max_clock := i23,
-                               dedup := dr,
-                               ctrl_query := cqs,
-                               halted := o
-                             }
-                         }, out2)
-                  else
-                    let committed ←
-                      log_window.LogWindow.membership_at ps.log i5
-                    let advances ←
-                      machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                    let i24 ← log_window.LogWindow.last_conf_change_index lw
-                    let b5 ← machine.bool_and advances (anchor.index >= i24)
-                    let ns5 ← types.Membership.all_members committed
-                    let b6 ← types.NodeSet.contains ns5 kc.self_id
-                    let b7 ← types.NodeSet.contains ns4 «from»
-                    let b8 ← machine.bool_and b6 b7
-                    let removal_snapshot ← machine.bool_and b5 b8
-                    if removal_snapshot
-                    then
-                      if anchor.index <= i5
+                      if anchor.index < i5
                       then
-                        let i25 ← log_window.LogWindow.last_index ps.log
-                        if anchor.index <= i25
+                        let b9 ←
+                          log_window.LogWindow.snapshot_compatible_with_suffix
+                            ps.log anchor
+                        if b9
                         then
-                          let b9 ←
-                            log_window.LogWindow.has_faulty_upto ps.log
-                              anchor.index
-                          if b9
+                          if i18 != 0#u64
                           then
-                            if anchor.index < i5
+                            if sa.index >= anchor.index
                             then
-                              let b10 ←
-                                log_window.LogWindow.snapshot_compatible_with_suffix
-                                  ps.log anchor
-                              if b10
-                              then
-                                if i18 != 0#u64
-                                then
-                                  if sa.index >= anchor.index
-                                  then
-                                    ok
-                                      ({
-                                         cfg := kc,
-                                         persisted := ps,
-                                         volatile :=
-                                           {
-                                             role := r,
-                                             staged_term := i,
-                                             staged_voted_for := i1,
-                                             vol_log := lw,
-                                             pending_sends := a,
-                                             pending_sends_len := i2,
-                                             pending_wal_writes := a1,
-                                             pending_wal_writes_len := i3,
-                                             next_persist_id := i4,
-                                             commit_index := i5,
-                                             staged_leader_commit := i6,
-                                             known_leader_commit := i7,
-                                             applied_index := i8,
-                                             peers := a2,
-                                             pending_departed_commit := a3,
-                                             notified_departures := ns,
-                                             votes_granted := ns1,
-                                             pre_votes_granted := ns2,
-                                             pre_vote_term := i9,
-                                             pre_vote_bypass_stickiness := b1,
-                                             pre_vote_base_term := i10,
-                                             election_deadline_tick := i11,
-                                             election_attempt := i12,
-                                             last_leader_contact_tick := i13,
-                                             last_quorum_ack_tick := i14,
-                                             current_leader := i15,
-                                             removal_latch := b2,
-                                             end_lease_proposed_term := i16,
-                                             end_lease_committed_term := i17,
-                                             staged_snapshot_id := i18,
-                                             staged_snapshot_anchor := sa,
-                                             staged_snapshot_from := i19,
-                                             staged_compaction_index := i20,
-                                             current_lsu := i21,
-                                             max_lsu := i22,
-                                             observed_max_clock := i23,
-                                             dedup := dr,
-                                             ctrl_query := cqs,
-                                             halted := o
-                                           }
-                                       }, out1)
-                                  else
-                                    let (persist_id, state2) ←
-                                      machine.alloc_persist_id
-                                        {
-                                          cfg := kc,
-                                          persisted := ps,
-                                          volatile :=
-                                            {
-                                              role := r,
-                                              staged_term := i,
-                                              staged_voted_for := i1,
-                                              vol_log := lw,
-                                              pending_sends := a,
-                                              pending_sends_len := i2,
-                                              pending_wal_writes := a1,
-                                              pending_wal_writes_len := i3,
-                                              next_persist_id := i4,
-                                              commit_index := i5,
-                                              staged_leader_commit := i6,
-                                              known_leader_commit := i7,
-                                              applied_index := i8,
-                                              peers := a2,
-                                              pending_departed_commit := a3,
-                                              notified_departures := ns,
-                                              votes_granted := ns1,
-                                              pre_votes_granted := ns2,
-                                              pre_vote_term := i9,
-                                              pre_vote_bypass_stickiness := b1,
-                                              pre_vote_base_term := i10,
-                                              election_deadline_tick := i11,
-                                              election_attempt := i12,
-                                              last_leader_contact_tick := i13,
-                                              last_quorum_ack_tick := i14,
-                                              current_leader := i15,
-                                              removal_latch := b2,
-                                              end_lease_proposed_term := i16,
-                                              end_lease_committed_term := i17,
-                                              staged_snapshot_id := i18,
-                                              staged_snapshot_anchor := sa,
-                                              staged_snapshot_from := i19,
-                                              staged_compaction_index := i20,
-                                              current_lsu := i21,
-                                              max_lsu := i22,
-                                              observed_max_clock := i23,
-                                              dedup := dr,
-                                              ctrl_query := cqs,
-                                              halted := o
-                                            }
-                                        }
-                                    let lw1 ←
-                                      log_window.LogWindow.distrust_behind_lost_slots
-                                        state2.persisted.log term
-                                    let lw2 ←
-                                      log_window.LogWindow.distrust_behind_lost_slots
-                                        state2.volatile.vol_log term
-                                    let (_, out2) ←
-                                      messages.StepEffects.push out1
-                                        (messages.Effect.PersistSnapshot
-                                        persist_id anchor)
-                                    ok
-                                      ({
-                                         state2
-                                           with
-                                           persisted :=
-                                             { state2.persisted with log := lw1
-                                             },
-                                           volatile :=
-                                             {
-                                               state2.volatile
-                                                 with
-                                                 vol_log := lw2,
-                                                 staged_snapshot_id :=
-                                                   persist_id,
-                                                 staged_snapshot_anchor :=
-                                                   anchor,
-                                                 staged_snapshot_from :=
-                                                   «from»
-                                             }
-                                       }, out2)
-                                else
-                                  let (persist_id, state2) ←
-                                    machine.alloc_persist_id
-                                      {
-                                        cfg := kc,
-                                        persisted := ps,
-                                        volatile :=
-                                          {
-                                            role := r,
-                                            staged_term := i,
-                                            staged_voted_for := i1,
-                                            vol_log := lw,
-                                            pending_sends := a,
-                                            pending_sends_len := i2,
-                                            pending_wal_writes := a1,
-                                            pending_wal_writes_len := i3,
-                                            next_persist_id := i4,
-                                            commit_index := i5,
-                                            staged_leader_commit := i6,
-                                            known_leader_commit := i7,
-                                            applied_index := i8,
-                                            peers := a2,
-                                            pending_departed_commit := a3,
-                                            notified_departures := ns,
-                                            votes_granted := ns1,
-                                            pre_votes_granted := ns2,
-                                            pre_vote_term := i9,
-                                            pre_vote_bypass_stickiness := b1,
-                                            pre_vote_base_term := i10,
-                                            election_deadline_tick := i11,
-                                            election_attempt := i12,
-                                            last_leader_contact_tick := i13,
-                                            last_quorum_ack_tick := i14,
-                                            current_leader := i15,
-                                            removal_latch := b2,
-                                            end_lease_proposed_term := i16,
-                                            end_lease_committed_term := i17,
-                                            staged_snapshot_id := i18,
-                                            staged_snapshot_anchor := sa,
-                                            staged_snapshot_from := i19,
-                                            staged_compaction_index := i20,
-                                            current_lsu := i21,
-                                            max_lsu := i22,
-                                            observed_max_clock := i23,
-                                            dedup := dr,
-                                            ctrl_query := cqs,
-                                            halted := o
-                                          }
-                                      }
-                                  let lw1 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.persisted.log term
-                                  let lw2 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.volatile.vol_log term
-                                  let (_, out2) ←
-                                    messages.StepEffects.push out1
-                                      (messages.Effect.PersistSnapshot
-                                      persist_id anchor)
-                                  ok
-                                    ({
-                                       state2
-                                         with
-                                         persisted :=
-                                           { state2.persisted with log := lw1 },
-                                         volatile :=
-                                           {
-                                             state2.volatile
-                                               with
-                                               vol_log := lw2,
-                                               staged_snapshot_id := persist_id,
-                                               staged_snapshot_anchor := anchor,
-                                               staged_snapshot_from := «from»
-                                           }
-                                     }, out2)
-                              else
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                            else
-                              if i18 != 0#u64
-                              then
-                                if sa.index >= anchor.index
-                                then
-                                  ok
-                                    ({
-                                       cfg := kc,
-                                       persisted := ps,
-                                       volatile :=
-                                         {
-                                           role := r,
-                                           staged_term := i,
-                                           staged_voted_for := i1,
-                                           vol_log := lw,
-                                           pending_sends := a,
-                                           pending_sends_len := i2,
-                                           pending_wal_writes := a1,
-                                           pending_wal_writes_len := i3,
-                                           next_persist_id := i4,
-                                           commit_index := i5,
-                                           staged_leader_commit := i6,
-                                           known_leader_commit := i7,
-                                           applied_index := i8,
-                                           peers := a2,
-                                           pending_departed_commit := a3,
-                                           notified_departures := ns,
-                                           votes_granted := ns1,
-                                           pre_votes_granted := ns2,
-                                           pre_vote_term := i9,
-                                           pre_vote_bypass_stickiness := b1,
-                                           pre_vote_base_term := i10,
-                                           election_deadline_tick := i11,
-                                           election_attempt := i12,
-                                           last_leader_contact_tick := i13,
-                                           last_quorum_ack_tick := i14,
-                                           current_leader := i15,
-                                           removal_latch := b2,
-                                           end_lease_proposed_term := i16,
-                                           end_lease_committed_term := i17,
-                                           staged_snapshot_id := i18,
-                                           staged_snapshot_anchor := sa,
-                                           staged_snapshot_from := i19,
-                                           staged_compaction_index := i20,
-                                           current_lsu := i21,
-                                           max_lsu := i22,
-                                           observed_max_clock := i23,
-                                           dedup := dr,
-                                           ctrl_query := cqs,
-                                           halted := o
-                                         }
-                                     }, out1)
-                                else
-                                  let (persist_id, state2) ←
-                                    machine.alloc_persist_id
-                                      {
-                                        cfg := kc,
-                                        persisted := ps,
-                                        volatile :=
-                                          {
-                                            role := r,
-                                            staged_term := i,
-                                            staged_voted_for := i1,
-                                            vol_log := lw,
-                                            pending_sends := a,
-                                            pending_sends_len := i2,
-                                            pending_wal_writes := a1,
-                                            pending_wal_writes_len := i3,
-                                            next_persist_id := i4,
-                                            commit_index := i5,
-                                            staged_leader_commit := i6,
-                                            known_leader_commit := i7,
-                                            applied_index := i8,
-                                            peers := a2,
-                                            pending_departed_commit := a3,
-                                            notified_departures := ns,
-                                            votes_granted := ns1,
-                                            pre_votes_granted := ns2,
-                                            pre_vote_term := i9,
-                                            pre_vote_bypass_stickiness := b1,
-                                            pre_vote_base_term := i10,
-                                            election_deadline_tick := i11,
-                                            election_attempt := i12,
-                                            last_leader_contact_tick := i13,
-                                            last_quorum_ack_tick := i14,
-                                            current_leader := i15,
-                                            removal_latch := b2,
-                                            end_lease_proposed_term := i16,
-                                            end_lease_committed_term := i17,
-                                            staged_snapshot_id := i18,
-                                            staged_snapshot_anchor := sa,
-                                            staged_snapshot_from := i19,
-                                            staged_compaction_index := i20,
-                                            current_lsu := i21,
-                                            max_lsu := i22,
-                                            observed_max_clock := i23,
-                                            dedup := dr,
-                                            ctrl_query := cqs,
-                                            halted := o
-                                          }
-                                      }
-                                  let lw1 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.persisted.log term
-                                  let lw2 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.volatile.vol_log term
-                                  let (_, out2) ←
-                                    messages.StepEffects.push out1
-                                      (messages.Effect.PersistSnapshot
-                                      persist_id anchor)
-                                  ok
-                                    ({
-                                       state2
-                                         with
-                                         persisted :=
-                                           { state2.persisted with log := lw1 },
-                                         volatile :=
-                                           {
-                                             state2.volatile
-                                               with
-                                               vol_log := lw2,
-                                               staged_snapshot_id := persist_id,
-                                               staged_snapshot_anchor := anchor,
-                                               staged_snapshot_from := «from»
-                                           }
-                                     }, out2)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                          else
-                            if hs_pid != 0#u64
-                            then
-                              let state2 ←
-                                machine.queue_pending_send
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  } hs_pid «from» true
-                                  (messages.NetMsg.AppendResp i true
-                                  anchor.index 0#u64 0#u64)
-                              ok (state2, out1)
-                            else
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.NetSendControl «from»
-                                  (messages.NetMsg.AppendResp i true
-                                  anchor.index 0#u64 0#u64))
                               ok
                                 ({
                                    cfg := kc,
@@ -28168,266 +24734,8 @@ def machine.handle_net_recv
                                        applied_index := i8,
                                        peers := a2,
                                        pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out2)
-                        else
-                          if anchor.index < i5
-                          then
-                            let b9 ←
-                              log_window.LogWindow.snapshot_compatible_with_suffix
-                                ps.log anchor
-                            if b9
-                            then
-                              if i18 != 0#u64
-                              then
-                                if sa.index >= anchor.index
-                                then
-                                  ok
-                                    ({
-                                       cfg := kc,
-                                       persisted := ps,
-                                       volatile :=
-                                         {
-                                           role := r,
-                                           staged_term := i,
-                                           staged_voted_for := i1,
-                                           vol_log := lw,
-                                           pending_sends := a,
-                                           pending_sends_len := i2,
-                                           pending_wal_writes := a1,
-                                           pending_wal_writes_len := i3,
-                                           next_persist_id := i4,
-                                           commit_index := i5,
-                                           staged_leader_commit := i6,
-                                           known_leader_commit := i7,
-                                           applied_index := i8,
-                                           peers := a2,
-                                           pending_departed_commit := a3,
-                                           notified_departures := ns,
-                                           votes_granted := ns1,
-                                           pre_votes_granted := ns2,
-                                           pre_vote_term := i9,
-                                           pre_vote_bypass_stickiness := b1,
-                                           pre_vote_base_term := i10,
-                                           election_deadline_tick := i11,
-                                           election_attempt := i12,
-                                           last_leader_contact_tick := i13,
-                                           last_quorum_ack_tick := i14,
-                                           current_leader := i15,
-                                           removal_latch := b2,
-                                           end_lease_proposed_term := i16,
-                                           end_lease_committed_term := i17,
-                                           staged_snapshot_id := i18,
-                                           staged_snapshot_anchor := sa,
-                                           staged_snapshot_from := i19,
-                                           staged_compaction_index := i20,
-                                           current_lsu := i21,
-                                           max_lsu := i22,
-                                           observed_max_clock := i23,
-                                           dedup := dr,
-                                           ctrl_query := cqs,
-                                           halted := o
-                                         }
-                                     }, out1)
-                                else
-                                  let (persist_id, state2) ←
-                                    machine.alloc_persist_id
-                                      {
-                                        cfg := kc,
-                                        persisted := ps,
-                                        volatile :=
-                                          {
-                                            role := r,
-                                            staged_term := i,
-                                            staged_voted_for := i1,
-                                            vol_log := lw,
-                                            pending_sends := a,
-                                            pending_sends_len := i2,
-                                            pending_wal_writes := a1,
-                                            pending_wal_writes_len := i3,
-                                            next_persist_id := i4,
-                                            commit_index := i5,
-                                            staged_leader_commit := i6,
-                                            known_leader_commit := i7,
-                                            applied_index := i8,
-                                            peers := a2,
-                                            pending_departed_commit := a3,
-                                            notified_departures := ns,
-                                            votes_granted := ns1,
-                                            pre_votes_granted := ns2,
-                                            pre_vote_term := i9,
-                                            pre_vote_bypass_stickiness := b1,
-                                            pre_vote_base_term := i10,
-                                            election_deadline_tick := i11,
-                                            election_attempt := i12,
-                                            last_leader_contact_tick := i13,
-                                            last_quorum_ack_tick := i14,
-                                            current_leader := i15,
-                                            removal_latch := b2,
-                                            end_lease_proposed_term := i16,
-                                            end_lease_committed_term := i17,
-                                            staged_snapshot_id := i18,
-                                            staged_snapshot_anchor := sa,
-                                            staged_snapshot_from := i19,
-                                            staged_compaction_index := i20,
-                                            current_lsu := i21,
-                                            max_lsu := i22,
-                                            observed_max_clock := i23,
-                                            dedup := dr,
-                                            ctrl_query := cqs,
-                                            halted := o
-                                          }
-                                      }
-                                  let lw1 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.persisted.log term
-                                  let lw2 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.volatile.vol_log term
-                                  let (_, out2) ←
-                                    messages.StepEffects.push out1
-                                      (messages.Effect.PersistSnapshot
-                                      persist_id anchor)
-                                  ok
-                                    ({
-                                       state2
-                                         with
-                                         persisted :=
-                                           { state2.persisted with log := lw1 },
-                                         volatile :=
-                                           {
-                                             state2.volatile
-                                               with
-                                               vol_log := lw2,
-                                               staged_snapshot_id := persist_id,
-                                               staged_snapshot_anchor := anchor,
-                                               staged_snapshot_from := «from»
-                                           }
-                                     }, out2)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
+                                       votes_granted := ns,
+                                       pre_votes_granted := ns1,
                                        pre_vote_term := i9,
                                        pre_vote_bypass_stickiness := b1,
                                        pre_vote_base_term := i10,
@@ -28451,133 +24759,6 @@ def machine.handle_net_recv
                                        halted := o
                                      }
                                  }, out1)
-                          else
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
                             else
                               let (persist_id, state2) ←
                                 machine.alloc_persist_id
@@ -28601,9 +24782,8 @@ def machine.handle_net_recv
                                         applied_index := i8,
                                         peers := a2,
                                         pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
+                                        votes_granted := ns,
+                                        pre_votes_granted := ns1,
                                         pre_vote_term := i9,
                                         pre_vote_bypass_stickiness := b1,
                                         pre_vote_base_term := i10,
@@ -28653,6 +24833,127 @@ def machine.handle_net_recv
                                            staged_snapshot_from := «from»
                                        }
                                  }, out2)
+                          else
+                            let (persist_id, state2) ←
+                              machine.alloc_persist_id
+                                {
+                                  cfg := kc,
+                                  persisted := ps,
+                                  volatile :=
+                                    {
+                                      role := r,
+                                      staged_term := i,
+                                      staged_voted_for := i1,
+                                      vol_log := lw,
+                                      pending_sends := a,
+                                      pending_sends_len := i2,
+                                      pending_wal_writes := a1,
+                                      pending_wal_writes_len := i3,
+                                      next_persist_id := i4,
+                                      commit_index := i5,
+                                      staged_leader_commit := i6,
+                                      known_leader_commit := i7,
+                                      applied_index := i8,
+                                      peers := a2,
+                                      pending_departed_commit := a3,
+                                      votes_granted := ns,
+                                      pre_votes_granted := ns1,
+                                      pre_vote_term := i9,
+                                      pre_vote_bypass_stickiness := b1,
+                                      pre_vote_base_term := i10,
+                                      election_deadline_tick := i11,
+                                      election_attempt := i12,
+                                      last_leader_contact_tick := i13,
+                                      last_quorum_ack_tick := i14,
+                                      current_leader := i15,
+                                      removal_latch := b2,
+                                      end_lease_proposed_term := i16,
+                                      end_lease_committed_term := i17,
+                                      staged_snapshot_id := i18,
+                                      staged_snapshot_anchor := sa,
+                                      staged_snapshot_from := i19,
+                                      staged_compaction_index := i20,
+                                      current_lsu := i21,
+                                      max_lsu := i22,
+                                      observed_max_clock := i23,
+                                      dedup := dr,
+                                      ctrl_query := cqs,
+                                      halted := o
+                                    }
+                                }
+                            let lw1 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.persisted.log term
+                            let lw2 ←
+                              log_window.LogWindow.distrust_behind_lost_slots
+                                state2.volatile.vol_log term
+                            let (_, out2) ←
+                              messages.StepEffects.push out1
+                                (messages.Effect.PersistSnapshot persist_id
+                                anchor)
+                            ok
+                              ({
+                                 state2
+                                   with
+                                   persisted :=
+                                     { state2.persisted with log := lw1 },
+                                   volatile :=
+                                     {
+                                       state2.volatile
+                                         with
+                                         vol_log := lw2,
+                                         staged_snapshot_id := persist_id,
+                                         staged_snapshot_anchor := anchor,
+                                         staged_snapshot_from := «from»
+                                     }
+                               }, out2)
+                        else
+                          ok
+                            ({
+                               cfg := kc,
+                               persisted := ps,
+                               volatile :=
+                                 {
+                                   role := r,
+                                   staged_term := i,
+                                   staged_voted_for := i1,
+                                   vol_log := lw,
+                                   pending_sends := a,
+                                   pending_sends_len := i2,
+                                   pending_wal_writes := a1,
+                                   pending_wal_writes_len := i3,
+                                   next_persist_id := i4,
+                                   commit_index := i5,
+                                   staged_leader_commit := i6,
+                                   known_leader_commit := i7,
+                                   applied_index := i8,
+                                   peers := a2,
+                                   pending_departed_commit := a3,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
+                                   pre_vote_term := i9,
+                                   pre_vote_bypass_stickiness := b1,
+                                   pre_vote_base_term := i10,
+                                   election_deadline_tick := i11,
+                                   election_attempt := i12,
+                                   last_leader_contact_tick := i13,
+                                   last_quorum_ack_tick := i14,
+                                   current_leader := i15,
+                                   removal_latch := b2,
+                                   end_lease_proposed_term := i16,
+                                   end_lease_committed_term := i17,
+                                   staged_snapshot_id := i18,
+                                   staged_snapshot_anchor := sa,
+                                   staged_snapshot_from := i19,
+                                   staged_compaction_index := i20,
+                                   current_lsu := i21,
+                                   max_lsu := i22,
+                                   observed_max_clock := i23,
+                                   dedup := dr,
+                                   ctrl_query := cqs,
+                                   halted := o
+                                 }
+                             }, out1)
                       else
                         if i18 != 0#u64
                         then
@@ -28679,9 +24980,8 @@ def machine.handle_net_recv
                                      applied_index := i8,
                                      peers := a2,
                                      pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
+                                     votes_granted := ns,
+                                     pre_votes_granted := ns1,
                                      pre_vote_term := i9,
                                      pre_vote_bypass_stickiness := b1,
                                      pre_vote_base_term := i10,
@@ -28728,9 +25028,8 @@ def machine.handle_net_recv
                                       applied_index := i8,
                                       peers := a2,
                                       pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
+                                      votes_granted := ns,
+                                      pre_votes_granted := ns1,
                                       pre_vote_term := i9,
                                       pre_vote_bypass_stickiness := b1,
                                       pre_vote_base_term := i10,
@@ -28803,9 +25102,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -28856,853 +25154,121 @@ def machine.handle_net_recv
                                    }
                              }, out2)
                     else
-                      ok
-                        ({
-                           cfg := kc,
-                           persisted := ps,
-                           volatile :=
-                             {
-                               role := r,
-                               staged_term := i,
-                               staged_voted_for := i1,
-                               vol_log := lw,
-                               pending_sends := a,
-                               pending_sends_len := i2,
-                               pending_wal_writes := a1,
-                               pending_wal_writes_len := i3,
-                               next_persist_id := i4,
-                               commit_index := i5,
-                               staged_leader_commit := i6,
-                               known_leader_commit := i7,
-                               applied_index := i8,
-                               peers := a2,
-                               pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
-                               pre_vote_term := i9,
-                               pre_vote_bypass_stickiness := b1,
-                               pre_vote_base_term := i10,
-                               election_deadline_tick := i11,
-                               election_attempt := i12,
-                               last_leader_contact_tick := i13,
-                               last_quorum_ack_tick := i14,
-                               current_leader := i15,
-                               removal_latch := b2,
-                               end_lease_proposed_term := i16,
-                               end_lease_committed_term := i17,
-                               staged_snapshot_id := i18,
-                               staged_snapshot_anchor := sa,
-                               staged_snapshot_from := i19,
-                               staged_compaction_index := i20,
-                               current_lsu := i21,
-                               max_lsu := i22,
-                               observed_max_clock := i23,
-                               dedup := dr,
-                               ctrl_query := cqs,
-                               halted := o
-                             }
-                         }, out1)
-                else
-                  let committed ←
-                    log_window.LogWindow.membership_at ps.log i5
-                  let advances ←
-                    machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                  let i24 ← log_window.LogWindow.last_conf_change_index lw
-                  let b4 ← machine.bool_and advances (anchor.index >= i24)
-                  let ns4 ← types.Membership.all_members committed
-                  let b5 ← types.NodeSet.contains ns4 kc.self_id
-                  let ns5 ← types.Membership.all_voters anchor.membership
-                  let b6 ← types.NodeSet.contains ns5 «from»
-                  let b7 ← machine.bool_and b5 b6
-                  let removal_snapshot ← machine.bool_and b4 b7
-                  if removal_snapshot
-                  then
-                    if anchor.index <= i5
-                    then
-                      let i25 ← log_window.LogWindow.last_index ps.log
-                      if anchor.index <= i25
+                      if hs_pid != 0#u64
                       then
-                        let b8 ←
-                          log_window.LogWindow.has_faulty_upto ps.log
-                            anchor.index
-                        if b8
-                        then
-                          if anchor.index < i5
-                          then
-                            let b9 ←
-                              log_window.LogWindow.snapshot_compatible_with_suffix
-                                ps.log anchor
-                            if b9
-                            then
-                              if i18 != 0#u64
-                              then
-                                if sa.index >= anchor.index
-                                then
-                                  ok
-                                    ({
-                                       cfg := kc,
-                                       persisted := ps,
-                                       volatile :=
-                                         {
-                                           role := r,
-                                           staged_term := i,
-                                           staged_voted_for := i1,
-                                           vol_log := lw,
-                                           pending_sends := a,
-                                           pending_sends_len := i2,
-                                           pending_wal_writes := a1,
-                                           pending_wal_writes_len := i3,
-                                           next_persist_id := i4,
-                                           commit_index := i5,
-                                           staged_leader_commit := i6,
-                                           known_leader_commit := i7,
-                                           applied_index := i8,
-                                           peers := a2,
-                                           pending_departed_commit := a3,
-                                           notified_departures := ns,
-                                           votes_granted := ns1,
-                                           pre_votes_granted := ns2,
-                                           pre_vote_term := i9,
-                                           pre_vote_bypass_stickiness := b1,
-                                           pre_vote_base_term := i10,
-                                           election_deadline_tick := i11,
-                                           election_attempt := i12,
-                                           last_leader_contact_tick := i13,
-                                           last_quorum_ack_tick := i14,
-                                           current_leader := i15,
-                                           removal_latch := b2,
-                                           end_lease_proposed_term := i16,
-                                           end_lease_committed_term := i17,
-                                           staged_snapshot_id := i18,
-                                           staged_snapshot_anchor := sa,
-                                           staged_snapshot_from := i19,
-                                           staged_compaction_index := i20,
-                                           current_lsu := i21,
-                                           max_lsu := i22,
-                                           observed_max_clock := i23,
-                                           dedup := dr,
-                                           ctrl_query := cqs,
-                                           halted := o
-                                         }
-                                     }, out1)
-                                else
-                                  let (persist_id, state2) ←
-                                    machine.alloc_persist_id
-                                      {
-                                        cfg := kc,
-                                        persisted := ps,
-                                        volatile :=
-                                          {
-                                            role := r,
-                                            staged_term := i,
-                                            staged_voted_for := i1,
-                                            vol_log := lw,
-                                            pending_sends := a,
-                                            pending_sends_len := i2,
-                                            pending_wal_writes := a1,
-                                            pending_wal_writes_len := i3,
-                                            next_persist_id := i4,
-                                            commit_index := i5,
-                                            staged_leader_commit := i6,
-                                            known_leader_commit := i7,
-                                            applied_index := i8,
-                                            peers := a2,
-                                            pending_departed_commit := a3,
-                                            notified_departures := ns,
-                                            votes_granted := ns1,
-                                            pre_votes_granted := ns2,
-                                            pre_vote_term := i9,
-                                            pre_vote_bypass_stickiness := b1,
-                                            pre_vote_base_term := i10,
-                                            election_deadline_tick := i11,
-                                            election_attempt := i12,
-                                            last_leader_contact_tick := i13,
-                                            last_quorum_ack_tick := i14,
-                                            current_leader := i15,
-                                            removal_latch := b2,
-                                            end_lease_proposed_term := i16,
-                                            end_lease_committed_term := i17,
-                                            staged_snapshot_id := i18,
-                                            staged_snapshot_anchor := sa,
-                                            staged_snapshot_from := i19,
-                                            staged_compaction_index := i20,
-                                            current_lsu := i21,
-                                            max_lsu := i22,
-                                            observed_max_clock := i23,
-                                            dedup := dr,
-                                            ctrl_query := cqs,
-                                            halted := o
-                                          }
-                                      }
-                                  let lw1 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.persisted.log term
-                                  let lw2 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.volatile.vol_log term
-                                  let (_, out2) ←
-                                    messages.StepEffects.push out1
-                                      (messages.Effect.PersistSnapshot
-                                      persist_id anchor)
-                                  ok
-                                    ({
-                                       state2
-                                         with
-                                         persisted :=
-                                           { state2.persisted with log := lw1 },
-                                         volatile :=
-                                           {
-                                             state2.volatile
-                                               with
-                                               vol_log := lw2,
-                                               staged_snapshot_id := persist_id,
-                                               staged_snapshot_anchor := anchor,
-                                               staged_snapshot_from := «from»
-                                           }
-                                     }, out2)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                          else
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                        else
-                          if hs_pid != 0#u64
-                          then
-                            let state2 ←
-                              machine.queue_pending_send
+                        let state2 ←
+                          machine.queue_pending_send
+                            {
+                              cfg := kc,
+                              persisted := ps,
+                              volatile :=
                                 {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                } hs_pid «from» true
-                                (messages.NetMsg.AppendResp i true anchor.index
-                                0#u64 0#u64)
-                            ok (state2, out1)
-                          else
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.NetSendControl «from»
-                                (messages.NetMsg.AppendResp i true anchor.index
-                                0#u64 0#u64))
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out2)
+                                  role := r,
+                                  staged_term := i,
+                                  staged_voted_for := i1,
+                                  vol_log := lw,
+                                  pending_sends := a,
+                                  pending_sends_len := i2,
+                                  pending_wal_writes := a1,
+                                  pending_wal_writes_len := i3,
+                                  next_persist_id := i4,
+                                  commit_index := i5,
+                                  staged_leader_commit := i6,
+                                  known_leader_commit := i7,
+                                  applied_index := i8,
+                                  peers := a2,
+                                  pending_departed_commit := a3,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
+                                  pre_vote_term := i9,
+                                  pre_vote_bypass_stickiness := b1,
+                                  pre_vote_base_term := i10,
+                                  election_deadline_tick := i11,
+                                  election_attempt := i12,
+                                  last_leader_contact_tick := i13,
+                                  last_quorum_ack_tick := i14,
+                                  current_leader := i15,
+                                  removal_latch := b2,
+                                  end_lease_proposed_term := i16,
+                                  end_lease_committed_term := i17,
+                                  staged_snapshot_id := i18,
+                                  staged_snapshot_anchor := sa,
+                                  staged_snapshot_from := i19,
+                                  staged_compaction_index := i20,
+                                  current_lsu := i21,
+                                  max_lsu := i22,
+                                  observed_max_clock := i23,
+                                  dedup := dr,
+                                  ctrl_query := cqs,
+                                  halted := o
+                                }
+                            } hs_pid «from» true (messages.NetMsg.AppendResp
+                            i true anchor.index 0#u64 0#u64)
+                        ok (state2, out1)
                       else
-                        if anchor.index < i5
+                        let (_, out2) ←
+                          messages.StepEffects.push out1
+                            (messages.Effect.NetSendControl «from»
+                            (messages.NetMsg.AppendResp i true anchor.index
+                            0#u64 0#u64))
+                        ok
+                          ({
+                             cfg := kc,
+                             persisted := ps,
+                             volatile :=
+                               {
+                                 role := r,
+                                 staged_term := i,
+                                 staged_voted_for := i1,
+                                 vol_log := lw,
+                                 pending_sends := a,
+                                 pending_sends_len := i2,
+                                 pending_wal_writes := a1,
+                                 pending_wal_writes_len := i3,
+                                 next_persist_id := i4,
+                                 commit_index := i5,
+                                 staged_leader_commit := i6,
+                                 known_leader_commit := i7,
+                                 applied_index := i8,
+                                 peers := a2,
+                                 pending_departed_commit := a3,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
+                                 pre_vote_term := i9,
+                                 pre_vote_bypass_stickiness := b1,
+                                 pre_vote_base_term := i10,
+                                 election_deadline_tick := i11,
+                                 election_attempt := i12,
+                                 last_leader_contact_tick := i13,
+                                 last_quorum_ack_tick := i14,
+                                 current_leader := i15,
+                                 removal_latch := b2,
+                                 end_lease_proposed_term := i16,
+                                 end_lease_committed_term := i17,
+                                 staged_snapshot_id := i18,
+                                 staged_snapshot_anchor := sa,
+                                 staged_snapshot_from := i19,
+                                 staged_compaction_index := i20,
+                                 current_lsu := i21,
+                                 max_lsu := i22,
+                                 observed_max_clock := i23,
+                                 dedup := dr,
+                                 ctrl_query := cqs,
+                                 halted := o
+                               }
+                           }, out2)
+                  else
+                    if anchor.index < i5
+                    then
+                      let b8 ←
+                        log_window.LogWindow.snapshot_compatible_with_suffix
+                          ps.log anchor
+                      if b8
+                      then
+                        if i18 != 0#u64
                         then
-                          let b8 ←
-                            log_window.LogWindow.snapshot_compatible_with_suffix
-                              ps.log anchor
-                          if b8
+                          if sa.index >= anchor.index
                           then
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
                             ok
                               ({
                                  cfg := kc,
@@ -29724,9 +25290,8 @@ def machine.handle_net_recv
                                      applied_index := i8,
                                      peers := a2,
                                      pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
+                                     votes_granted := ns,
+                                     pre_votes_granted := ns1,
                                      pre_vote_term := i9,
                                      pre_vote_bypass_stickiness := b1,
                                      pre_vote_base_term := i10,
@@ -29750,133 +25315,6 @@ def machine.handle_net_recv
                                      halted := o
                                    }
                                }, out1)
-                        else
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
                           else
                             let (persist_id, state2) ←
                               machine.alloc_persist_id
@@ -29900,9 +25338,8 @@ def machine.handle_net_recv
                                       applied_index := i8,
                                       peers := a2,
                                       pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
+                                      votes_granted := ns,
+                                      pre_votes_granted := ns1,
                                       pre_vote_term := i9,
                                       pre_vote_bypass_stickiness := b1,
                                       pre_vote_base_term := i10,
@@ -29952,6 +25389,127 @@ def machine.handle_net_recv
                                          staged_snapshot_from := «from»
                                      }
                                }, out2)
+                        else
+                          let (persist_id, state2) ←
+                            machine.alloc_persist_id
+                              {
+                                cfg := kc,
+                                persisted := ps,
+                                volatile :=
+                                  {
+                                    role := r,
+                                    staged_term := i,
+                                    staged_voted_for := i1,
+                                    vol_log := lw,
+                                    pending_sends := a,
+                                    pending_sends_len := i2,
+                                    pending_wal_writes := a1,
+                                    pending_wal_writes_len := i3,
+                                    next_persist_id := i4,
+                                    commit_index := i5,
+                                    staged_leader_commit := i6,
+                                    known_leader_commit := i7,
+                                    applied_index := i8,
+                                    peers := a2,
+                                    pending_departed_commit := a3,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
+                                    pre_vote_term := i9,
+                                    pre_vote_bypass_stickiness := b1,
+                                    pre_vote_base_term := i10,
+                                    election_deadline_tick := i11,
+                                    election_attempt := i12,
+                                    last_leader_contact_tick := i13,
+                                    last_quorum_ack_tick := i14,
+                                    current_leader := i15,
+                                    removal_latch := b2,
+                                    end_lease_proposed_term := i16,
+                                    end_lease_committed_term := i17,
+                                    staged_snapshot_id := i18,
+                                    staged_snapshot_anchor := sa,
+                                    staged_snapshot_from := i19,
+                                    staged_compaction_index := i20,
+                                    current_lsu := i21,
+                                    max_lsu := i22,
+                                    observed_max_clock := i23,
+                                    dedup := dr,
+                                    ctrl_query := cqs,
+                                    halted := o
+                                  }
+                              }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
+                          let (_, out2) ←
+                            messages.StepEffects.push out1
+                              (messages.Effect.PersistSnapshot persist_id
+                              anchor)
+                          ok
+                            ({
+                               state2
+                                 with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
+                                 volatile :=
+                                   {
+                                     state2.volatile
+                                       with
+                                       vol_log := lw2,
+                                       staged_snapshot_id := persist_id,
+                                       staged_snapshot_anchor := anchor,
+                                       staged_snapshot_from := «from»
+                                   }
+                             }, out2)
+                      else
+                        ok
+                          ({
+                             cfg := kc,
+                             persisted := ps,
+                             volatile :=
+                               {
+                                 role := r,
+                                 staged_term := i,
+                                 staged_voted_for := i1,
+                                 vol_log := lw,
+                                 pending_sends := a,
+                                 pending_sends_len := i2,
+                                 pending_wal_writes := a1,
+                                 pending_wal_writes_len := i3,
+                                 next_persist_id := i4,
+                                 commit_index := i5,
+                                 staged_leader_commit := i6,
+                                 known_leader_commit := i7,
+                                 applied_index := i8,
+                                 peers := a2,
+                                 pending_departed_commit := a3,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
+                                 pre_vote_term := i9,
+                                 pre_vote_bypass_stickiness := b1,
+                                 pre_vote_base_term := i10,
+                                 election_deadline_tick := i11,
+                                 election_attempt := i12,
+                                 last_leader_contact_tick := i13,
+                                 last_quorum_ack_tick := i14,
+                                 current_leader := i15,
+                                 removal_latch := b2,
+                                 end_lease_proposed_term := i16,
+                                 end_lease_committed_term := i17,
+                                 staged_snapshot_id := i18,
+                                 staged_snapshot_anchor := sa,
+                                 staged_snapshot_from := i19,
+                                 staged_compaction_index := i20,
+                                 current_lsu := i21,
+                                 max_lsu := i22,
+                                 observed_max_clock := i23,
+                                 dedup := dr,
+                                 ctrl_query := cqs,
+                                 halted := o
+                               }
+                           }, out1)
                     else
                       if i18 != 0#u64
                       then
@@ -29978,9 +25536,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -30027,9 +25584,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -30102,9 +25658,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -30153,1228 +25708,57 @@ def machine.handle_net_recv
                                      staged_snapshot_from := «from»
                                  }
                            }, out2)
-                  else
-                    ok
-                      ({
-                         cfg := kc,
-                         persisted := ps,
-                         volatile :=
-                           {
-                             role := r,
-                             staged_term := i,
-                             staged_voted_for := i1,
-                             vol_log := lw,
-                             pending_sends := a,
-                             pending_sends_len := i2,
-                             pending_wal_writes := a1,
-                             pending_wal_writes_len := i3,
-                             next_persist_id := i4,
-                             commit_index := i5,
-                             staged_leader_commit := i6,
-                             known_leader_commit := i7,
-                             applied_index := i8,
-                             peers := a2,
-                             pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
-                             pre_vote_term := i9,
-                             pre_vote_bypass_stickiness := b1,
-                             pre_vote_base_term := i10,
-                             election_deadline_tick := i11,
-                             election_attempt := i12,
-                             last_leader_contact_tick := i13,
-                             last_quorum_ack_tick := i14,
-                             current_leader := i15,
-                             removal_latch := b2,
-                             end_lease_proposed_term := i16,
-                             end_lease_committed_term := i17,
-                             staged_snapshot_id := i18,
-                             staged_snapshot_anchor := sa,
-                             staged_snapshot_from := i19,
-                             staged_compaction_index := i20,
-                             current_lsu := i21,
-                             max_lsu := i22,
-                             observed_max_clock := i23,
-                             dedup := dr,
-                             ctrl_query := cqs,
-                             halted := o
-                           }
-                       }, out1)
-              else
-                let committed ← log_window.LogWindow.membership_at ps.log i5
-                let advances ←
-                  machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                let i24 ← log_window.LogWindow.last_conf_change_index lw
-                let b4 ← machine.bool_and advances (anchor.index >= i24)
-                let ns4 ← types.Membership.all_members committed
-                let b5 ← types.NodeSet.contains ns4 kc.self_id
-                let ns5 ← types.Membership.all_voters anchor.membership
-                let b6 ← types.NodeSet.contains ns5 «from»
-                let b7 ← machine.bool_and b5 b6
-                let removal_snapshot ← machine.bool_and b4 b7
-                if removal_snapshot
-                then
-                  if anchor.index <= i5
+                else
+                  if i18 != 0#u64
                   then
-                    let i25 ← log_window.LogWindow.last_index ps.log
-                    if anchor.index <= i25
+                    if sa.index >= anchor.index
                     then
-                      let b8 ←
-                        log_window.LogWindow.has_faulty_upto ps.log
-                          anchor.index
-                      if b8
-                      then
-                        if anchor.index < i5
-                        then
-                          let b9 ←
-                            log_window.LogWindow.snapshot_compatible_with_suffix
-                              ps.log anchor
-                          if b9
-                          then
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                        else
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                      else
-                        if hs_pid != 0#u64
-                        then
-                          let state2 ←
-                            machine.queue_pending_send
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              } hs_pid «from» true
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64)
-                          ok (state2, out1)
-                        else
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.NetSendControl «from»
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64))
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b1,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b2,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out2)
-                    else
-                      if anchor.index < i5
-                      then
-                        let b8 ←
-                          log_window.LogWindow.snapshot_compatible_with_suffix
-                            ps.log anchor
-                        if b8
-                        then
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b1,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b2,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                      else
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                  else
-                    if i18 != 0#u64
-                    then
-                      if sa.index >= anchor.index
-                      then
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b1,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b2,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out1)
-                      else
-                        let (persist_id, state2) ←
-                          machine.alloc_persist_id
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b1,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b2,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            }
-                        let lw1 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.persisted.log term
-                        let lw2 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.volatile.vol_log term
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.PersistSnapshot persist_id anchor)
-                        ok
-                          ({
-                             state2
-                               with
-                               persisted :=
-                                 { state2.persisted with log := lw1 },
-                               volatile :=
-                                 {
-                                   state2.volatile
-                                     with
-                                     vol_log := lw2,
-                                     staged_snapshot_id := persist_id,
-                                     staged_snapshot_anchor := anchor,
-                                     staged_snapshot_from := «from»
-                                 }
-                           }, out2)
+                      ok
+                        ({
+                           cfg := kc,
+                           persisted := ps,
+                           volatile :=
+                             {
+                               role := r,
+                               staged_term := i,
+                               staged_voted_for := i1,
+                               vol_log := lw,
+                               pending_sends := a,
+                               pending_sends_len := i2,
+                               pending_wal_writes := a1,
+                               pending_wal_writes_len := i3,
+                               next_persist_id := i4,
+                               commit_index := i5,
+                               staged_leader_commit := i6,
+                               known_leader_commit := i7,
+                               applied_index := i8,
+                               peers := a2,
+                               pending_departed_commit := a3,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
+                               pre_vote_term := i9,
+                               pre_vote_bypass_stickiness := b1,
+                               pre_vote_base_term := i10,
+                               election_deadline_tick := i11,
+                               election_attempt := i12,
+                               last_leader_contact_tick := i13,
+                               last_quorum_ack_tick := i14,
+                               current_leader := i15,
+                               removal_latch := b2,
+                               end_lease_proposed_term := i16,
+                               end_lease_committed_term := i17,
+                               staged_snapshot_id := i18,
+                               staged_snapshot_anchor := sa,
+                               staged_snapshot_from := i19,
+                               staged_compaction_index := i20,
+                               current_lsu := i21,
+                               max_lsu := i22,
+                               observed_max_clock := i23,
+                               dedup := dr,
+                               ctrl_query := cqs,
+                               halted := o
+                             }
+                         }, out1)
                     else
                       let (persist_id, state2) ←
                         machine.alloc_persist_id
@@ -31398,9 +25782,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -31448,54 +25831,125 @@ def machine.handle_net_recv
                                    staged_snapshot_from := «from»
                                }
                          }, out2)
-                else
-                  ok
-                    ({
-                       cfg := kc,
-                       persisted := ps,
-                       volatile :=
-                         {
-                           role := r,
-                           staged_term := i,
-                           staged_voted_for := i1,
-                           vol_log := lw,
-                           pending_sends := a,
-                           pending_sends_len := i2,
-                           pending_wal_writes := a1,
-                           pending_wal_writes_len := i3,
-                           next_persist_id := i4,
-                           commit_index := i5,
-                           staged_leader_commit := i6,
-                           known_leader_commit := i7,
-                           applied_index := i8,
-                           peers := a2,
-                           pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
-                           pre_vote_term := i9,
-                           pre_vote_bypass_stickiness := b1,
-                           pre_vote_base_term := i10,
-                           election_deadline_tick := i11,
-                           election_attempt := i12,
-                           last_leader_contact_tick := i13,
-                           last_quorum_ack_tick := i14,
-                           current_leader := i15,
-                           removal_latch := b2,
-                           end_lease_proposed_term := i16,
-                           end_lease_committed_term := i17,
-                           staged_snapshot_id := i18,
-                           staged_snapshot_anchor := sa,
-                           staged_snapshot_from := i19,
-                           staged_compaction_index := i20,
-                           current_lsu := i21,
-                           max_lsu := i22,
-                           observed_max_clock := i23,
-                           dedup := dr,
-                           ctrl_query := cqs,
-                           halted := o
-                         }
-                     }, out1)
+                  else
+                    let (persist_id, state2) ←
+                      machine.alloc_persist_id
+                        {
+                          cfg := kc,
+                          persisted := ps,
+                          volatile :=
+                            {
+                              role := r,
+                              staged_term := i,
+                              staged_voted_for := i1,
+                              vol_log := lw,
+                              pending_sends := a,
+                              pending_sends_len := i2,
+                              pending_wal_writes := a1,
+                              pending_wal_writes_len := i3,
+                              next_persist_id := i4,
+                              commit_index := i5,
+                              staged_leader_commit := i6,
+                              known_leader_commit := i7,
+                              applied_index := i8,
+                              peers := a2,
+                              pending_departed_commit := a3,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
+                              pre_vote_term := i9,
+                              pre_vote_bypass_stickiness := b1,
+                              pre_vote_base_term := i10,
+                              election_deadline_tick := i11,
+                              election_attempt := i12,
+                              last_leader_contact_tick := i13,
+                              last_quorum_ack_tick := i14,
+                              current_leader := i15,
+                              removal_latch := b2,
+                              end_lease_proposed_term := i16,
+                              end_lease_committed_term := i17,
+                              staged_snapshot_id := i18,
+                              staged_snapshot_anchor := sa,
+                              staged_snapshot_from := i19,
+                              staged_compaction_index := i20,
+                              current_lsu := i21,
+                              max_lsu := i22,
+                              observed_max_clock := i23,
+                              dedup := dr,
+                              ctrl_query := cqs,
+                              halted := o
+                            }
+                        }
+                    let lw1 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.persisted.log term
+                    let lw2 ←
+                      log_window.LogWindow.distrust_behind_lost_slots
+                        state2.volatile.vol_log term
+                    let (_, out2) ←
+                      messages.StepEffects.push out1
+                        (messages.Effect.PersistSnapshot persist_id anchor)
+                    ok
+                      ({
+                         state2
+                           with
+                           persisted := { state2.persisted with log := lw1 },
+                           volatile :=
+                             {
+                               state2.volatile
+                                 with
+                                 vol_log := lw2,
+                                 staged_snapshot_id := persist_id,
+                                 staged_snapshot_anchor := anchor,
+                                 staged_snapshot_from := «from»
+                             }
+                       }, out2)
+              else
+                ok
+                  ({
+                     cfg := kc,
+                     persisted := ps,
+                     volatile :=
+                       {
+                         role := r,
+                         staged_term := i,
+                         staged_voted_for := i1,
+                         vol_log := lw,
+                         pending_sends := a,
+                         pending_sends_len := i2,
+                         pending_wal_writes := a1,
+                         pending_wal_writes_len := i3,
+                         next_persist_id := i4,
+                         commit_index := i5,
+                         staged_leader_commit := i6,
+                         known_leader_commit := i7,
+                         applied_index := i8,
+                         peers := a2,
+                         pending_departed_commit := a3,
+                         votes_granted := ns,
+                         pre_votes_granted := ns1,
+                         pre_vote_term := i9,
+                         pre_vote_bypass_stickiness := b1,
+                         pre_vote_base_term := i10,
+                         election_deadline_tick := i11,
+                         election_attempt := i12,
+                         last_leader_contact_tick := i13,
+                         last_quorum_ack_tick := i14,
+                         current_leader := i15,
+                         removal_latch := b2,
+                         end_lease_proposed_term := i16,
+                         end_lease_committed_term := i17,
+                         staged_snapshot_id := i18,
+                         staged_snapshot_anchor := sa,
+                         staged_snapshot_from := i19,
+                         staged_compaction_index := i20,
+                         current_lsu := i21,
+                         max_lsu := i22,
+                         observed_max_clock := i23,
+                         dedup := dr,
+                         ctrl_query := cqs,
+                         halted := o
+                       }
+                   }, out1)
         else
           let state1 ←
             if term > state.volatile.staged_term
@@ -31519,8 +25973,8 @@ def machine.handle_net_recv
                   } now.earliest 0#u64
               else machine.become_follower state term «from» now.earliest
           let (kc, ps, r, i, i1, lw, a, i2, a1, i3, i4, i5, i6, i7, i8, a2, a3,
-            ns, ns1, ns2, i9, b1, i10, i11, i12, i13, i14, i15, b2, i16, i17,
-            i18, sa, i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid) ←
+            ns, ns1, i9, b1, i10, i11, i12, i13, i14, i15, b2, i16, i17, i18,
+            sa, i19, i20, i21, i22, i23, dr, cqs, o, out1, hs_pid) ←
             if term > state.volatile.staged_term
             then
               do
@@ -31540,7 +25994,6 @@ def machine.handle_net_recv
                 state2.volatile.known_leader_commit,
                 state2.volatile.applied_index, state2.volatile.peers,
                 state2.volatile.pending_departed_commit,
-                state2.volatile.notified_departures,
                 state2.volatile.votes_granted,
                 state2.volatile.pre_votes_granted,
                 state2.volatile.pre_vote_term,
@@ -31583,7 +26036,6 @@ def machine.handle_net_recv
                   state2.volatile.known_leader_commit,
                   state2.volatile.applied_index, state2.volatile.peers,
                   state2.volatile.pending_departed_commit,
-                  state2.volatile.notified_departures,
                   state2.volatile.votes_granted,
                   state2.volatile.pre_votes_granted,
                   state2.volatile.pre_vote_term,
@@ -31619,7 +26071,6 @@ def machine.handle_net_recv
                   state1.volatile.known_leader_commit,
                   state1.volatile.applied_index, state1.volatile.peers,
                   state1.volatile.pending_departed_commit,
-                  state1.volatile.notified_departures,
                   state1.volatile.votes_granted,
                   state1.volatile.pre_votes_granted,
                   state1.volatile.pre_vote_term,
@@ -31641,8 +26092,8 @@ def machine.handle_net_recv
                   state1.volatile.observed_max_clock, state1.volatile.dedup,
                   state1.volatile.ctrl_query, state1.volatile.halted, out,
                   0#u64)
-          let ns3 ← types.Membership.all_members anchor.membership
-          let b3 ← types.NodeSet.contains ns3 kc.self_id
+          let ns2 ← types.Membership.all_members anchor.membership
+          let b3 ← types.NodeSet.contains ns2 kc.self_id
           if b3
           then
             if anchor.index <= i5
@@ -31686,9 +26137,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -31735,9 +26185,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -31810,9 +26259,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -31883,9 +26331,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b1,
                                pre_vote_base_term := i10,
@@ -31935,9 +26382,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b1,
                                  pre_vote_base_term := i10,
@@ -31984,9 +26430,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -32058,9 +26503,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -32133,9 +26577,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b1,
                               pre_vote_base_term := i10,
@@ -32188,9 +26631,8 @@ def machine.handle_net_recv
                              applied_index := i8,
                              peers := a2,
                              pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
                              pre_vote_term := i9,
                              pre_vote_bypass_stickiness := b1,
                              pre_vote_base_term := i10,
@@ -32247,9 +26689,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b1,
                                  pre_vote_base_term := i10,
@@ -32296,9 +26737,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -32370,9 +26810,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -32442,9 +26881,8 @@ def machine.handle_net_recv
                              applied_index := i8,
                              peers := a2,
                              pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
                              pre_vote_term := i9,
                              pre_vote_bypass_stickiness := b1,
                              pre_vote_base_term := i10,
@@ -32494,9 +26932,8 @@ def machine.handle_net_recv
                                applied_index := i8,
                                peers := a2,
                                pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
                                pre_vote_term := i9,
                                pre_vote_bypass_stickiness := b1,
                                pre_vote_base_term := i10,
@@ -32543,9 +26980,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -32616,9 +27052,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b1,
                               pre_vote_base_term := i10,
@@ -32692,9 +27127,8 @@ def machine.handle_net_recv
                            applied_index := i8,
                            peers := a2,
                            pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
+                           votes_granted := ns,
+                           pre_votes_granted := ns1,
                            pre_vote_term := i9,
                            pre_vote_bypass_stickiness := b1,
                            pre_vote_base_term := i10,
@@ -32741,9 +27175,8 @@ def machine.handle_net_recv
                             applied_index := i8,
                             peers := a2,
                             pending_departed_commit := a3,
-                            notified_departures := ns,
-                            votes_granted := ns1,
-                            pre_votes_granted := ns2,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
                             pre_vote_term := i9,
                             pre_vote_bypass_stickiness := b1,
                             pre_vote_base_term := i10,
@@ -32814,9 +27247,8 @@ def machine.handle_net_recv
                           applied_index := i8,
                           peers := a2,
                           pending_departed_commit := a3,
-                          notified_departures := ns,
-                          votes_granted := ns1,
-                          pre_votes_granted := ns2,
+                          votes_granted := ns,
+                          pre_votes_granted := ns1,
                           pre_vote_term := i9,
                           pre_vote_bypass_stickiness := b1,
                           pre_vote_base_term := i10,
@@ -32865,661 +27297,39 @@ def machine.handle_net_recv
                          }
                    }, out2)
           else
-            if b2
+            let committed ← log_window.LogWindow.membership_at ps.log i5
+            let advances ←
+              machine.bool_and (anchor.index > i5) (anchor.index >= i7)
+            let i24 ← log_window.LogWindow.last_conf_change_index lw
+            let b4 ← machine.bool_and advances (anchor.index >= i24)
+            let ns3 ← types.Membership.all_members committed
+            let b5 ← types.NodeSet.contains ns3 kc.self_id
+            let ns4 ← types.Membership.all_voters anchor.membership
+            let b6 ← types.NodeSet.contains ns4 «from»
+            let b7 ← machine.bool_and b5 b6
+            let removal_snapshot ← machine.bool_and b4 b7
+            if removal_snapshot
             then
-              if anchor.index <= ps.log.anchor.index
+              if anchor.index <= i5
               then
-                let ns4 ← types.Membership.all_voters anchor.membership
-                let b4 ← types.NodeSet.contains ns4 «from»
-                if b4
+                let i25 ← log_window.LogWindow.last_index ps.log
+                if anchor.index <= i25
                 then
-                  if hs_pid != 0#u64
+                  let b8 ←
+                    log_window.LogWindow.has_faulty_upto ps.log anchor.index
+                  if b8
                   then
-                    let state2 ←
-                      machine.queue_pending_send
-                        {
-                          cfg := kc,
-                          persisted := ps,
-                          volatile :=
-                            {
-                              role := r,
-                              staged_term := i,
-                              staged_voted_for := i1,
-                              vol_log := lw,
-                              pending_sends := a,
-                              pending_sends_len := i2,
-                              pending_wal_writes := a1,
-                              pending_wal_writes_len := i3,
-                              next_persist_id := i4,
-                              commit_index := i5,
-                              staged_leader_commit := i6,
-                              known_leader_commit := i7,
-                              applied_index := i8,
-                              peers := a2,
-                              pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
-                              pre_vote_term := i9,
-                              pre_vote_bypass_stickiness := b1,
-                              pre_vote_base_term := i10,
-                              election_deadline_tick := i11,
-                              election_attempt := i12,
-                              last_leader_contact_tick := i13,
-                              last_quorum_ack_tick := i14,
-                              current_leader := i15,
-                              removal_latch := b2,
-                              end_lease_proposed_term := i16,
-                              end_lease_committed_term := i17,
-                              staged_snapshot_id := i18,
-                              staged_snapshot_anchor := sa,
-                              staged_snapshot_from := i19,
-                              staged_compaction_index := i20,
-                              current_lsu := i21,
-                              max_lsu := i22,
-                              observed_max_clock := i23,
-                              dedup := dr,
-                              ctrl_query := cqs,
-                              halted := o
-                            }
-                        } hs_pid «from» true (messages.NetMsg.AppendResp i
-                        true anchor.index 0#u64 0#u64)
-                    ok (state2, out1)
-                  else
-                    let (_, out2) ←
-                      messages.StepEffects.push out1
-                        (messages.Effect.NetSendControl «from»
-                        (messages.NetMsg.AppendResp i true anchor.index 0#u64
-                        0#u64))
-                    ok
-                      ({
-                         cfg := kc,
-                         persisted := ps,
-                         volatile :=
-                           {
-                             role := r,
-                             staged_term := i,
-                             staged_voted_for := i1,
-                             vol_log := lw,
-                             pending_sends := a,
-                             pending_sends_len := i2,
-                             pending_wal_writes := a1,
-                             pending_wal_writes_len := i3,
-                             next_persist_id := i4,
-                             commit_index := i5,
-                             staged_leader_commit := i6,
-                             known_leader_commit := i7,
-                             applied_index := i8,
-                             peers := a2,
-                             pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
-                             pre_vote_term := i9,
-                             pre_vote_bypass_stickiness := b1,
-                             pre_vote_base_term := i10,
-                             election_deadline_tick := i11,
-                             election_attempt := i12,
-                             last_leader_contact_tick := i13,
-                             last_quorum_ack_tick := i14,
-                             current_leader := i15,
-                             removal_latch := b2,
-                             end_lease_proposed_term := i16,
-                             end_lease_committed_term := i17,
-                             staged_snapshot_id := i18,
-                             staged_snapshot_anchor := sa,
-                             staged_snapshot_from := i19,
-                             staged_compaction_index := i20,
-                             current_lsu := i21,
-                             max_lsu := i22,
-                             observed_max_clock := i23,
-                             dedup := dr,
-                             ctrl_query := cqs,
-                             halted := o
-                           }
-                       }, out2)
-                else
-                  let committed ←
-                    log_window.LogWindow.membership_at ps.log i5
-                  let advances ←
-                    machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                  let i24 ← log_window.LogWindow.last_conf_change_index lw
-                  let b5 ← machine.bool_and advances (anchor.index >= i24)
-                  let ns5 ← types.Membership.all_members committed
-                  let b6 ← types.NodeSet.contains ns5 kc.self_id
-                  let b7 ← types.NodeSet.contains ns4 «from»
-                  let b8 ← machine.bool_and b6 b7
-                  let removal_snapshot ← machine.bool_and b5 b8
-                  if removal_snapshot
-                  then
-                    if anchor.index <= i5
+                    if anchor.index < i5
                     then
-                      let i25 ← log_window.LogWindow.last_index ps.log
-                      if anchor.index <= i25
+                      let b9 ←
+                        log_window.LogWindow.snapshot_compatible_with_suffix
+                          ps.log anchor
+                      if b9
                       then
-                        let b9 ←
-                          log_window.LogWindow.has_faulty_upto ps.log
-                            anchor.index
-                        if b9
+                        if i18 != 0#u64
                         then
-                          if anchor.index < i5
+                          if sa.index >= anchor.index
                           then
-                            let b10 ←
-                              log_window.LogWindow.snapshot_compatible_with_suffix
-                                ps.log anchor
-                            if b10
-                            then
-                              if i18 != 0#u64
-                              then
-                                if sa.index >= anchor.index
-                                then
-                                  ok
-                                    ({
-                                       cfg := kc,
-                                       persisted := ps,
-                                       volatile :=
-                                         {
-                                           role := r,
-                                           staged_term := i,
-                                           staged_voted_for := i1,
-                                           vol_log := lw,
-                                           pending_sends := a,
-                                           pending_sends_len := i2,
-                                           pending_wal_writes := a1,
-                                           pending_wal_writes_len := i3,
-                                           next_persist_id := i4,
-                                           commit_index := i5,
-                                           staged_leader_commit := i6,
-                                           known_leader_commit := i7,
-                                           applied_index := i8,
-                                           peers := a2,
-                                           pending_departed_commit := a3,
-                                           notified_departures := ns,
-                                           votes_granted := ns1,
-                                           pre_votes_granted := ns2,
-                                           pre_vote_term := i9,
-                                           pre_vote_bypass_stickiness := b1,
-                                           pre_vote_base_term := i10,
-                                           election_deadline_tick := i11,
-                                           election_attempt := i12,
-                                           last_leader_contact_tick := i13,
-                                           last_quorum_ack_tick := i14,
-                                           current_leader := i15,
-                                           removal_latch := b2,
-                                           end_lease_proposed_term := i16,
-                                           end_lease_committed_term := i17,
-                                           staged_snapshot_id := i18,
-                                           staged_snapshot_anchor := sa,
-                                           staged_snapshot_from := i19,
-                                           staged_compaction_index := i20,
-                                           current_lsu := i21,
-                                           max_lsu := i22,
-                                           observed_max_clock := i23,
-                                           dedup := dr,
-                                           ctrl_query := cqs,
-                                           halted := o
-                                         }
-                                     }, out1)
-                                else
-                                  let (persist_id, state2) ←
-                                    machine.alloc_persist_id
-                                      {
-                                        cfg := kc,
-                                        persisted := ps,
-                                        volatile :=
-                                          {
-                                            role := r,
-                                            staged_term := i,
-                                            staged_voted_for := i1,
-                                            vol_log := lw,
-                                            pending_sends := a,
-                                            pending_sends_len := i2,
-                                            pending_wal_writes := a1,
-                                            pending_wal_writes_len := i3,
-                                            next_persist_id := i4,
-                                            commit_index := i5,
-                                            staged_leader_commit := i6,
-                                            known_leader_commit := i7,
-                                            applied_index := i8,
-                                            peers := a2,
-                                            pending_departed_commit := a3,
-                                            notified_departures := ns,
-                                            votes_granted := ns1,
-                                            pre_votes_granted := ns2,
-                                            pre_vote_term := i9,
-                                            pre_vote_bypass_stickiness := b1,
-                                            pre_vote_base_term := i10,
-                                            election_deadline_tick := i11,
-                                            election_attempt := i12,
-                                            last_leader_contact_tick := i13,
-                                            last_quorum_ack_tick := i14,
-                                            current_leader := i15,
-                                            removal_latch := b2,
-                                            end_lease_proposed_term := i16,
-                                            end_lease_committed_term := i17,
-                                            staged_snapshot_id := i18,
-                                            staged_snapshot_anchor := sa,
-                                            staged_snapshot_from := i19,
-                                            staged_compaction_index := i20,
-                                            current_lsu := i21,
-                                            max_lsu := i22,
-                                            observed_max_clock := i23,
-                                            dedup := dr,
-                                            ctrl_query := cqs,
-                                            halted := o
-                                          }
-                                      }
-                                  let lw1 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.persisted.log term
-                                  let lw2 ←
-                                    log_window.LogWindow.distrust_behind_lost_slots
-                                      state2.volatile.vol_log term
-                                  let (_, out2) ←
-                                    messages.StepEffects.push out1
-                                      (messages.Effect.PersistSnapshot
-                                      persist_id anchor)
-                                  ok
-                                    ({
-                                       state2
-                                         with
-                                         persisted :=
-                                           { state2.persisted with log := lw1 },
-                                         volatile :=
-                                           {
-                                             state2.volatile
-                                               with
-                                               vol_log := lw2,
-                                               staged_snapshot_id := persist_id,
-                                               staged_snapshot_anchor := anchor,
-                                               staged_snapshot_from := «from»
-                                           }
-                                     }, out2)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                          else
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                        else
-                          if hs_pid != 0#u64
-                          then
-                            let state2 ←
-                              machine.queue_pending_send
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                } hs_pid «from» true
-                                (messages.NetMsg.AppendResp i true anchor.index
-                                0#u64 0#u64)
-                            ok (state2, out1)
-                          else
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.NetSendControl «from»
-                                (messages.NetMsg.AppendResp i true anchor.index
-                                0#u64 0#u64))
                             ok
                               ({
                                  cfg := kc,
@@ -33541,266 +27351,8 @@ def machine.handle_net_recv
                                      applied_index := i8,
                                      peers := a2,
                                      pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out2)
-                      else
-                        if anchor.index < i5
-                        then
-                          let b9 ←
-                            log_window.LogWindow.snapshot_compatible_with_suffix
-                              ps.log anchor
-                          if b9
-                          then
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
+                                     votes_granted := ns,
+                                     pre_votes_granted := ns1,
                                      pre_vote_term := i9,
                                      pre_vote_bypass_stickiness := b1,
                                      pre_vote_base_term := i10,
@@ -33824,133 +27376,6 @@ def machine.handle_net_recv
                                      halted := o
                                    }
                                }, out1)
-                        else
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
                           else
                             let (persist_id, state2) ←
                               machine.alloc_persist_id
@@ -33974,9 +27399,8 @@ def machine.handle_net_recv
                                       applied_index := i8,
                                       peers := a2,
                                       pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
+                                      votes_granted := ns,
+                                      pre_votes_granted := ns1,
                                       pre_vote_term := i9,
                                       pre_vote_bypass_stickiness := b1,
                                       pre_vote_base_term := i10,
@@ -34026,6 +27450,127 @@ def machine.handle_net_recv
                                          staged_snapshot_from := «from»
                                      }
                                }, out2)
+                        else
+                          let (persist_id, state2) ←
+                            machine.alloc_persist_id
+                              {
+                                cfg := kc,
+                                persisted := ps,
+                                volatile :=
+                                  {
+                                    role := r,
+                                    staged_term := i,
+                                    staged_voted_for := i1,
+                                    vol_log := lw,
+                                    pending_sends := a,
+                                    pending_sends_len := i2,
+                                    pending_wal_writes := a1,
+                                    pending_wal_writes_len := i3,
+                                    next_persist_id := i4,
+                                    commit_index := i5,
+                                    staged_leader_commit := i6,
+                                    known_leader_commit := i7,
+                                    applied_index := i8,
+                                    peers := a2,
+                                    pending_departed_commit := a3,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
+                                    pre_vote_term := i9,
+                                    pre_vote_bypass_stickiness := b1,
+                                    pre_vote_base_term := i10,
+                                    election_deadline_tick := i11,
+                                    election_attempt := i12,
+                                    last_leader_contact_tick := i13,
+                                    last_quorum_ack_tick := i14,
+                                    current_leader := i15,
+                                    removal_latch := b2,
+                                    end_lease_proposed_term := i16,
+                                    end_lease_committed_term := i17,
+                                    staged_snapshot_id := i18,
+                                    staged_snapshot_anchor := sa,
+                                    staged_snapshot_from := i19,
+                                    staged_compaction_index := i20,
+                                    current_lsu := i21,
+                                    max_lsu := i22,
+                                    observed_max_clock := i23,
+                                    dedup := dr,
+                                    ctrl_query := cqs,
+                                    halted := o
+                                  }
+                              }
+                          let lw1 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.persisted.log term
+                          let lw2 ←
+                            log_window.LogWindow.distrust_behind_lost_slots
+                              state2.volatile.vol_log term
+                          let (_, out2) ←
+                            messages.StepEffects.push out1
+                              (messages.Effect.PersistSnapshot persist_id
+                              anchor)
+                          ok
+                            ({
+                               state2
+                                 with
+                                 persisted :=
+                                   { state2.persisted with log := lw1 },
+                                 volatile :=
+                                   {
+                                     state2.volatile
+                                       with
+                                       vol_log := lw2,
+                                       staged_snapshot_id := persist_id,
+                                       staged_snapshot_anchor := anchor,
+                                       staged_snapshot_from := «from»
+                                   }
+                             }, out2)
+                      else
+                        ok
+                          ({
+                             cfg := kc,
+                             persisted := ps,
+                             volatile :=
+                               {
+                                 role := r,
+                                 staged_term := i,
+                                 staged_voted_for := i1,
+                                 vol_log := lw,
+                                 pending_sends := a,
+                                 pending_sends_len := i2,
+                                 pending_wal_writes := a1,
+                                 pending_wal_writes_len := i3,
+                                 next_persist_id := i4,
+                                 commit_index := i5,
+                                 staged_leader_commit := i6,
+                                 known_leader_commit := i7,
+                                 applied_index := i8,
+                                 peers := a2,
+                                 pending_departed_commit := a3,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
+                                 pre_vote_term := i9,
+                                 pre_vote_bypass_stickiness := b1,
+                                 pre_vote_base_term := i10,
+                                 election_deadline_tick := i11,
+                                 election_attempt := i12,
+                                 last_leader_contact_tick := i13,
+                                 last_quorum_ack_tick := i14,
+                                 current_leader := i15,
+                                 removal_latch := b2,
+                                 end_lease_proposed_term := i16,
+                                 end_lease_committed_term := i17,
+                                 staged_snapshot_id := i18,
+                                 staged_snapshot_anchor := sa,
+                                 staged_snapshot_from := i19,
+                                 staged_compaction_index := i20,
+                                 current_lsu := i21,
+                                 max_lsu := i22,
+                                 observed_max_clock := i23,
+                                 dedup := dr,
+                                 ctrl_query := cqs,
+                                 halted := o
+                               }
+                           }, out1)
                     else
                       if i18 != 0#u64
                       then
@@ -34052,9 +27597,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -34101,9 +27645,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -34176,9 +27719,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -34228,852 +27770,121 @@ def machine.handle_net_recv
                                  }
                            }, out2)
                   else
-                    ok
-                      ({
-                         cfg := kc,
-                         persisted := ps,
-                         volatile :=
-                           {
-                             role := r,
-                             staged_term := i,
-                             staged_voted_for := i1,
-                             vol_log := lw,
-                             pending_sends := a,
-                             pending_sends_len := i2,
-                             pending_wal_writes := a1,
-                             pending_wal_writes_len := i3,
-                             next_persist_id := i4,
-                             commit_index := i5,
-                             staged_leader_commit := i6,
-                             known_leader_commit := i7,
-                             applied_index := i8,
-                             peers := a2,
-                             pending_departed_commit := a3,
-                             notified_departures := ns,
-                             votes_granted := ns1,
-                             pre_votes_granted := ns2,
-                             pre_vote_term := i9,
-                             pre_vote_bypass_stickiness := b1,
-                             pre_vote_base_term := i10,
-                             election_deadline_tick := i11,
-                             election_attempt := i12,
-                             last_leader_contact_tick := i13,
-                             last_quorum_ack_tick := i14,
-                             current_leader := i15,
-                             removal_latch := b2,
-                             end_lease_proposed_term := i16,
-                             end_lease_committed_term := i17,
-                             staged_snapshot_id := i18,
-                             staged_snapshot_anchor := sa,
-                             staged_snapshot_from := i19,
-                             staged_compaction_index := i20,
-                             current_lsu := i21,
-                             max_lsu := i22,
-                             observed_max_clock := i23,
-                             dedup := dr,
-                             ctrl_query := cqs,
-                             halted := o
-                           }
-                       }, out1)
-              else
-                let committed ← log_window.LogWindow.membership_at ps.log i5
-                let advances ←
-                  machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-                let i24 ← log_window.LogWindow.last_conf_change_index lw
-                let b4 ← machine.bool_and advances (anchor.index >= i24)
-                let ns4 ← types.Membership.all_members committed
-                let b5 ← types.NodeSet.contains ns4 kc.self_id
-                let ns5 ← types.Membership.all_voters anchor.membership
-                let b6 ← types.NodeSet.contains ns5 «from»
-                let b7 ← machine.bool_and b5 b6
-                let removal_snapshot ← machine.bool_and b4 b7
-                if removal_snapshot
-                then
-                  if anchor.index <= i5
-                  then
-                    let i25 ← log_window.LogWindow.last_index ps.log
-                    if anchor.index <= i25
+                    if hs_pid != 0#u64
                     then
-                      let b8 ←
-                        log_window.LogWindow.has_faulty_upto ps.log
-                          anchor.index
-                      if b8
-                      then
-                        if anchor.index < i5
-                        then
-                          let b9 ←
-                            log_window.LogWindow.snapshot_compatible_with_suffix
-                              ps.log anchor
-                          if b9
-                          then
-                            if i18 != 0#u64
-                            then
-                              if sa.index >= anchor.index
-                              then
-                                ok
-                                  ({
-                                     cfg := kc,
-                                     persisted := ps,
-                                     volatile :=
-                                       {
-                                         role := r,
-                                         staged_term := i,
-                                         staged_voted_for := i1,
-                                         vol_log := lw,
-                                         pending_sends := a,
-                                         pending_sends_len := i2,
-                                         pending_wal_writes := a1,
-                                         pending_wal_writes_len := i3,
-                                         next_persist_id := i4,
-                                         commit_index := i5,
-                                         staged_leader_commit := i6,
-                                         known_leader_commit := i7,
-                                         applied_index := i8,
-                                         peers := a2,
-                                         pending_departed_commit := a3,
-                                         notified_departures := ns,
-                                         votes_granted := ns1,
-                                         pre_votes_granted := ns2,
-                                         pre_vote_term := i9,
-                                         pre_vote_bypass_stickiness := b1,
-                                         pre_vote_base_term := i10,
-                                         election_deadline_tick := i11,
-                                         election_attempt := i12,
-                                         last_leader_contact_tick := i13,
-                                         last_quorum_ack_tick := i14,
-                                         current_leader := i15,
-                                         removal_latch := b2,
-                                         end_lease_proposed_term := i16,
-                                         end_lease_committed_term := i17,
-                                         staged_snapshot_id := i18,
-                                         staged_snapshot_anchor := sa,
-                                         staged_snapshot_from := i19,
-                                         staged_compaction_index := i20,
-                                         current_lsu := i21,
-                                         max_lsu := i22,
-                                         observed_max_clock := i23,
-                                         dedup := dr,
-                                         ctrl_query := cqs,
-                                         halted := o
-                                       }
-                                   }, out1)
-                              else
-                                let (persist_id, state2) ←
-                                  machine.alloc_persist_id
-                                    {
-                                      cfg := kc,
-                                      persisted := ps,
-                                      volatile :=
-                                        {
-                                          role := r,
-                                          staged_term := i,
-                                          staged_voted_for := i1,
-                                          vol_log := lw,
-                                          pending_sends := a,
-                                          pending_sends_len := i2,
-                                          pending_wal_writes := a1,
-                                          pending_wal_writes_len := i3,
-                                          next_persist_id := i4,
-                                          commit_index := i5,
-                                          staged_leader_commit := i6,
-                                          known_leader_commit := i7,
-                                          applied_index := i8,
-                                          peers := a2,
-                                          pending_departed_commit := a3,
-                                          notified_departures := ns,
-                                          votes_granted := ns1,
-                                          pre_votes_granted := ns2,
-                                          pre_vote_term := i9,
-                                          pre_vote_bypass_stickiness := b1,
-                                          pre_vote_base_term := i10,
-                                          election_deadline_tick := i11,
-                                          election_attempt := i12,
-                                          last_leader_contact_tick := i13,
-                                          last_quorum_ack_tick := i14,
-                                          current_leader := i15,
-                                          removal_latch := b2,
-                                          end_lease_proposed_term := i16,
-                                          end_lease_committed_term := i17,
-                                          staged_snapshot_id := i18,
-                                          staged_snapshot_anchor := sa,
-                                          staged_snapshot_from := i19,
-                                          staged_compaction_index := i20,
-                                          current_lsu := i21,
-                                          max_lsu := i22,
-                                          observed_max_clock := i23,
-                                          dedup := dr,
-                                          ctrl_query := cqs,
-                                          halted := o
-                                        }
-                                    }
-                                let lw1 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.persisted.log term
-                                let lw2 ←
-                                  log_window.LogWindow.distrust_behind_lost_slots
-                                    state2.volatile.vol_log term
-                                let (_, out2) ←
-                                  messages.StepEffects.push out1
-                                    (messages.Effect.PersistSnapshot persist_id
-                                    anchor)
-                                ok
-                                  ({
-                                     state2
-                                       with
-                                       persisted :=
-                                         { state2.persisted with log := lw1 },
-                                       volatile :=
-                                         {
-                                           state2.volatile
-                                             with
-                                             vol_log := lw2,
-                                             staged_snapshot_id := persist_id,
-                                             staged_snapshot_anchor := anchor,
-                                             staged_snapshot_from := «from»
-                                         }
-                                   }, out2)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                        else
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                      else
-                        if hs_pid != 0#u64
-                        then
-                          let state2 ←
-                            machine.queue_pending_send
+                      let state2 ←
+                        machine.queue_pending_send
+                          {
+                            cfg := kc,
+                            persisted := ps,
+                            volatile :=
                               {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              } hs_pid «from» true
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64)
-                          ok (state2, out1)
-                        else
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.NetSendControl «from»
-                              (messages.NetMsg.AppendResp i true anchor.index
-                              0#u64 0#u64))
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b1,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b2,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out2)
+                                role := r,
+                                staged_term := i,
+                                staged_voted_for := i1,
+                                vol_log := lw,
+                                pending_sends := a,
+                                pending_sends_len := i2,
+                                pending_wal_writes := a1,
+                                pending_wal_writes_len := i3,
+                                next_persist_id := i4,
+                                commit_index := i5,
+                                staged_leader_commit := i6,
+                                known_leader_commit := i7,
+                                applied_index := i8,
+                                peers := a2,
+                                pending_departed_commit := a3,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
+                                pre_vote_term := i9,
+                                pre_vote_bypass_stickiness := b1,
+                                pre_vote_base_term := i10,
+                                election_deadline_tick := i11,
+                                election_attempt := i12,
+                                last_leader_contact_tick := i13,
+                                last_quorum_ack_tick := i14,
+                                current_leader := i15,
+                                removal_latch := b2,
+                                end_lease_proposed_term := i16,
+                                end_lease_committed_term := i17,
+                                staged_snapshot_id := i18,
+                                staged_snapshot_anchor := sa,
+                                staged_snapshot_from := i19,
+                                staged_compaction_index := i20,
+                                current_lsu := i21,
+                                max_lsu := i22,
+                                observed_max_clock := i23,
+                                dedup := dr,
+                                ctrl_query := cqs,
+                                halted := o
+                              }
+                          } hs_pid «from» true (messages.NetMsg.AppendResp i
+                          true anchor.index 0#u64 0#u64)
+                      ok (state2, out1)
                     else
-                      if anchor.index < i5
+                      let (_, out2) ←
+                        messages.StepEffects.push out1
+                          (messages.Effect.NetSendControl «from»
+                          (messages.NetMsg.AppendResp i true anchor.index 0#u64
+                          0#u64))
+                      ok
+                        ({
+                           cfg := kc,
+                           persisted := ps,
+                           volatile :=
+                             {
+                               role := r,
+                               staged_term := i,
+                               staged_voted_for := i1,
+                               vol_log := lw,
+                               pending_sends := a,
+                               pending_sends_len := i2,
+                               pending_wal_writes := a1,
+                               pending_wal_writes_len := i3,
+                               next_persist_id := i4,
+                               commit_index := i5,
+                               staged_leader_commit := i6,
+                               known_leader_commit := i7,
+                               applied_index := i8,
+                               peers := a2,
+                               pending_departed_commit := a3,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
+                               pre_vote_term := i9,
+                               pre_vote_bypass_stickiness := b1,
+                               pre_vote_base_term := i10,
+                               election_deadline_tick := i11,
+                               election_attempt := i12,
+                               last_leader_contact_tick := i13,
+                               last_quorum_ack_tick := i14,
+                               current_leader := i15,
+                               removal_latch := b2,
+                               end_lease_proposed_term := i16,
+                               end_lease_committed_term := i17,
+                               staged_snapshot_id := i18,
+                               staged_snapshot_anchor := sa,
+                               staged_snapshot_from := i19,
+                               staged_compaction_index := i20,
+                               current_lsu := i21,
+                               max_lsu := i22,
+                               observed_max_clock := i23,
+                               dedup := dr,
+                               ctrl_query := cqs,
+                               halted := o
+                             }
+                         }, out2)
+                else
+                  if anchor.index < i5
+                  then
+                    let b8 ←
+                      log_window.LogWindow.snapshot_compatible_with_suffix
+                        ps.log anchor
+                    if b8
+                    then
+                      if i18 != 0#u64
                       then
-                        let b8 ←
-                          log_window.LogWindow.snapshot_compatible_with_suffix
-                            ps.log anchor
-                        if b8
+                        if sa.index >= anchor.index
                         then
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
                           ok
                             ({
                                cfg := kc,
@@ -35095,9 +27906,8 @@ def machine.handle_net_recv
                                    applied_index := i8,
                                    peers := a2,
                                    pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
+                                   votes_granted := ns,
+                                   pre_votes_granted := ns1,
                                    pre_vote_term := i9,
                                    pre_vote_bypass_stickiness := b1,
                                    pre_vote_base_term := i10,
@@ -35121,133 +27931,6 @@ def machine.handle_net_recv
                                    halted := o
                                  }
                              }, out1)
-                      else
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
                         else
                           let (persist_id, state2) ←
                             machine.alloc_persist_id
@@ -35271,9 +27954,8 @@ def machine.handle_net_recv
                                     applied_index := i8,
                                     peers := a2,
                                     pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
+                                    votes_granted := ns,
+                                    pre_votes_granted := ns1,
                                     pre_vote_term := i9,
                                     pre_vote_bypass_stickiness := b1,
                                     pre_vote_base_term := i10,
@@ -35323,6 +28005,126 @@ def machine.handle_net_recv
                                        staged_snapshot_from := «from»
                                    }
                              }, out2)
+                      else
+                        let (persist_id, state2) ←
+                          machine.alloc_persist_id
+                            {
+                              cfg := kc,
+                              persisted := ps,
+                              volatile :=
+                                {
+                                  role := r,
+                                  staged_term := i,
+                                  staged_voted_for := i1,
+                                  vol_log := lw,
+                                  pending_sends := a,
+                                  pending_sends_len := i2,
+                                  pending_wal_writes := a1,
+                                  pending_wal_writes_len := i3,
+                                  next_persist_id := i4,
+                                  commit_index := i5,
+                                  staged_leader_commit := i6,
+                                  known_leader_commit := i7,
+                                  applied_index := i8,
+                                  peers := a2,
+                                  pending_departed_commit := a3,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
+                                  pre_vote_term := i9,
+                                  pre_vote_bypass_stickiness := b1,
+                                  pre_vote_base_term := i10,
+                                  election_deadline_tick := i11,
+                                  election_attempt := i12,
+                                  last_leader_contact_tick := i13,
+                                  last_quorum_ack_tick := i14,
+                                  current_leader := i15,
+                                  removal_latch := b2,
+                                  end_lease_proposed_term := i16,
+                                  end_lease_committed_term := i17,
+                                  staged_snapshot_id := i18,
+                                  staged_snapshot_anchor := sa,
+                                  staged_snapshot_from := i19,
+                                  staged_compaction_index := i20,
+                                  current_lsu := i21,
+                                  max_lsu := i22,
+                                  observed_max_clock := i23,
+                                  dedup := dr,
+                                  ctrl_query := cqs,
+                                  halted := o
+                                }
+                            }
+                        let lw1 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.persisted.log term
+                        let lw2 ←
+                          log_window.LogWindow.distrust_behind_lost_slots
+                            state2.volatile.vol_log term
+                        let (_, out2) ←
+                          messages.StepEffects.push out1
+                            (messages.Effect.PersistSnapshot persist_id anchor)
+                        ok
+                          ({
+                             state2
+                               with
+                               persisted :=
+                                 { state2.persisted with log := lw1 },
+                               volatile :=
+                                 {
+                                   state2.volatile
+                                     with
+                                     vol_log := lw2,
+                                     staged_snapshot_id := persist_id,
+                                     staged_snapshot_anchor := anchor,
+                                     staged_snapshot_from := «from»
+                                 }
+                           }, out2)
+                    else
+                      ok
+                        ({
+                           cfg := kc,
+                           persisted := ps,
+                           volatile :=
+                             {
+                               role := r,
+                               staged_term := i,
+                               staged_voted_for := i1,
+                               vol_log := lw,
+                               pending_sends := a,
+                               pending_sends_len := i2,
+                               pending_wal_writes := a1,
+                               pending_wal_writes_len := i3,
+                               next_persist_id := i4,
+                               commit_index := i5,
+                               staged_leader_commit := i6,
+                               known_leader_commit := i7,
+                               applied_index := i8,
+                               peers := a2,
+                               pending_departed_commit := a3,
+                               votes_granted := ns,
+                               pre_votes_granted := ns1,
+                               pre_vote_term := i9,
+                               pre_vote_bypass_stickiness := b1,
+                               pre_vote_base_term := i10,
+                               election_deadline_tick := i11,
+                               election_attempt := i12,
+                               last_leader_contact_tick := i13,
+                               last_quorum_ack_tick := i14,
+                               current_leader := i15,
+                               removal_latch := b2,
+                               end_lease_proposed_term := i16,
+                               end_lease_committed_term := i17,
+                               staged_snapshot_id := i18,
+                               staged_snapshot_anchor := sa,
+                               staged_snapshot_from := i19,
+                               staged_compaction_index := i20,
+                               current_lsu := i21,
+                               max_lsu := i22,
+                               observed_max_clock := i23,
+                               dedup := dr,
+                               ctrl_query := cqs,
+                               halted := o
+                             }
+                         }, out1)
                   else
                     if i18 != 0#u64
                     then
@@ -35349,9 +28151,8 @@ def machine.handle_net_recv
                                  applied_index := i8,
                                  peers := a2,
                                  pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
+                                 votes_granted := ns,
+                                 pre_votes_granted := ns1,
                                  pre_vote_term := i9,
                                  pre_vote_bypass_stickiness := b1,
                                  pre_vote_base_term := i10,
@@ -35398,9 +28199,8 @@ def machine.handle_net_recv
                                   applied_index := i8,
                                   peers := a2,
                                   pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
+                                  votes_granted := ns,
+                                  pre_votes_granted := ns1,
                                   pre_vote_term := i9,
                                   pre_vote_bypass_stickiness := b1,
                                   pre_vote_base_term := i10,
@@ -35472,9 +28272,8 @@ def machine.handle_net_recv
                                 applied_index := i8,
                                 peers := a2,
                                 pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
+                                votes_granted := ns,
+                                pre_votes_granted := ns1,
                                 pre_vote_term := i9,
                                 pre_vote_bypass_stickiness := b1,
                                 pre_vote_base_term := i10,
@@ -35522,1224 +28321,57 @@ def machine.handle_net_recv
                                    staged_snapshot_from := «from»
                                }
                          }, out2)
-                else
-                  ok
-                    ({
-                       cfg := kc,
-                       persisted := ps,
-                       volatile :=
-                         {
-                           role := r,
-                           staged_term := i,
-                           staged_voted_for := i1,
-                           vol_log := lw,
-                           pending_sends := a,
-                           pending_sends_len := i2,
-                           pending_wal_writes := a1,
-                           pending_wal_writes_len := i3,
-                           next_persist_id := i4,
-                           commit_index := i5,
-                           staged_leader_commit := i6,
-                           known_leader_commit := i7,
-                           applied_index := i8,
-                           peers := a2,
-                           pending_departed_commit := a3,
-                           notified_departures := ns,
-                           votes_granted := ns1,
-                           pre_votes_granted := ns2,
-                           pre_vote_term := i9,
-                           pre_vote_bypass_stickiness := b1,
-                           pre_vote_base_term := i10,
-                           election_deadline_tick := i11,
-                           election_attempt := i12,
-                           last_leader_contact_tick := i13,
-                           last_quorum_ack_tick := i14,
-                           current_leader := i15,
-                           removal_latch := b2,
-                           end_lease_proposed_term := i16,
-                           end_lease_committed_term := i17,
-                           staged_snapshot_id := i18,
-                           staged_snapshot_anchor := sa,
-                           staged_snapshot_from := i19,
-                           staged_compaction_index := i20,
-                           current_lsu := i21,
-                           max_lsu := i22,
-                           observed_max_clock := i23,
-                           dedup := dr,
-                           ctrl_query := cqs,
-                           halted := o
-                         }
-                     }, out1)
-            else
-              let committed ← log_window.LogWindow.membership_at ps.log i5
-              let advances ←
-                machine.bool_and (anchor.index > i5) (anchor.index >= i7)
-              let i24 ← log_window.LogWindow.last_conf_change_index lw
-              let b4 ← machine.bool_and advances (anchor.index >= i24)
-              let ns4 ← types.Membership.all_members committed
-              let b5 ← types.NodeSet.contains ns4 kc.self_id
-              let ns5 ← types.Membership.all_voters anchor.membership
-              let b6 ← types.NodeSet.contains ns5 «from»
-              let b7 ← machine.bool_and b5 b6
-              let removal_snapshot ← machine.bool_and b4 b7
-              if removal_snapshot
-              then
-                if anchor.index <= i5
+              else
+                if i18 != 0#u64
                 then
-                  let i25 ← log_window.LogWindow.last_index ps.log
-                  if anchor.index <= i25
+                  if sa.index >= anchor.index
                   then
-                    let b8 ←
-                      log_window.LogWindow.has_faulty_upto ps.log anchor.index
-                    if b8
-                    then
-                      if anchor.index < i5
-                      then
-                        let b9 ←
-                          log_window.LogWindow.snapshot_compatible_with_suffix
-                            ps.log anchor
-                        if b9
-                        then
-                          if i18 != 0#u64
-                          then
-                            if sa.index >= anchor.index
-                            then
-                              ok
-                                ({
-                                   cfg := kc,
-                                   persisted := ps,
-                                   volatile :=
-                                     {
-                                       role := r,
-                                       staged_term := i,
-                                       staged_voted_for := i1,
-                                       vol_log := lw,
-                                       pending_sends := a,
-                                       pending_sends_len := i2,
-                                       pending_wal_writes := a1,
-                                       pending_wal_writes_len := i3,
-                                       next_persist_id := i4,
-                                       commit_index := i5,
-                                       staged_leader_commit := i6,
-                                       known_leader_commit := i7,
-                                       applied_index := i8,
-                                       peers := a2,
-                                       pending_departed_commit := a3,
-                                       notified_departures := ns,
-                                       votes_granted := ns1,
-                                       pre_votes_granted := ns2,
-                                       pre_vote_term := i9,
-                                       pre_vote_bypass_stickiness := b1,
-                                       pre_vote_base_term := i10,
-                                       election_deadline_tick := i11,
-                                       election_attempt := i12,
-                                       last_leader_contact_tick := i13,
-                                       last_quorum_ack_tick := i14,
-                                       current_leader := i15,
-                                       removal_latch := b2,
-                                       end_lease_proposed_term := i16,
-                                       end_lease_committed_term := i17,
-                                       staged_snapshot_id := i18,
-                                       staged_snapshot_anchor := sa,
-                                       staged_snapshot_from := i19,
-                                       staged_compaction_index := i20,
-                                       current_lsu := i21,
-                                       max_lsu := i22,
-                                       observed_max_clock := i23,
-                                       dedup := dr,
-                                       ctrl_query := cqs,
-                                       halted := o
-                                     }
-                                 }, out1)
-                            else
-                              let (persist_id, state2) ←
-                                machine.alloc_persist_id
-                                  {
-                                    cfg := kc,
-                                    persisted := ps,
-                                    volatile :=
-                                      {
-                                        role := r,
-                                        staged_term := i,
-                                        staged_voted_for := i1,
-                                        vol_log := lw,
-                                        pending_sends := a,
-                                        pending_sends_len := i2,
-                                        pending_wal_writes := a1,
-                                        pending_wal_writes_len := i3,
-                                        next_persist_id := i4,
-                                        commit_index := i5,
-                                        staged_leader_commit := i6,
-                                        known_leader_commit := i7,
-                                        applied_index := i8,
-                                        peers := a2,
-                                        pending_departed_commit := a3,
-                                        notified_departures := ns,
-                                        votes_granted := ns1,
-                                        pre_votes_granted := ns2,
-                                        pre_vote_term := i9,
-                                        pre_vote_bypass_stickiness := b1,
-                                        pre_vote_base_term := i10,
-                                        election_deadline_tick := i11,
-                                        election_attempt := i12,
-                                        last_leader_contact_tick := i13,
-                                        last_quorum_ack_tick := i14,
-                                        current_leader := i15,
-                                        removal_latch := b2,
-                                        end_lease_proposed_term := i16,
-                                        end_lease_committed_term := i17,
-                                        staged_snapshot_id := i18,
-                                        staged_snapshot_anchor := sa,
-                                        staged_snapshot_from := i19,
-                                        staged_compaction_index := i20,
-                                        current_lsu := i21,
-                                        max_lsu := i22,
-                                        observed_max_clock := i23,
-                                        dedup := dr,
-                                        ctrl_query := cqs,
-                                        halted := o
-                                      }
-                                  }
-                              let lw1 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.persisted.log term
-                              let lw2 ←
-                                log_window.LogWindow.distrust_behind_lost_slots
-                                  state2.volatile.vol_log term
-                              let (_, out2) ←
-                                messages.StepEffects.push out1
-                                  (messages.Effect.PersistSnapshot persist_id
-                                  anchor)
-                              ok
-                                ({
-                                   state2
-                                     with
-                                     persisted :=
-                                       { state2.persisted with log := lw1 },
-                                     volatile :=
-                                       {
-                                         state2.volatile
-                                           with
-                                           vol_log := lw2,
-                                           staged_snapshot_id := persist_id,
-                                           staged_snapshot_anchor := anchor,
-                                           staged_snapshot_from := «from»
-                                       }
-                                 }, out2)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b1,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b2,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                      else
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                    else
-                      if hs_pid != 0#u64
-                      then
-                        let state2 ←
-                          machine.queue_pending_send
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b1,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b2,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            } hs_pid «from» true (messages.NetMsg.AppendResp
-                            i true anchor.index 0#u64 0#u64)
-                        ok (state2, out1)
-                      else
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.NetSendControl «from»
-                            (messages.NetMsg.AppendResp i true anchor.index
-                            0#u64 0#u64))
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b1,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b2,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out2)
-                  else
-                    if anchor.index < i5
-                    then
-                      let b8 ←
-                        log_window.LogWindow.snapshot_compatible_with_suffix
-                          ps.log anchor
-                      if b8
-                      then
-                        if i18 != 0#u64
-                        then
-                          if sa.index >= anchor.index
-                          then
-                            ok
-                              ({
-                                 cfg := kc,
-                                 persisted := ps,
-                                 volatile :=
-                                   {
-                                     role := r,
-                                     staged_term := i,
-                                     staged_voted_for := i1,
-                                     vol_log := lw,
-                                     pending_sends := a,
-                                     pending_sends_len := i2,
-                                     pending_wal_writes := a1,
-                                     pending_wal_writes_len := i3,
-                                     next_persist_id := i4,
-                                     commit_index := i5,
-                                     staged_leader_commit := i6,
-                                     known_leader_commit := i7,
-                                     applied_index := i8,
-                                     peers := a2,
-                                     pending_departed_commit := a3,
-                                     notified_departures := ns,
-                                     votes_granted := ns1,
-                                     pre_votes_granted := ns2,
-                                     pre_vote_term := i9,
-                                     pre_vote_bypass_stickiness := b1,
-                                     pre_vote_base_term := i10,
-                                     election_deadline_tick := i11,
-                                     election_attempt := i12,
-                                     last_leader_contact_tick := i13,
-                                     last_quorum_ack_tick := i14,
-                                     current_leader := i15,
-                                     removal_latch := b2,
-                                     end_lease_proposed_term := i16,
-                                     end_lease_committed_term := i17,
-                                     staged_snapshot_id := i18,
-                                     staged_snapshot_anchor := sa,
-                                     staged_snapshot_from := i19,
-                                     staged_compaction_index := i20,
-                                     current_lsu := i21,
-                                     max_lsu := i22,
-                                     observed_max_clock := i23,
-                                     dedup := dr,
-                                     ctrl_query := cqs,
-                                     halted := o
-                                   }
-                               }, out1)
-                          else
-                            let (persist_id, state2) ←
-                              machine.alloc_persist_id
-                                {
-                                  cfg := kc,
-                                  persisted := ps,
-                                  volatile :=
-                                    {
-                                      role := r,
-                                      staged_term := i,
-                                      staged_voted_for := i1,
-                                      vol_log := lw,
-                                      pending_sends := a,
-                                      pending_sends_len := i2,
-                                      pending_wal_writes := a1,
-                                      pending_wal_writes_len := i3,
-                                      next_persist_id := i4,
-                                      commit_index := i5,
-                                      staged_leader_commit := i6,
-                                      known_leader_commit := i7,
-                                      applied_index := i8,
-                                      peers := a2,
-                                      pending_departed_commit := a3,
-                                      notified_departures := ns,
-                                      votes_granted := ns1,
-                                      pre_votes_granted := ns2,
-                                      pre_vote_term := i9,
-                                      pre_vote_bypass_stickiness := b1,
-                                      pre_vote_base_term := i10,
-                                      election_deadline_tick := i11,
-                                      election_attempt := i12,
-                                      last_leader_contact_tick := i13,
-                                      last_quorum_ack_tick := i14,
-                                      current_leader := i15,
-                                      removal_latch := b2,
-                                      end_lease_proposed_term := i16,
-                                      end_lease_committed_term := i17,
-                                      staged_snapshot_id := i18,
-                                      staged_snapshot_anchor := sa,
-                                      staged_snapshot_from := i19,
-                                      staged_compaction_index := i20,
-                                      current_lsu := i21,
-                                      max_lsu := i22,
-                                      observed_max_clock := i23,
-                                      dedup := dr,
-                                      ctrl_query := cqs,
-                                      halted := o
-                                    }
-                                }
-                            let lw1 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.persisted.log term
-                            let lw2 ←
-                              log_window.LogWindow.distrust_behind_lost_slots
-                                state2.volatile.vol_log term
-                            let (_, out2) ←
-                              messages.StepEffects.push out1
-                                (messages.Effect.PersistSnapshot persist_id
-                                anchor)
-                            ok
-                              ({
-                                 state2
-                                   with
-                                   persisted :=
-                                     { state2.persisted with log := lw1 },
-                                   volatile :=
-                                     {
-                                       state2.volatile
-                                         with
-                                         vol_log := lw2,
-                                         staged_snapshot_id := persist_id,
-                                         staged_snapshot_anchor := anchor,
-                                         staged_snapshot_from := «from»
-                                     }
-                               }, out2)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
-                        ok
-                          ({
-                             cfg := kc,
-                             persisted := ps,
-                             volatile :=
-                               {
-                                 role := r,
-                                 staged_term := i,
-                                 staged_voted_for := i1,
-                                 vol_log := lw,
-                                 pending_sends := a,
-                                 pending_sends_len := i2,
-                                 pending_wal_writes := a1,
-                                 pending_wal_writes_len := i3,
-                                 next_persist_id := i4,
-                                 commit_index := i5,
-                                 staged_leader_commit := i6,
-                                 known_leader_commit := i7,
-                                 applied_index := i8,
-                                 peers := a2,
-                                 pending_departed_commit := a3,
-                                 notified_departures := ns,
-                                 votes_granted := ns1,
-                                 pre_votes_granted := ns2,
-                                 pre_vote_term := i9,
-                                 pre_vote_bypass_stickiness := b1,
-                                 pre_vote_base_term := i10,
-                                 election_deadline_tick := i11,
-                                 election_attempt := i12,
-                                 last_leader_contact_tick := i13,
-                                 last_quorum_ack_tick := i14,
-                                 current_leader := i15,
-                                 removal_latch := b2,
-                                 end_lease_proposed_term := i16,
-                                 end_lease_committed_term := i17,
-                                 staged_snapshot_id := i18,
-                                 staged_snapshot_anchor := sa,
-                                 staged_snapshot_from := i19,
-                                 staged_compaction_index := i20,
-                                 current_lsu := i21,
-                                 max_lsu := i22,
-                                 observed_max_clock := i23,
-                                 dedup := dr,
-                                 ctrl_query := cqs,
-                                 halted := o
-                               }
-                           }, out1)
-                    else
-                      if i18 != 0#u64
-                      then
-                        if sa.index >= anchor.index
-                        then
-                          ok
-                            ({
-                               cfg := kc,
-                               persisted := ps,
-                               volatile :=
-                                 {
-                                   role := r,
-                                   staged_term := i,
-                                   staged_voted_for := i1,
-                                   vol_log := lw,
-                                   pending_sends := a,
-                                   pending_sends_len := i2,
-                                   pending_wal_writes := a1,
-                                   pending_wal_writes_len := i3,
-                                   next_persist_id := i4,
-                                   commit_index := i5,
-                                   staged_leader_commit := i6,
-                                   known_leader_commit := i7,
-                                   applied_index := i8,
-                                   peers := a2,
-                                   pending_departed_commit := a3,
-                                   notified_departures := ns,
-                                   votes_granted := ns1,
-                                   pre_votes_granted := ns2,
-                                   pre_vote_term := i9,
-                                   pre_vote_bypass_stickiness := b1,
-                                   pre_vote_base_term := i10,
-                                   election_deadline_tick := i11,
-                                   election_attempt := i12,
-                                   last_leader_contact_tick := i13,
-                                   last_quorum_ack_tick := i14,
-                                   current_leader := i15,
-                                   removal_latch := b2,
-                                   end_lease_proposed_term := i16,
-                                   end_lease_committed_term := i17,
-                                   staged_snapshot_id := i18,
-                                   staged_snapshot_anchor := sa,
-                                   staged_snapshot_from := i19,
-                                   staged_compaction_index := i20,
-                                   current_lsu := i21,
-                                   max_lsu := i22,
-                                   observed_max_clock := i23,
-                                   dedup := dr,
-                                   ctrl_query := cqs,
-                                   halted := o
-                                 }
-                             }, out1)
-                        else
-                          let (persist_id, state2) ←
-                            machine.alloc_persist_id
-                              {
-                                cfg := kc,
-                                persisted := ps,
-                                volatile :=
-                                  {
-                                    role := r,
-                                    staged_term := i,
-                                    staged_voted_for := i1,
-                                    vol_log := lw,
-                                    pending_sends := a,
-                                    pending_sends_len := i2,
-                                    pending_wal_writes := a1,
-                                    pending_wal_writes_len := i3,
-                                    next_persist_id := i4,
-                                    commit_index := i5,
-                                    staged_leader_commit := i6,
-                                    known_leader_commit := i7,
-                                    applied_index := i8,
-                                    peers := a2,
-                                    pending_departed_commit := a3,
-                                    notified_departures := ns,
-                                    votes_granted := ns1,
-                                    pre_votes_granted := ns2,
-                                    pre_vote_term := i9,
-                                    pre_vote_bypass_stickiness := b1,
-                                    pre_vote_base_term := i10,
-                                    election_deadline_tick := i11,
-                                    election_attempt := i12,
-                                    last_leader_contact_tick := i13,
-                                    last_quorum_ack_tick := i14,
-                                    current_leader := i15,
-                                    removal_latch := b2,
-                                    end_lease_proposed_term := i16,
-                                    end_lease_committed_term := i17,
-                                    staged_snapshot_id := i18,
-                                    staged_snapshot_anchor := sa,
-                                    staged_snapshot_from := i19,
-                                    staged_compaction_index := i20,
-                                    current_lsu := i21,
-                                    max_lsu := i22,
-                                    observed_max_clock := i23,
-                                    dedup := dr,
-                                    ctrl_query := cqs,
-                                    halted := o
-                                  }
-                              }
-                          let lw1 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.persisted.log term
-                          let lw2 ←
-                            log_window.LogWindow.distrust_behind_lost_slots
-                              state2.volatile.vol_log term
-                          let (_, out2) ←
-                            messages.StepEffects.push out1
-                              (messages.Effect.PersistSnapshot persist_id
-                              anchor)
-                          ok
-                            ({
-                               state2
-                                 with
-                                 persisted :=
-                                   { state2.persisted with log := lw1 },
-                                 volatile :=
-                                   {
-                                     state2.volatile
-                                       with
-                                       vol_log := lw2,
-                                       staged_snapshot_id := persist_id,
-                                       staged_snapshot_anchor := anchor,
-                                       staged_snapshot_from := «from»
-                                   }
-                             }, out2)
-                      else
-                        let (persist_id, state2) ←
-                          machine.alloc_persist_id
-                            {
-                              cfg := kc,
-                              persisted := ps,
-                              volatile :=
-                                {
-                                  role := r,
-                                  staged_term := i,
-                                  staged_voted_for := i1,
-                                  vol_log := lw,
-                                  pending_sends := a,
-                                  pending_sends_len := i2,
-                                  pending_wal_writes := a1,
-                                  pending_wal_writes_len := i3,
-                                  next_persist_id := i4,
-                                  commit_index := i5,
-                                  staged_leader_commit := i6,
-                                  known_leader_commit := i7,
-                                  applied_index := i8,
-                                  peers := a2,
-                                  pending_departed_commit := a3,
-                                  notified_departures := ns,
-                                  votes_granted := ns1,
-                                  pre_votes_granted := ns2,
-                                  pre_vote_term := i9,
-                                  pre_vote_bypass_stickiness := b1,
-                                  pre_vote_base_term := i10,
-                                  election_deadline_tick := i11,
-                                  election_attempt := i12,
-                                  last_leader_contact_tick := i13,
-                                  last_quorum_ack_tick := i14,
-                                  current_leader := i15,
-                                  removal_latch := b2,
-                                  end_lease_proposed_term := i16,
-                                  end_lease_committed_term := i17,
-                                  staged_snapshot_id := i18,
-                                  staged_snapshot_anchor := sa,
-                                  staged_snapshot_from := i19,
-                                  staged_compaction_index := i20,
-                                  current_lsu := i21,
-                                  max_lsu := i22,
-                                  observed_max_clock := i23,
-                                  dedup := dr,
-                                  ctrl_query := cqs,
-                                  halted := o
-                                }
-                            }
-                        let lw1 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.persisted.log term
-                        let lw2 ←
-                          log_window.LogWindow.distrust_behind_lost_slots
-                            state2.volatile.vol_log term
-                        let (_, out2) ←
-                          messages.StepEffects.push out1
-                            (messages.Effect.PersistSnapshot persist_id anchor)
-                        ok
-                          ({
-                             state2
-                               with
-                               persisted :=
-                                 { state2.persisted with log := lw1 },
-                               volatile :=
-                                 {
-                                   state2.volatile
-                                     with
-                                     vol_log := lw2,
-                                     staged_snapshot_id := persist_id,
-                                     staged_snapshot_anchor := anchor,
-                                     staged_snapshot_from := «from»
-                                 }
-                           }, out2)
-                else
-                  if i18 != 0#u64
-                  then
-                    if sa.index >= anchor.index
-                    then
-                      ok
-                        ({
-                           cfg := kc,
-                           persisted := ps,
-                           volatile :=
-                             {
-                               role := r,
-                               staged_term := i,
-                               staged_voted_for := i1,
-                               vol_log := lw,
-                               pending_sends := a,
-                               pending_sends_len := i2,
-                               pending_wal_writes := a1,
-                               pending_wal_writes_len := i3,
-                               next_persist_id := i4,
-                               commit_index := i5,
-                               staged_leader_commit := i6,
-                               known_leader_commit := i7,
-                               applied_index := i8,
-                               peers := a2,
-                               pending_departed_commit := a3,
-                               notified_departures := ns,
-                               votes_granted := ns1,
-                               pre_votes_granted := ns2,
-                               pre_vote_term := i9,
-                               pre_vote_bypass_stickiness := b1,
-                               pre_vote_base_term := i10,
-                               election_deadline_tick := i11,
-                               election_attempt := i12,
-                               last_leader_contact_tick := i13,
-                               last_quorum_ack_tick := i14,
-                               current_leader := i15,
-                               removal_latch := b2,
-                               end_lease_proposed_term := i16,
-                               end_lease_committed_term := i17,
-                               staged_snapshot_id := i18,
-                               staged_snapshot_anchor := sa,
-                               staged_snapshot_from := i19,
-                               staged_compaction_index := i20,
-                               current_lsu := i21,
-                               max_lsu := i22,
-                               observed_max_clock := i23,
-                               dedup := dr,
-                               ctrl_query := cqs,
-                               halted := o
-                             }
-                         }, out1)
-                    else
-                      let (persist_id, state2) ←
-                        machine.alloc_persist_id
-                          {
-                            cfg := kc,
-                            persisted := ps,
-                            volatile :=
-                              {
-                                role := r,
-                                staged_term := i,
-                                staged_voted_for := i1,
-                                vol_log := lw,
-                                pending_sends := a,
-                                pending_sends_len := i2,
-                                pending_wal_writes := a1,
-                                pending_wal_writes_len := i3,
-                                next_persist_id := i4,
-                                commit_index := i5,
-                                staged_leader_commit := i6,
-                                known_leader_commit := i7,
-                                applied_index := i8,
-                                peers := a2,
-                                pending_departed_commit := a3,
-                                notified_departures := ns,
-                                votes_granted := ns1,
-                                pre_votes_granted := ns2,
-                                pre_vote_term := i9,
-                                pre_vote_bypass_stickiness := b1,
-                                pre_vote_base_term := i10,
-                                election_deadline_tick := i11,
-                                election_attempt := i12,
-                                last_leader_contact_tick := i13,
-                                last_quorum_ack_tick := i14,
-                                current_leader := i15,
-                                removal_latch := b2,
-                                end_lease_proposed_term := i16,
-                                end_lease_committed_term := i17,
-                                staged_snapshot_id := i18,
-                                staged_snapshot_anchor := sa,
-                                staged_snapshot_from := i19,
-                                staged_compaction_index := i20,
-                                current_lsu := i21,
-                                max_lsu := i22,
-                                observed_max_clock := i23,
-                                dedup := dr,
-                                ctrl_query := cqs,
-                                halted := o
-                              }
-                          }
-                      let lw1 ←
-                        log_window.LogWindow.distrust_behind_lost_slots
-                          state2.persisted.log term
-                      let lw2 ←
-                        log_window.LogWindow.distrust_behind_lost_slots
-                          state2.volatile.vol_log term
-                      let (_, out2) ←
-                        messages.StepEffects.push out1
-                          (messages.Effect.PersistSnapshot persist_id anchor)
-                      ok
-                        ({
-                           state2
-                             with
-                             persisted := { state2.persisted with log := lw1 },
-                             volatile :=
-                               {
-                                 state2.volatile
-                                   with
-                                   vol_log := lw2,
-                                   staged_snapshot_id := persist_id,
-                                   staged_snapshot_anchor := anchor,
-                                   staged_snapshot_from := «from»
-                               }
-                         }, out2)
+                    ok
+                      ({
+                         cfg := kc,
+                         persisted := ps,
+                         volatile :=
+                           {
+                             role := r,
+                             staged_term := i,
+                             staged_voted_for := i1,
+                             vol_log := lw,
+                             pending_sends := a,
+                             pending_sends_len := i2,
+                             pending_wal_writes := a1,
+                             pending_wal_writes_len := i3,
+                             next_persist_id := i4,
+                             commit_index := i5,
+                             staged_leader_commit := i6,
+                             known_leader_commit := i7,
+                             applied_index := i8,
+                             peers := a2,
+                             pending_departed_commit := a3,
+                             votes_granted := ns,
+                             pre_votes_granted := ns1,
+                             pre_vote_term := i9,
+                             pre_vote_bypass_stickiness := b1,
+                             pre_vote_base_term := i10,
+                             election_deadline_tick := i11,
+                             election_attempt := i12,
+                             last_leader_contact_tick := i13,
+                             last_quorum_ack_tick := i14,
+                             current_leader := i15,
+                             removal_latch := b2,
+                             end_lease_proposed_term := i16,
+                             end_lease_committed_term := i17,
+                             staged_snapshot_id := i18,
+                             staged_snapshot_anchor := sa,
+                             staged_snapshot_from := i19,
+                             staged_compaction_index := i20,
+                             current_lsu := i21,
+                             max_lsu := i22,
+                             observed_max_clock := i23,
+                             dedup := dr,
+                             ctrl_query := cqs,
+                             halted := o
+                           }
+                       }, out1)
                   else
                     let (persist_id, state2) ←
                       machine.alloc_persist_id
@@ -36763,9 +28395,8 @@ def machine.handle_net_recv
                               applied_index := i8,
                               peers := a2,
                               pending_departed_commit := a3,
-                              notified_departures := ns,
-                              votes_granted := ns1,
-                              pre_votes_granted := ns2,
+                              votes_granted := ns,
+                              pre_votes_granted := ns1,
                               pre_vote_term := i9,
                               pre_vote_bypass_stickiness := b1,
                               pre_vote_base_term := i10,
@@ -36813,54 +28444,125 @@ def machine.handle_net_recv
                                  staged_snapshot_from := «from»
                              }
                        }, out2)
-              else
-                ok
-                  ({
-                     cfg := kc,
-                     persisted := ps,
-                     volatile :=
-                       {
-                         role := r,
-                         staged_term := i,
-                         staged_voted_for := i1,
-                         vol_log := lw,
-                         pending_sends := a,
-                         pending_sends_len := i2,
-                         pending_wal_writes := a1,
-                         pending_wal_writes_len := i3,
-                         next_persist_id := i4,
-                         commit_index := i5,
-                         staged_leader_commit := i6,
-                         known_leader_commit := i7,
-                         applied_index := i8,
-                         peers := a2,
-                         pending_departed_commit := a3,
-                         notified_departures := ns,
-                         votes_granted := ns1,
-                         pre_votes_granted := ns2,
-                         pre_vote_term := i9,
-                         pre_vote_bypass_stickiness := b1,
-                         pre_vote_base_term := i10,
-                         election_deadline_tick := i11,
-                         election_attempt := i12,
-                         last_leader_contact_tick := i13,
-                         last_quorum_ack_tick := i14,
-                         current_leader := i15,
-                         removal_latch := b2,
-                         end_lease_proposed_term := i16,
-                         end_lease_committed_term := i17,
-                         staged_snapshot_id := i18,
-                         staged_snapshot_anchor := sa,
-                         staged_snapshot_from := i19,
-                         staged_compaction_index := i20,
-                         current_lsu := i21,
-                         max_lsu := i22,
-                         observed_max_clock := i23,
-                         dedup := dr,
-                         ctrl_query := cqs,
-                         halted := o
-                       }
-                   }, out1)
+                else
+                  let (persist_id, state2) ←
+                    machine.alloc_persist_id
+                      {
+                        cfg := kc,
+                        persisted := ps,
+                        volatile :=
+                          {
+                            role := r,
+                            staged_term := i,
+                            staged_voted_for := i1,
+                            vol_log := lw,
+                            pending_sends := a,
+                            pending_sends_len := i2,
+                            pending_wal_writes := a1,
+                            pending_wal_writes_len := i3,
+                            next_persist_id := i4,
+                            commit_index := i5,
+                            staged_leader_commit := i6,
+                            known_leader_commit := i7,
+                            applied_index := i8,
+                            peers := a2,
+                            pending_departed_commit := a3,
+                            votes_granted := ns,
+                            pre_votes_granted := ns1,
+                            pre_vote_term := i9,
+                            pre_vote_bypass_stickiness := b1,
+                            pre_vote_base_term := i10,
+                            election_deadline_tick := i11,
+                            election_attempt := i12,
+                            last_leader_contact_tick := i13,
+                            last_quorum_ack_tick := i14,
+                            current_leader := i15,
+                            removal_latch := b2,
+                            end_lease_proposed_term := i16,
+                            end_lease_committed_term := i17,
+                            staged_snapshot_id := i18,
+                            staged_snapshot_anchor := sa,
+                            staged_snapshot_from := i19,
+                            staged_compaction_index := i20,
+                            current_lsu := i21,
+                            max_lsu := i22,
+                            observed_max_clock := i23,
+                            dedup := dr,
+                            ctrl_query := cqs,
+                            halted := o
+                          }
+                      }
+                  let lw1 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.persisted.log term
+                  let lw2 ←
+                    log_window.LogWindow.distrust_behind_lost_slots
+                      state2.volatile.vol_log term
+                  let (_, out2) ←
+                    messages.StepEffects.push out1
+                      (messages.Effect.PersistSnapshot persist_id anchor)
+                  ok
+                    ({
+                       state2
+                         with
+                         persisted := { state2.persisted with log := lw1 },
+                         volatile :=
+                           {
+                             state2.volatile
+                               with
+                               vol_log := lw2,
+                               staged_snapshot_id := persist_id,
+                               staged_snapshot_anchor := anchor,
+                               staged_snapshot_from := «from»
+                           }
+                     }, out2)
+            else
+              ok
+                ({
+                   cfg := kc,
+                   persisted := ps,
+                   volatile :=
+                     {
+                       role := r,
+                       staged_term := i,
+                       staged_voted_for := i1,
+                       vol_log := lw,
+                       pending_sends := a,
+                       pending_sends_len := i2,
+                       pending_wal_writes := a1,
+                       pending_wal_writes_len := i3,
+                       next_persist_id := i4,
+                       commit_index := i5,
+                       staged_leader_commit := i6,
+                       known_leader_commit := i7,
+                       applied_index := i8,
+                       peers := a2,
+                       pending_departed_commit := a3,
+                       votes_granted := ns,
+                       pre_votes_granted := ns1,
+                       pre_vote_term := i9,
+                       pre_vote_bypass_stickiness := b1,
+                       pre_vote_base_term := i10,
+                       election_deadline_tick := i11,
+                       election_attempt := i12,
+                       last_leader_contact_tick := i13,
+                       last_quorum_ack_tick := i14,
+                       current_leader := i15,
+                       removal_latch := b2,
+                       end_lease_proposed_term := i16,
+                       end_lease_committed_term := i17,
+                       staged_snapshot_id := i18,
+                       staged_snapshot_anchor := sa,
+                       staged_snapshot_from := i19,
+                       staged_compaction_index := i20,
+                       current_lsu := i21,
+                       max_lsu := i22,
+                       observed_max_clock := i23,
+                       dedup := dr,
+                       ctrl_query := cqs,
+                       halted := o
+                     }
+                 }, out1)
   | messages.NetMsg.CtrlRepairReq _ index =>
     if index > state.persisted.log.anchor.index
     then
@@ -37514,7 +29216,7 @@ def machine.handle_net_recv
         else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_takeover_handoff_request]:
-    Source: 'src/machine.rs', lines 4531:0-4571:1 -/
+    Source: 'src/machine.rs', lines 4510:0-4550:1 -/
 def machine.handle_takeover_handoff_request
   (state : machine.NodeState) (target : Std.U16) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -37569,7 +29271,7 @@ def machine.handle_takeover_handoff_request
       else ok (state, out)
 
 /-- [unanime_kernel::machine::handle_propose_reconfig]:
-    Source: 'src/machine.rs', lines 4399:0-4529:1 -/
+    Source: 'src/machine.rs', lines 4378:0-4508:1 -/
 def machine.handle_propose_reconfig
   (state : machine.NodeState) (target_voters : types.NodeSet)
   (target_learners : types.NodeSet) (now : types.ClockInterval)
@@ -37768,7 +29470,7 @@ def machine.handle_propose_reconfig
           ok (state, out1)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 0:
-    Source: 'src/machine.rs', lines 3636:16-3644:17 -/
+    Source: 'src/machine.rs', lines 3629:16-3637:17 -/
 @[rust_loop_body]
 def machine.handle_tick_loop0.body
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -37805,7 +29507,7 @@ def machine.handle_tick_loop0.body
   else ok (done (now, alive))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 0:
-    Source: 'src/machine.rs', lines 3636:16-3644:17 -/
+    Source: 'src/machine.rs', lines 3629:16-3637:17 -/
 @[rust_loop]
 def machine.handle_tick_loop0
   (i : Std.U16) (i1 : Std.U64) (a : Array machine.PeerProgress 7#usize)
@@ -37819,7 +29521,7 @@ def machine.handle_tick_loop0
     (now, alive, id)
 
 /-- [unanime_kernel::machine::handle_tick]: loop body 1:
-    Source: 'src/machine.rs', lines 3825:12-4006:13 -/
+    Source: 'src/machine.rs', lines 3817:12-3987:13 -/
 @[rust_loop_body]
 def machine.handle_tick_loop1.body
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -37835,12 +29537,12 @@ def machine.handle_tick_loop1.body
   (dr : types.DedupRing) (i24 : Std.U64) (ns2 : types.NodeSet)
   (ns3 : types.NodeSet) (i25 : Std.U64) (o : Option messages.SafeHaltReason)
   (i26 : Std.U64) (live_members : types.NodeSet)
-  (a3 : Array machine.PeerProgress 7#usize) (ns4 : types.NodeSet)
-  (out : messages.StepEffects) (id : Std.U16) :
-  Result (ControlFlow ((Array machine.PeerProgress 7#usize) × types.NodeSet ×
+  (a3 : Array machine.PeerProgress 7#usize) (out : messages.StepEffects)
+  (id : Std.U16) :
+  Result (ControlFlow ((Array machine.PeerProgress 7#usize) ×
     messages.StepEffects × Std.U16) (types.KernelConfig ×
     log_window.LogWindow × (Array machine.PeerProgress 7#usize) ×
-    types.NodeSet × messages.StepEffects))
+    messages.StepEffects))
   := do
   let i27 ← lift (UScalar.cast .Usize id)
   if i27 <= types.MAX_PEERS
@@ -37863,7 +29565,6 @@ def machine.handle_tick_loop1.body
           applied_index := i8,
           peers := a3,
           pending_departed_commit := a2,
-          notified_departures := ns4,
           votes_granted := ns,
           pre_votes_granted := ns1,
           pre_vote_term := i9,
@@ -37930,7 +29631,6 @@ def machine.handle_tick_loop1.body
                   applied_index := i8,
                   peers := a3,
                   pending_departed_commit := a2,
-                  notified_departures := ns4,
                   votes_granted := ns,
                   pre_votes_granted := ns1,
                   pre_vote_term := i9,
@@ -37987,21 +29687,18 @@ def machine.handle_tick_loop1.body
             machine.bool_and (¬ b2) (removal_index <= lw.anchor.index)
           if b5
           then
-            let (b6, out1) ←
+            let (_, out1) ←
               messages.StepEffects.push out (messages.Effect.NetSendData id
                 (messages.NetMsg.InstallSnapshot i lw.anchor))
-            let ns5 ← if b6
-                        then types.NodeSet.insert ns4 id
-                        else ok ns4
             let id1 ← id + 1#u16
-            ok (cont (a7, ns5, out1, id1))
+            ok (cont (a7, out1, id1))
           else
             if pp6.next_index <= lw.anchor.index
             then
               if lw.anchor.index > 0#u64
               then
-                let ns5 ← types.Membership.all_members lw.anchor.membership
-                let b6 ← types.NodeSet.contains ns5 id
+                let ns4 ← types.Membership.all_members lw.anchor.membership
+                let b6 ← types.NodeSet.contains ns4 id
                 let out1 ←
                   if b6
                   then
@@ -38013,7 +29710,7 @@ def machine.handle_tick_loop1.body
                     ok out2
                   else ok out
                 let id1 ← id + 1#u16
-                ok (cont (a7, ns4, out1, id1))
+                ok (cont (a7, out1, id1))
               else
                 if pp6.next_index <= last_idx
                 then
@@ -38024,9 +29721,8 @@ def machine.handle_tick_loop1.body
                     then ok none
                     else log_window.LogWindow.get lw pp6.next_index
                   match entry_opt with
-                  | none =>
-                    let id1 ← id + 1#u16
-                    ok (cont (a7, ns4, out, id1))
+                  | none => let id1 ← id + 1#u16
+                            ok (cont (a7, out, id1))
                   | some entry =>
                     let prev_idx ←
                       lift (core.num.U64.saturating_sub pp6.next_index 1#u64)
@@ -38040,7 +29736,7 @@ def machine.handle_tick_loop1.body
                     let bytes_ok ←
                       machine.inflight_bytes_ok p.inflight_bytes
                         kc.max_inflight_bytes
-                    let (ns5, out1, i33, i34, i35) ←
+                    let (out1, i33, i34, i35) ←
                       if p.inflight_msgs < kc.max_inflight_msgs
                       then
                         if bytes_ok
@@ -38060,25 +29756,17 @@ def machine.handle_tick_loop1.body
                             else
                               ok (core.num.U64.saturating_add pp6.next_index
                                 1#u64)
-                          let (sent, out2) ←
+                          let (_, out2) ←
                             messages.StepEffects.push out
                               (messages.Effect.NetSendData id
                               (messages.NetMsg.AppendReq i prev_idx prev_term
                               prev_hash entry_opt peer_leader_commit))
-                          let b7 ←
-                            machine.bool_and (¬ b2) (pp6.next_index =
-                              removal_index)
-                          let b8 ← machine.bool_and sent b7
-                          let ns6 ←
-                            if b8
-                            then types.NodeSet.insert ns4 id
-                            else ok ns4
-                          ok (ns6, out2, i39, i36, i38)
+                          ok (out2, i39, i36, i38)
                         else
-                          ok (ns4, out, p.next_index, p.inflight_msgs,
+                          ok (out, p.next_index, p.inflight_msgs,
                             p.inflight_bytes)
                       else
-                        ok (ns4, out, p.next_index, p.inflight_msgs,
+                        ok (out, p.next_index, p.inflight_msgs,
                           p.inflight_bytes)
                     let id1 ← id + 1#u16
                     let a8 :=
@@ -38090,7 +29778,7 @@ def machine.handle_tick_loop1.body
                             inflight_msgs := i34,
                             inflight_bytes := i35
                         }
-                    ok (cont (a8, ns5, out1, id1))
+                    ok (cont (a8, out1, id1))
                 else
                   let o1 ← log_window.LogWindow.term_of lw last_idx
                   let hb_prev_term ←
@@ -38098,18 +29786,13 @@ def machine.handle_tick_loop1.body
                   let o2 ← log_window.LogWindow.hash_of lw last_idx
                   let hb_prev_hash ←
                     lift (core.option.Option.unwrap_or o2 0#u128)
-                  let (sent, out1) ←
+                  let (_, out1) ←
                     messages.StepEffects.push out
                       (messages.Effect.NetSendControl id
                       (messages.NetMsg.AppendReq i last_idx hb_prev_term
                       hb_prev_hash none peer_leader_commit))
-                  let b6 ← machine.bool_and sent (¬ b2)
-                  let ns5 ←
-                    if b6
-                    then types.NodeSet.insert ns4 id
-                    else ok ns4
                   let id1 ← id + 1#u16
-                  ok (cont (a7, ns5, out1, id1))
+                  ok (cont (a7, out1, id1))
             else
               if pp6.next_index <= last_idx
               then
@@ -38121,7 +29804,7 @@ def machine.handle_tick_loop1.body
                   else log_window.LogWindow.get lw pp6.next_index
                 match entry_opt with
                 | none => let id1 ← id + 1#u16
-                          ok (cont (a7, ns4, out, id1))
+                          ok (cont (a7, out, id1))
                 | some entry =>
                   let prev_idx ←
                     lift (core.num.U64.saturating_sub pp6.next_index 1#u64)
@@ -38135,7 +29818,7 @@ def machine.handle_tick_loop1.body
                   let bytes_ok ←
                     machine.inflight_bytes_ok p.inflight_bytes
                       kc.max_inflight_bytes
-                  let (ns5, out1, i33, i34, i35) ←
+                  let (out1, i33, i34, i35) ←
                     if p.inflight_msgs < kc.max_inflight_msgs
                     then
                       if bytes_ok
@@ -38155,26 +29838,17 @@ def machine.handle_tick_loop1.body
                           else
                             ok (core.num.U64.saturating_add pp6.next_index
                               1#u64)
-                        let (sent, out2) ←
+                        let (_, out2) ←
                           messages.StepEffects.push out
                             (messages.Effect.NetSendData id
                             (messages.NetMsg.AppendReq i prev_idx prev_term
                             prev_hash entry_opt peer_leader_commit))
-                        let b7 ←
-                          machine.bool_and (¬ b2) (pp6.next_index =
-                            removal_index)
-                        let b8 ← machine.bool_and sent b7
-                        let ns6 ←
-                          if b8
-                          then types.NodeSet.insert ns4 id
-                          else ok ns4
-                        ok (ns6, out2, i39, i36, i38)
+                        ok (out2, i39, i36, i38)
                       else
-                        ok (ns4, out, p.next_index, p.inflight_msgs,
+                        ok (out, p.next_index, p.inflight_msgs,
                           p.inflight_bytes)
                     else
-                      ok (ns4, out, p.next_index, p.inflight_msgs,
-                        p.inflight_bytes)
+                      ok (out, p.next_index, p.inflight_msgs, p.inflight_bytes)
                   let id1 ← id + 1#u16
                   let a8 :=
                     index_mut_back4
@@ -38185,7 +29859,7 @@ def machine.handle_tick_loop1.body
                           inflight_msgs := i34,
                           inflight_bytes := i35
                       }
-                  ok (cont (a8, ns5, out1, id1))
+                  ok (cont (a8, out1, id1))
               else
                 let o1 ← log_window.LogWindow.term_of lw last_idx
                 let hb_prev_term ←
@@ -38193,36 +29867,29 @@ def machine.handle_tick_loop1.body
                 let o2 ← log_window.LogWindow.hash_of lw last_idx
                 let hb_prev_hash ←
                   lift (core.option.Option.unwrap_or o2 0#u128)
-                let (sent, out1) ←
+                let (_, out1) ←
                   messages.StepEffects.push out (messages.Effect.NetSendControl
                     id (messages.NetMsg.AppendReq i last_idx hb_prev_term
                     hb_prev_hash none peer_leader_commit))
-                let b6 ← machine.bool_and sent (¬ b2)
-                let ns5 ← if b6
-                            then types.NodeSet.insert ns4 id
-                            else ok ns4
                 let id1 ← id + 1#u16
-                ok (cont (a7, ns5, out1, id1))
+                ok (cont (a7, out1, id1))
         else
           let b5 ←
             machine.bool_and (¬ b2) (removal_index <= lw.anchor.index)
           if b5
           then
-            let (b6, out1) ←
+            let (_, out1) ←
               messages.StepEffects.push out (messages.Effect.NetSendData id
                 (messages.NetMsg.InstallSnapshot i lw.anchor))
-            let ns5 ← if b6
-                        then types.NodeSet.insert ns4 id
-                        else ok ns4
             let id1 ← id + 1#u16
-            ok (cont (a3, ns5, out1, id1))
+            ok (cont (a3, out1, id1))
           else
             if pp.next_index <= lw.anchor.index
             then
               if lw.anchor.index > 0#u64
               then
-                let ns5 ← types.Membership.all_members lw.anchor.membership
-                let b6 ← types.NodeSet.contains ns5 id
+                let ns4 ← types.Membership.all_members lw.anchor.membership
+                let b6 ← types.NodeSet.contains ns4 id
                 let out1 ←
                   if b6
                   then
@@ -38234,7 +29901,7 @@ def machine.handle_tick_loop1.body
                     ok out2
                   else ok out
                 let id1 ← id + 1#u16
-                ok (cont (a3, ns4, out1, id1))
+                ok (cont (a3, out1, id1))
               else
                 if pp.next_index <= last_idx
                 then
@@ -38245,9 +29912,8 @@ def machine.handle_tick_loop1.body
                     then ok none
                     else log_window.LogWindow.get lw pp.next_index
                   match entry_opt with
-                  | none =>
-                    let id1 ← id + 1#u16
-                    ok (cont (a3, ns4, out, id1))
+                  | none => let id1 ← id + 1#u16
+                            ok (cont (a3, out, id1))
                   | some entry =>
                     let prev_idx ←
                       lift (core.num.U64.saturating_sub pp.next_index 1#u64)
@@ -38261,7 +29927,7 @@ def machine.handle_tick_loop1.body
                     let bytes_ok ←
                       machine.inflight_bytes_ok p.inflight_bytes
                         kc.max_inflight_bytes
-                    let (ns5, out1, i32, i33, i34) ←
+                    let (out1, i32, i33, i34) ←
                       if p.inflight_msgs < kc.max_inflight_msgs
                       then
                         if bytes_ok
@@ -38281,25 +29947,17 @@ def machine.handle_tick_loop1.body
                             else
                               ok (core.num.U64.saturating_add pp.next_index
                                 1#u64)
-                          let (sent, out2) ←
+                          let (_, out2) ←
                             messages.StepEffects.push out
                               (messages.Effect.NetSendData id
                               (messages.NetMsg.AppendReq i prev_idx prev_term
                               prev_hash entry_opt peer_leader_commit))
-                          let b7 ←
-                            machine.bool_and (¬ b2) (pp.next_index =
-                              removal_index)
-                          let b8 ← machine.bool_and sent b7
-                          let ns6 ←
-                            if b8
-                            then types.NodeSet.insert ns4 id
-                            else ok ns4
-                          ok (ns6, out2, i38, i35, i37)
+                          ok (out2, i38, i35, i37)
                         else
-                          ok (ns4, out, p.next_index, p.inflight_msgs,
+                          ok (out, p.next_index, p.inflight_msgs,
                             p.inflight_bytes)
                       else
-                        ok (ns4, out, p.next_index, p.inflight_msgs,
+                        ok (out, p.next_index, p.inflight_msgs,
                           p.inflight_bytes)
                     let id1 ← id + 1#u16
                     let a4 :=
@@ -38311,7 +29969,7 @@ def machine.handle_tick_loop1.body
                             inflight_msgs := i33,
                             inflight_bytes := i34
                         }
-                    ok (cont (a4, ns5, out1, id1))
+                    ok (cont (a4, out1, id1))
                 else
                   let o1 ← log_window.LogWindow.term_of lw last_idx
                   let hb_prev_term ←
@@ -38319,18 +29977,13 @@ def machine.handle_tick_loop1.body
                   let o2 ← log_window.LogWindow.hash_of lw last_idx
                   let hb_prev_hash ←
                     lift (core.option.Option.unwrap_or o2 0#u128)
-                  let (sent, out1) ←
+                  let (_, out1) ←
                     messages.StepEffects.push out
                       (messages.Effect.NetSendControl id
                       (messages.NetMsg.AppendReq i last_idx hb_prev_term
                       hb_prev_hash none peer_leader_commit))
-                  let b6 ← machine.bool_and sent (¬ b2)
-                  let ns5 ←
-                    if b6
-                    then types.NodeSet.insert ns4 id
-                    else ok ns4
                   let id1 ← id + 1#u16
-                  ok (cont (a3, ns5, out1, id1))
+                  ok (cont (a3, out1, id1))
             else
               if pp.next_index <= last_idx
               then
@@ -38342,7 +29995,7 @@ def machine.handle_tick_loop1.body
                   else log_window.LogWindow.get lw pp.next_index
                 match entry_opt with
                 | none => let id1 ← id + 1#u16
-                          ok (cont (a3, ns4, out, id1))
+                          ok (cont (a3, out, id1))
                 | some entry =>
                   let prev_idx ←
                     lift (core.num.U64.saturating_sub pp.next_index 1#u64)
@@ -38356,7 +30009,7 @@ def machine.handle_tick_loop1.body
                   let bytes_ok ←
                     machine.inflight_bytes_ok p.inflight_bytes
                       kc.max_inflight_bytes
-                  let (ns5, out1, i32, i33, i34) ←
+                  let (out1, i32, i33, i34) ←
                     if p.inflight_msgs < kc.max_inflight_msgs
                     then
                       if bytes_ok
@@ -38376,26 +30029,17 @@ def machine.handle_tick_loop1.body
                           else
                             ok (core.num.U64.saturating_add pp.next_index
                               1#u64)
-                        let (sent, out2) ←
+                        let (_, out2) ←
                           messages.StepEffects.push out
                             (messages.Effect.NetSendData id
                             (messages.NetMsg.AppendReq i prev_idx prev_term
                             prev_hash entry_opt peer_leader_commit))
-                        let b7 ←
-                          machine.bool_and (¬ b2) (pp.next_index =
-                            removal_index)
-                        let b8 ← machine.bool_and sent b7
-                        let ns6 ←
-                          if b8
-                          then types.NodeSet.insert ns4 id
-                          else ok ns4
-                        ok (ns6, out2, i38, i35, i37)
+                        ok (out2, i38, i35, i37)
                       else
-                        ok (ns4, out, p.next_index, p.inflight_msgs,
+                        ok (out, p.next_index, p.inflight_msgs,
                           p.inflight_bytes)
                     else
-                      ok (ns4, out, p.next_index, p.inflight_msgs,
-                        p.inflight_bytes)
+                      ok (out, p.next_index, p.inflight_msgs, p.inflight_bytes)
                   let id1 ← id + 1#u16
                   let a4 :=
                     index_mut_back
@@ -38406,7 +30050,7 @@ def machine.handle_tick_loop1.body
                           inflight_msgs := i33,
                           inflight_bytes := i34
                       }
-                  ok (cont (a4, ns5, out1, id1))
+                  ok (cont (a4, out1, id1))
               else
                 let o1 ← log_window.LogWindow.term_of lw last_idx
                 let hb_prev_term ←
@@ -38414,35 +30058,28 @@ def machine.handle_tick_loop1.body
                 let o2 ← log_window.LogWindow.hash_of lw last_idx
                 let hb_prev_hash ←
                   lift (core.option.Option.unwrap_or o2 0#u128)
-                let (sent, out1) ←
+                let (_, out1) ←
                   messages.StepEffects.push out (messages.Effect.NetSendControl
                     id (messages.NetMsg.AppendReq i last_idx hb_prev_term
                     hb_prev_hash none peer_leader_commit))
-                let b6 ← machine.bool_and sent (¬ b2)
-                let ns5 ← if b6
-                            then types.NodeSet.insert ns4 id
-                            else ok ns4
                 let id1 ← id + 1#u16
-                ok (cont (a3, ns5, out1, id1))
+                ok (cont (a3, out1, id1))
       else
         let b5 ← machine.bool_and (¬ b2) (removal_index <= lw.anchor.index)
         if b5
         then
-          let (b6, out1) ←
+          let (_, out1) ←
             messages.StepEffects.push out (messages.Effect.NetSendData id
               (messages.NetMsg.InstallSnapshot i lw.anchor))
-          let ns5 ← if b6
-                      then types.NodeSet.insert ns4 id
-                      else ok ns4
           let id1 ← id + 1#u16
-          ok (cont (a3, ns5, out1, id1))
+          ok (cont (a3, out1, id1))
         else
           if pp.next_index <= lw.anchor.index
           then
             if lw.anchor.index > 0#u64
             then
-              let ns5 ← types.Membership.all_members lw.anchor.membership
-              let b6 ← types.NodeSet.contains ns5 id
+              let ns4 ← types.Membership.all_members lw.anchor.membership
+              let b6 ← types.NodeSet.contains ns4 id
               let out1 ←
                 if b6
                 then
@@ -38453,7 +30090,7 @@ def machine.handle_tick_loop1.body
                   ok out2
                 else ok out
               let id1 ← id + 1#u16
-              ok (cont (a3, ns4, out1, id1))
+              ok (cont (a3, out1, id1))
             else
               if pp.next_index <= last_idx
               then
@@ -38465,7 +30102,7 @@ def machine.handle_tick_loop1.body
                   else log_window.LogWindow.get lw pp.next_index
                 match entry_opt with
                 | none => let id1 ← id + 1#u16
-                          ok (cont (a3, ns4, out, id1))
+                          ok (cont (a3, out, id1))
                 | some entry =>
                   let prev_idx ←
                     lift (core.num.U64.saturating_sub pp.next_index 1#u64)
@@ -38479,7 +30116,7 @@ def machine.handle_tick_loop1.body
                   let bytes_ok ←
                     machine.inflight_bytes_ok p.inflight_bytes
                       kc.max_inflight_bytes
-                  let (ns5, out1, i29, i30, i31) ←
+                  let (out1, i29, i30, i31) ←
                     if p.inflight_msgs < kc.max_inflight_msgs
                     then
                       if bytes_ok
@@ -38499,26 +30136,17 @@ def machine.handle_tick_loop1.body
                           else
                             ok (core.num.U64.saturating_add pp.next_index
                               1#u64)
-                        let (sent, out2) ←
+                        let (_, out2) ←
                           messages.StepEffects.push out
                             (messages.Effect.NetSendData id
                             (messages.NetMsg.AppendReq i prev_idx prev_term
                             prev_hash entry_opt peer_leader_commit))
-                        let b7 ←
-                          machine.bool_and (¬ b2) (pp.next_index =
-                            removal_index)
-                        let b8 ← machine.bool_and sent b7
-                        let ns6 ←
-                          if b8
-                          then types.NodeSet.insert ns4 id
-                          else ok ns4
-                        ok (ns6, out2, i35, i32, i34)
+                        ok (out2, i35, i32, i34)
                       else
-                        ok (ns4, out, p.next_index, p.inflight_msgs,
+                        ok (out, p.next_index, p.inflight_msgs,
                           p.inflight_bytes)
                     else
-                      ok (ns4, out, p.next_index, p.inflight_msgs,
-                        p.inflight_bytes)
+                      ok (out, p.next_index, p.inflight_msgs, p.inflight_bytes)
                   let id1 ← id + 1#u16
                   let a4 :=
                     index_mut_back
@@ -38529,7 +30157,7 @@ def machine.handle_tick_loop1.body
                           inflight_msgs := i30,
                           inflight_bytes := i31
                       }
-                  ok (cont (a4, ns5, out1, id1))
+                  ok (cont (a4, out1, id1))
               else
                 let o1 ← log_window.LogWindow.term_of lw last_idx
                 let hb_prev_term ←
@@ -38537,16 +30165,12 @@ def machine.handle_tick_loop1.body
                 let o2 ← log_window.LogWindow.hash_of lw last_idx
                 let hb_prev_hash ←
                   lift (core.option.Option.unwrap_or o2 0#u128)
-                let (sent, out1) ←
+                let (_, out1) ←
                   messages.StepEffects.push out (messages.Effect.NetSendControl
                     id (messages.NetMsg.AppendReq i last_idx hb_prev_term
                     hb_prev_hash none peer_leader_commit))
-                let b6 ← machine.bool_and sent (¬ b2)
-                let ns5 ← if b6
-                            then types.NodeSet.insert ns4 id
-                            else ok ns4
                 let id1 ← id + 1#u16
-                ok (cont (a3, ns5, out1, id1))
+                ok (cont (a3, out1, id1))
           else
             if pp.next_index <= last_idx
             then
@@ -38557,7 +30181,7 @@ def machine.handle_tick_loop1.body
                 else log_window.LogWindow.get lw pp.next_index
               match entry_opt with
               | none => let id1 ← id + 1#u16
-                        ok (cont (a3, ns4, out, id1))
+                        ok (cont (a3, out, id1))
               | some entry =>
                 let prev_idx ←
                   lift (core.num.U64.saturating_sub pp.next_index 1#u64)
@@ -38569,7 +30193,7 @@ def machine.handle_tick_loop1.body
                 let bytes_ok ←
                   machine.inflight_bytes_ok p.inflight_bytes
                     kc.max_inflight_bytes
-                let (ns5, out1, i29, i30, i31) ←
+                let (out1, i29, i30, i31) ←
                   if p.inflight_msgs < kc.max_inflight_msgs
                   then
                     if bytes_ok
@@ -38586,26 +30210,16 @@ def machine.handle_tick_loop1.body
                         then ok p.next_index
                         else
                           ok (core.num.U64.saturating_add pp.next_index 1#u64)
-                      let (sent, out2) ←
+                      let (_, out2) ←
                         messages.StepEffects.push out
                           (messages.Effect.NetSendData id
                           (messages.NetMsg.AppendReq i prev_idx prev_term
                           prev_hash entry_opt peer_leader_commit))
-                      let b7 ←
-                        machine.bool_and (¬ b2) (pp.next_index =
-                          removal_index)
-                      let b8 ← machine.bool_and sent b7
-                      let ns6 ←
-                        if b8
-                        then types.NodeSet.insert ns4 id
-                        else ok ns4
-                      ok (ns6, out2, i35, i32, i34)
+                      ok (out2, i35, i32, i34)
                     else
-                      ok (ns4, out, p.next_index, p.inflight_msgs,
-                        p.inflight_bytes)
+                      ok (out, p.next_index, p.inflight_msgs, p.inflight_bytes)
                   else
-                    ok (ns4, out, p.next_index, p.inflight_msgs,
-                      p.inflight_bytes)
+                    ok (out, p.next_index, p.inflight_msgs, p.inflight_bytes)
                 let id1 ← id + 1#u16
                 let a4 :=
                   index_mut_back
@@ -38616,29 +30230,25 @@ def machine.handle_tick_loop1.body
                         inflight_msgs := i30,
                         inflight_bytes := i31
                     }
-                ok (cont (a4, ns5, out1, id1))
+                ok (cont (a4, out1, id1))
             else
               let o1 ← log_window.LogWindow.term_of lw last_idx
               let hb_prev_term ← lift (core.option.Option.unwrap_or o1 0#u64)
               let o2 ← log_window.LogWindow.hash_of lw last_idx
               let hb_prev_hash ←
                 lift (core.option.Option.unwrap_or o2 0#u128)
-              let (sent, out1) ←
+              let (_, out1) ←
                 messages.StepEffects.push out (messages.Effect.NetSendControl
                   id (messages.NetMsg.AppendReq i last_idx hb_prev_term
                   hb_prev_hash none peer_leader_commit))
-              let b6 ← machine.bool_and sent (¬ b2)
-              let ns5 ← if b6
-                          then types.NodeSet.insert ns4 id
-                          else ok ns4
               let id1 ← id + 1#u16
-              ok (cont (a3, ns5, out1, id1))
+              ok (cont (a3, out1, id1))
     else let id1 ← id + 1#u16
-         ok (cont (a3, ns4, out, id1))
-  else ok (done (kc, lw, a3, ns4, out))
+         ok (cont (a3, out, id1))
+  else ok (done (kc, lw, a3, out))
 
 /-- [unanime_kernel::machine::handle_tick]: loop 1:
-    Source: 'src/machine.rs', lines 3825:12-4006:13 -/
+    Source: 'src/machine.rs', lines 3817:12-3987:13 -/
 @[rust_loop]
 def machine.handle_tick_loop1
   (kc : types.KernelConfig) (ps : machine.PersistedState) (r : types.Role)
@@ -38647,27 +30257,26 @@ def machine.handle_tick_loop1
   (a1 : Array machine.PendingWalWrite 16#usize) (i3 : Std.Usize) (i4 : Std.U64)
   (i5 : Std.U64) (i6 : Std.U64) (i7 : Std.U64) (i8 : Std.U64)
   (a2 : Array machine.PeerProgress 7#usize) (a3 : Array Std.U64 7#usize)
-  (ns : types.NodeSet) (ns1 : types.NodeSet) (ns2 : types.NodeSet)
-  (i9 : Std.U64) (b : Bool) (i10 : Std.U64) (i11 : Std.U64) (i12 : Std.U32)
-  (i13 : Std.U64) (i14 : Std.U64) (i15 : Std.U16) (b1 : Bool) (i16 : Std.U64)
-  (i17 : Std.U64) (i18 : Std.U64) (sa : types.SnapshotAnchor) (i19 : Std.U16)
-  (i20 : Std.U64) (i21 : Std.U64) (i22 : Std.U64) (i23 : Std.U64)
-  (dr : types.DedupRing) (i24 : Std.U64) (ns3 : types.NodeSet)
-  (ns4 : types.NodeSet) (i25 : Std.U64) (o : Option messages.SafeHaltReason)
-  (i26 : Std.U64) (out : messages.StepEffects) (live_members : types.NodeSet)
-  (id : Std.U16) :
+  (ns : types.NodeSet) (ns1 : types.NodeSet) (i9 : Std.U64) (b : Bool)
+  (i10 : Std.U64) (i11 : Std.U64) (i12 : Std.U32) (i13 : Std.U64)
+  (i14 : Std.U64) (i15 : Std.U16) (b1 : Bool) (i16 : Std.U64) (i17 : Std.U64)
+  (i18 : Std.U64) (sa : types.SnapshotAnchor) (i19 : Std.U16) (i20 : Std.U64)
+  (i21 : Std.U64) (i22 : Std.U64) (i23 : Std.U64) (dr : types.DedupRing)
+  (i24 : Std.U64) (ns2 : types.NodeSet) (ns3 : types.NodeSet) (i25 : Std.U64)
+  (o : Option messages.SafeHaltReason) (i26 : Std.U64)
+  (out : messages.StepEffects) (live_members : types.NodeSet) (id : Std.U16) :
   Result (types.KernelConfig × log_window.LogWindow × (Array
-    machine.PeerProgress 7#usize) × types.NodeSet × messages.StepEffects)
+    machine.PeerProgress 7#usize) × messages.StepEffects)
   := do
   loop
-    (fun (a4, ns5, out1, id1) => machine.handle_tick_loop1.body kc ps r i i1 lw
-      a i2 a1 i3 i4 i5 i6 i7 i8 a3 ns1 ns2 i9 b i10 i11 i12 i13 i14 i15 b1 i16
-      i17 i18 sa i19 i20 i21 i22 i23 dr i24 ns3 ns4 i25 o i26 live_members a4
-      ns5 out1 id1)
-    (a2, ns, out, id)
+    (fun (a4, out1, id1) => machine.handle_tick_loop1.body kc ps r i i1 lw a i2
+      a1 i3 i4 i5 i6 i7 i8 a3 ns ns1 i9 b i10 i11 i12 i13 i14 i15 b1 i16 i17
+      i18 sa i19 i20 i21 i22 i23 dr i24 ns2 ns3 i25 o i26 live_members a4 out1
+      id1)
+    (a2, out, id)
 
 /-- [unanime_kernel::machine::handle_tick]:
-    Source: 'src/machine.rs', lines 3589:0-4039:1 -/
+    Source: 'src/machine.rs', lines 3582:0-4020:1 -/
 def machine.handle_tick
   (state : machine.NodeState) (now : types.ClockInterval)
   (retry_jitter : Std.U64) (out : messages.StepEffects) :
@@ -38829,7 +30438,7 @@ def machine.handle_tick
             state3.volatile.ctrl_query.target_index) out3
         else ok out3
       let live_members ← machine.replication_members state3
-      let (kc, lw, a, ns, out5) ←
+      let (kc, lw, a, out5) ←
         machine.handle_tick_loop1 state3.cfg state3.persisted
           state3.volatile.role state3.volatile.staged_term
           state3.volatile.staged_voted_for state3.volatile.vol_log
@@ -38840,8 +30449,8 @@ def machine.handle_tick
           state3.volatile.staged_leader_commit
           state3.volatile.known_leader_commit state3.volatile.applied_index
           state3.volatile.peers state3.volatile.pending_departed_commit
-          state3.volatile.notified_departures state3.volatile.votes_granted
-          state3.volatile.pre_votes_granted state3.volatile.pre_vote_term
+          state3.volatile.votes_granted state3.volatile.pre_votes_granted
+          state3.volatile.pre_vote_term
           state3.volatile.pre_vote_bypass_stickiness
           state3.volatile.pre_vote_base_term
           state3.volatile.election_deadline_tick
@@ -38866,12 +30475,7 @@ def machine.handle_tick
             state3
               with
               cfg := kc,
-              volatile :=
-                {
-                  state3.volatile
-                    with
-                    vol_log := lw, peers := a, notified_departures := ns
-                }
+              volatile := { state3.volatile with vol_log := lw, peers := a }
           } out5
       machine.drain_committed_applies state4 out6
     else
@@ -38890,7 +30494,7 @@ def machine.handle_tick
     machine.drain_committed_applies state1 out2
 
 /-- [unanime_kernel::machine::handle_canary_rotation]:
-    Source: 'src/machine.rs', lines 2699:0-2709:1 -/
+    Source: 'src/machine.rs', lines 2697:0-2707:1 -/
 def machine.handle_canary_rotation
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -38922,7 +30526,7 @@ def machine.handle_canary_rotation
         machine.start_pre_vote state1 now.earliest true out
 
 /-- [unanime_kernel::machine::step]:
-    Source: 'src/machine.rs', lines 1277:0-1376:1
+    Source: 'src/machine.rs', lines 1276:0-1375:1
     Visibility: public -/
 def machine.step
   (state : machine.NodeState) (input : messages.Input) :

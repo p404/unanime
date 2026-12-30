@@ -304,6 +304,14 @@ VolatileState (reconstructed by `crash_recover`):
   append and roll back on log truncation; `LeaveJoint` is emitted automatically
   once `EnterJoint` commits and is exempt from `max_uncommitted_bytes` and normal
   56-slot client backpressure.
+- **Removal notice:** A removed replica is no longer a member, so the leader keeps
+  sending it the removal and that commit index on every tick, or the snapshot if the
+  removal is compacted. An acknowledgement does not end this, because the replica can
+  store the entry before it knows that the entry is committed. A replica that applied
+  its removal closes its `RemovalLatch` and sends nothing. A new leader finds
+  committed removals in its log and continues. It cannot do that for a removal that
+  was compacted before it became leader. The notice ends when the id is a member again,
+  so add an id back before you start a new replica for it.
 - **Snapshot install (`NetMsg::InstallSnapshot`):**
   1. Steps down to `Role::Follower` if `msg.term >= staged_term` (rejecting
      lower-term snapshots). Accepts removal snapshots omitting `self` so a

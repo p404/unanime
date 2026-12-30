@@ -1337,7 +1337,6 @@ impl VerifiedKernelNode {
         &&& st.volatile.end_lease_proposed_term == 0
         &&& st.volatile.end_lease_committed_term == 0
         &&& st.volatile.ctrl_query.target_index == 0
-        &&& st.volatile.spec_notified_departures() == NodeSet::spec_empty()
         &&& (forall|k: int| 0 <= k < MAX_PEERS as int ==> st.volatile.pending_departed_commit[k] == 0u64)
         &&& st.volatile.dedup.spec_wf()
         &&& st.volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int
@@ -1452,7 +1451,6 @@ impl VerifiedKernelNode {
             self.spec_state().volatile.end_lease_proposed_term == 0,
             self.spec_state().volatile.end_lease_committed_term == 0,
             self.spec_state().volatile.ctrl_query.target_index == 0,
-            self.spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> self.spec_state().volatile.spec_pending_departed_commit()[k] == 0u64,
             forall|k: int| 0 <= k < MAX_PEERS as int ==> self.spec_state().volatile.spec_peers()[k].match_index == 0u64,
             self.spec_state().volatile.observed_max_clock == 0,
@@ -4376,7 +4374,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.next_persist_id == old_st.volatile.next_persist_id,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query == old_st.volatile.ctrl_query,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5260,7 +5257,6 @@ impl VerifiedKernelNode {
             self.spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             self.spec_state().volatile.next_persist_id == old_st.volatile.next_persist_id,
             self.spec_state().volatile.ctrl_query.target_index == 0,
-            self.spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> self.spec_state().volatile.pending_departed_commit[k] == 0u64,
             self.spec_state().volatile.dedup.spec_wf(),
             self.spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -5550,7 +5546,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6066,7 +6061,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock >= old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.next_persist_id == old_st.volatile.next_persist_id,
@@ -6342,7 +6336,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock >= old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -6775,7 +6768,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -7397,7 +7389,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -7760,7 +7751,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -8167,7 +8157,6 @@ impl VerifiedKernelNode {
             old(self).spec_state().volatile.end_lease_committed_term == old_st.volatile.end_lease_committed_term,
             old(self).spec_state().volatile.observed_max_clock == old_st.volatile.observed_max_clock,
             old(self).spec_state().volatile.ctrl_query.target_index == 0,
-            old(self).spec_state().volatile.spec_notified_departures() == NodeSet::spec_empty(),
             forall|k: int| 0 <= k < MAX_PEERS as int ==> old(self).spec_state().volatile.pending_departed_commit[k] == 0u64,
             old(self).spec_state().volatile.dedup.spec_wf(),
             old(self).spec_state().volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
