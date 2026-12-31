@@ -187,8 +187,8 @@ and acknowledge them before writing log entries for that term. After each
 that were waiting for the acknowledgement.
 
 Apply committed entries in order and skip repeated effects for duplicates.
-Track the index your application has actually applied. The replica can
-advance `applied_index()` as it queues work, before your application runs it.
+Track the index your application has actually applied. `applied_index()` counts
+an entry once `take_ready` has returned it, before your application runs it.
 
 For a local read, call `authorize_read` on the leader. If it returns
 `LocalImmediate`, serve the read from application state at the returned index.

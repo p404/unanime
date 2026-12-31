@@ -277,9 +277,9 @@ pub struct UnanimeReplica<L: LivenessProvider> {
     unlisted_writes: BTreeMap<LogIndex, UnlistedWrite>,
     /// Every taken WAL write and suffix cut that is not acknowledged, in order.
     taken_writes: VecDeque<TakenWrite>,
-    /// First slot of a taken write that removes older entries. The host can drop that write, so
-    /// until it is acknowledged the older entries may still be on disk.
-    unfinished_cut: Option<LogIndex>,
+    /// First and last slot that can still hold older entries. A taken write removes them, but the
+    /// host can drop that write, so they count as present until it is acknowledged.
+    unfinished_cut: Option<(LogIndex, LogIndex)>,
     /// Index of the last durable commit hint, or `None` if the host does not store hints.
     durable_hint: Option<LogIndex>,
     /// Index of the newest received snapshot that the host took. It contains every entry up to
@@ -532,6 +532,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             return None;
         }
         kernel_compaction_needed_for_members(&self.state)
+            .filter(|&index| index <= self.applied_index())
     }
 
     /// Builds a durable `SnapshotAnchor` for local log compaction up through `upto_index`
@@ -548,6 +549,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         state_checksum: Digest,
     ) -> Option<SnapshotAnchor> {
         if self.latch.is_removed() || self.state.volatile.halted.is_some() {
+            return None;
+        }
+        if upto_index > self.applied_index() {
             return None;
         }
         let mut anchor = kernel_build_local_snapshot_anchor(&self.state, upto_index)?;
@@ -572,7 +576,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if self.latch.is_removed()
             || self.state.volatile.halted.is_some()
             || anchor_index <= self.state.persisted.log.anchor.index
-            || anchor_index > self.state.volatile.applied_index
+            || anchor_index > self.applied_index()
         {
             return;
         }
@@ -681,9 +685,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         self.state.volatile.commit_index
     }
 
-    /// Current applied log index.
+    /// Current applied log index. Entries that `take_ready` has yet to return do not count.
     pub fn applied_index(&self) -> LogIndex {
-        self.state.volatile.applied_index
+        // A received snapshot contains the entries up to `taken_snapshot`: they are not returned.
+        let mut waiting = self.ready.applies.iter().map(|apply| apply.0.index);
+        let first = waiting.find(|&index| index > self.taken_snapshot);
+        let applied = self.state.volatile.applied_index;
+        first.map_or(applied, |index| applied.min(index.saturating_sub(1)))
     }
 
     /// Current known leader ID (`0` = unknown).
@@ -1176,7 +1184,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             {
                 // The host dropped or ran the writes before it, and will not acknowledge them.
                 for write in self.taken_writes.drain(..=at) {
-                    if write.persist_id != persist_id {
+                    // A cut has the id 0. The kernel uses it for replies that wait for no write.
+                    if write.persist_id != persist_id && write.persist_id != 0 {
                         forget_wal_write(&mut self.state, write.persist_id);
                     }
                 }
@@ -1285,11 +1294,15 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 entry_hash: 0,
                 cuts: true,
             });
-            self.unfinished_cut = None;
+            // Older entries can remain below the cut until the snapshot is stored.
+            let left = self
+                .unfinished_cut
+                .map(|(from, upto)| (from, upto.min(keep)));
+            self.unfinished_cut = left.filter(|(from, upto)| from <= upto);
         }
         // `persisted.log` ended below the cut, so the cut is acknowledged once it reaches it.
         let listed = self.state.persisted.log.last_index();
-        self.unfinished_cut = self.unfinished_cut.filter(|&from| listed < from);
+        self.unfinished_cut = self.unfinished_cut.filter(|&(from, _)| listed < from);
         for (persist_id, entry, _, truncate_suffix) in &mut work.persist_wal {
             let listed = self.state.persisted.log.last_index();
             begin_wal_write(&mut self.state, *entry);
@@ -1298,7 +1311,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 || unlisted.is_some_and(|write| write.entry_hash != entry.entry_hash);
             // A repair of a listed slot never truncates.
             let unlisted_slot = entry.index > self.state.persisted.log.last_index();
-            let again = self.unfinished_cut.is_some_and(|from| entry.index <= from);
+            let again = self.unfinished_cut.is_some_and(|cut| entry.index <= cut.0);
             // If the host still has to run the same write, that one removes what must go. Doing it
             // again would also remove the entries written between the two.
             let repeated = unlisted
@@ -1306,8 +1319,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             let cuts = *truncate_suffix || (unlisted_slot && again);
             *truncate_suffix = replaces || (cuts && !repeated);
             if *truncate_suffix && unlisted_slot {
-                let from = self.unfinished_cut.unwrap_or(entry.index);
-                self.unfinished_cut = Some(from.min(entry.index));
+                let from = self.unfinished_cut.map_or(entry.index, |cut| cut.0);
+                self.unfinished_cut = Some((from.min(entry.index), LogIndex::MAX));
             }
             if *truncate_suffix {
                 self.unlisted_writes.split_off(&entry.index);
@@ -1392,7 +1405,6 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         };
         let prev_persisted_last = self.state.persisted.log.last_index();
         let prev_anchor = self.state.persisted.log.anchor.index;
-        let mut to_install = 0;
         let prev_ended_term = self.state.volatile.end_lease_committed_term;
         let effects = step(&mut self.state, input);
         // A new term can drop an entry and add it again in one step.
@@ -1464,7 +1476,6 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     }
                 }
                 Effect::PersistSnapshot { persist_id, anchor } => {
-                    to_install = to_install.max(anchor.index);
                     self.ready.persist_snapshots.push((persist_id, anchor));
                 }
                 Effect::NetSendControl { to, msg } => {
@@ -1578,8 +1589,11 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         // certain to remove them, and after a crash they would look like damaged entries. So cut
         // them before the host stores the snapshot, but keep the taken writes that still count.
         let vol_log = &self.state.volatile.vol_log;
-        let base = self.state.persisted.log.anchor.index.max(to_install);
+        let to_install = self.ready.persist_snapshots.iter().map(|s| s.1.index).max();
+        let anchor_index = self.state.persisted.log.anchor.index;
+        let base = anchor_index.max(to_install.unwrap_or(0));
         let mut keep = base.max(new_persisted_last);
+        let unfinished = self.unfinished_cut.filter(|c| prev_persisted_last < c.0);
         for (&index, write) in self.unlisted_writes.range(keep.saturating_add(1)..) {
             let held = vol_log.hash_of(index) == Some(write.entry_hash);
             if index != keep + 1 || !held || write.can_be_dropped {
@@ -1588,11 +1602,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             keep = index;
         }
         let mut dropped = self.unlisted_writes.range(keep.saturating_add(1)..);
-        let unfinished = self.unfinished_cut.filter(|&f| prev_persisted_last < f);
-        let cut_left = unfinished.is_some_and(|from| base >= from)
+        let cut_left = unfinished.is_some_and(|(from, upto)| from <= base && keep < upto)
             || (base > prev_anchor && dropped.next().is_some());
         if !is_wal_ack && (new_persisted_last < prev_persisted_last || cut_left) {
-            self.unfinished_cut = self.unfinished_cut.filter(|_| !cut_left);
             self.ready.truncate_wal_suffix_above =
                 Some(match self.ready.truncate_wal_suffix_above {
                     Some(cur) => cur.min(keep),

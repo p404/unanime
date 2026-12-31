@@ -312,6 +312,8 @@ VolatileState (reconstructed by `crash_recover`):
   a joining voter the commit index once the voter has stored the entry that adds it. Until
   that entry commits, the voter does not follow the commit index past an older change
   that left it out. It would take itself for removed if a new leader replaced the entry.
+  It cannot compact past that change either, so if its log is full, the leader sends it the
+  snapshot.
 - **Leaving voters:** A voter that the last entry removes can still campaign and lead
   until that entry commits. It does not count its own vote or its own copy. A later change
   in its log proves that the entry has committed.

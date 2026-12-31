@@ -79,7 +79,7 @@ All notable changes to Unanime are documented in this file.
   heartbeat arrived or an election started while the host was installing a received
   snapshot, `take_ready` could return entries that the snapshot already contains. It could
   also return entries after the snapshot in the same batch, and installing the snapshot
-  then undid them.
+  then undid them. They now come with the next batch.
 - **A group no longer stops for good if it compacts while voters are being added.** The
   leader does not send a snapshot to a voter that the snapshot does not name. If the
   leader compacted right after a change that adds voters directly, for example from one
@@ -90,7 +90,8 @@ All notable changes to Unanime are documented in this file.
   tell it the commit index until the change was committed. It could then not compact, nor
   store the entry that commits the change. It now learns the commit index once it has
   stored the change. It does not follow it past an older change that left it out, because it
-  would take itself for removed if a new leader replaced the change that adds it.
+  would take itself for removed if a new leader replaced the change that adds it. If its log
+  is still full, the leader sends it the snapshot.
 - **A voter that is being removed can lead until its removal commits.** If the entry that
   ends a change had reached only voters that leave, and their leader failed, nobody could
   be elected. The others lacked that entry, and those that had it did not campaign.
@@ -102,7 +103,8 @@ All notable changes to Unanime are documented in this file.
   could look like damaged entries. The replica could then not vote until a leader repaired
   them, and with another replica down the group stopped. `take_ready` now returns the
   truncation together with the snapshot. Hosts must run `truncate_wal_suffix_above` before
-  they store the snapshot.
+  they store the snapshot. One case is left: the WAL is full, a new leader takes over after
+  the host has taken the snapshot, and the host crashes right after it stored the snapshot.
 - **A slow vote write no longer deposes a healthy leader.** A candidate whose own vote was
   not on disk yet could give up and start over. Its vote requests still went out once the
   write finished, and the group lost its leader for nothing.
@@ -141,6 +143,8 @@ All notable changes to Unanime are documented in this file.
   changes before the replica hears of it, stop that replica yourself.
 
 ### Changed
+- `UnanimeReplica::applied_index` counts an entry only once `take_ready` has returned it. It
+  used to count entries that were still queued. Compaction refuses those entries too.
 - Hosts that call `unanime_kernel::step` themselves must call the new `begin_wal_write`
   before they start the write of a `PersistWalEntry` effect. `UnanimeReplica` does this in
   `take_ready`.

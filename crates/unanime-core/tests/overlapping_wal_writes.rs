@@ -360,6 +360,48 @@ fn entries_after_a_snapshot_come_with_the_next_batch() {
     assert_eq!(batches, [(vec![1, 2], vec![2]), (vec![3], vec![])]);
 }
 
+/// Entry 3 waits for the batch after the snapshot. The host must not compact it before that: its
+/// application does not have it yet, and would never get it.
+#[test]
+fn entries_that_wait_for_the_next_batch_cannot_be_compacted() {
+    let a1 = entry(1, 1, 0, 1);
+    let a2 = entry(2, 1, a1.0.entry_hash, 2);
+    let a3 = entry(3, 1, a2.0.entry_hash, 3);
+    let log = [&a1, &a2, &a3];
+    let payloads = log.iter().map(|e| (e.0.index, e.1.clone())).collect();
+    let mut replica = follower_with(1, None, &log.map(|e| e.0), payloads);
+    let anchor = anchor_at(a2.0, replica.kernel_state().persisted.log.anchor);
+    send(
+        &mut replica,
+        NetMsg::InstallSnapshot { term: 1, anchor },
+        Vec::new(),
+    );
+    let heartbeat = NetMsg::AppendReq {
+        term: 1,
+        prev_idx: 3,
+        prev_term: 1,
+        prev_hash: a3.0.entry_hash,
+        entry: None,
+        leader_commit: 3,
+    };
+    send(&mut replica, heartbeat, Vec::new());
+    assert_eq!(replica.applied_index(), 0, "nothing is taken yet");
+    let (persist_id, anchor) = replica.take_ready().persist_snapshots[0];
+    confirm(&mut replica, Op::Install(persist_id, anchor));
+
+    let now = ClockInterval::exact(104);
+    assert_eq!(replica.applied_index(), 2);
+    assert_eq!(replica.build_local_snapshot_anchor(3, 0), None);
+    replica.complete_local_compaction(3, 0, now);
+    let applies = replica.take_ready().applies;
+    assert_eq!(applies.iter().map(|a| a.0.index).collect::<Vec<_>>(), [3]);
+
+    assert_eq!(replica.applied_index(), 3);
+    assert!(replica.build_local_snapshot_anchor(3, 0).is_some());
+    replica.complete_local_compaction(3, 0, now);
+    assert_eq!(replica.kernel_state().persisted.log.anchor.index, 3);
+}
+
 /// The leader's next heartbeat arrives while the host still installs a snapshot.
 #[test]
 fn entries_of_a_snapshot_that_is_being_installed_are_not_applied() {
@@ -558,6 +600,34 @@ fn a_snapshot_removes_the_entries_that_do_not_follow_it() {
     assert!(take(&mut replica).is_empty());
 }
 
+/// A cut has no confirmation of its own. The next write confirms it, and that must not touch the
+/// reply to the snapshot, which waits only for the hard state.
+#[test]
+fn a_write_after_a_cut_does_not_drop_the_reply_to_the_snapshot() {
+    let a1 = entry(1, 1, 0, 1).0;
+    let a2 = entry(2, 3, a1.entry_hash, 2).0;
+    let a3 = entry(3, 3, a2.entry_hash, 3).0;
+    let c2 = entry(2, 2, a1.entry_hash, 4).0;
+    let c3 = entry(3, 2, c2.entry_hash, 5);
+    let mut replica = follower(3, &[a1, a2, a3]);
+    let anchor = anchor_at(c2, replica.kernel_state().persisted.log.anchor);
+    let msg = NetMsg::InstallSnapshot { term: 4, anchor };
+    send(&mut replica, msg, Vec::new());
+    let work = replica.take_ready();
+    assert_eq!(work.truncate_wal_suffix_above, Some(2));
+    let (snapshot_id, anchor) = work.persist_snapshots[0];
+    confirm(&mut replica, Op::Install(snapshot_id, anchor));
+    append(&mut replica, 4, c2, &c3);
+    let (write_id, written, ..) = replica.take_ready().persist_wal[0];
+    confirm(&mut replica, Op::Write(write_id, written, false));
+
+    // The hard state is the last to reach the disk.
+    let (persist_id, term, voted_for) = work.persist_hard_states[0];
+    let kind = PersistAckKind::HardState { term, voted_for };
+    replica.step_persist_ack(persist_id, kind, ClockInterval::exact(104));
+    assert_eq!(take_with_replies(&mut replica).1, [2, 3]);
+}
+
 /// The same for entries that the replica has confirmed.
 #[test]
 fn a_snapshot_removes_the_confirmed_entries_that_do_not_follow_it() {
@@ -710,6 +780,45 @@ fn a_snapshot_after_a_dropped_write_removes_what_that_one_should_have_removed() 
     assert_eq!(cut, Some(4), "entry 5 is still on disk");
 }
 
+/// The snapshot does not contain the old entries 3 to 5, but until it is stored they are still in
+/// the log on disk. The write that sends entry 3 again must remove them too.
+#[test]
+fn a_write_below_a_snapshot_removes_what_a_dropped_one_should_have_removed() {
+    let (mut replica, a2, b3) = dropped_replacing_write();
+    let b4 = entry(4, 5, b3.0.entry_hash, 7).0;
+    let anchor = anchor_at(b4, replica.kernel_state().persisted.log.anchor);
+    let msg = NetMsg::InstallSnapshot { term: 5, anchor };
+    send(&mut replica, msg, Vec::new());
+    append(&mut replica, 5, a2, &b3);
+    let ops = take(&mut replica);
+    let writes = |op: &Op| matches!(op, Op::Write(_, e, true) if *e == b3.0);
+    assert!(ops.iter().any(writes), "{ops:?}");
+}
+
+/// A new term lets the host drop the write of entry 4 before it takes the snapshot. Then the old
+/// entry 4 is still on disk, and must go before the snapshot is stored.
+#[test]
+fn a_cut_that_waits_does_not_count_on_writes_that_a_new_term_drops() {
+    let (mut replica, a2, b3) = dropped_replacing_write();
+    let b4 = entry(4, 2, b3.0.entry_hash, 7);
+    append(&mut replica, 4, b3.0, &b4);
+    assert_eq!(take_writes(&mut replica), [(b4.0, false)]);
+    let anchor = anchor_at(b3.0, replica.kernel_state().persisted.log.anchor);
+    let msg = NetMsg::InstallSnapshot { term: 4, anchor };
+    send(&mut replica, msg, Vec::new());
+    let heartbeat = NetMsg::AppendReq {
+        term: 5,
+        prev_idx: a2.index,
+        prev_term: a2.term,
+        prev_hash: a2.entry_hash,
+        entry: None,
+        leader_commit: 0,
+    };
+    send(&mut replica, heartbeat, Vec::new());
+    let ops = take(&mut replica);
+    assert!(matches!(ops[0], Op::CutAbove(3)), "{ops:?}");
+}
+
 struct Rng(u64);
 
 impl Rng {
@@ -857,6 +966,11 @@ impl Race {
         for e in listed(&self.replica) {
             assert_eq!(entries.get(&e.index), Some(&e), "listed, but not on disk");
         }
+        // Recovery takes an entry that does not follow the snapshot for a damaged one.
+        if let Some(e) = entries.get(&(self.disk.snapshot + 1)) {
+            let parent = self.disk.snapshot_hash;
+            assert_eq!(e.parent_hash, parent, "old entry after the snapshot");
+        }
         for (index, e) in entries.range(self.disk.snapshot + 1..) {
             if let Some(next) = entries.get(&(index + 1)) {
                 assert_eq!(next.parent_hash, e.entry_hash, "old entry after {index}");
@@ -891,9 +1005,5 @@ fn the_disk_holds_every_listed_entry_after_random_overlapping_writes() {
             race.run_disk(&mut rng, u64::MAX, false);
         }
         assert!(race.ops.is_empty(), "seed {seed}");
-        let disk = &race.disk;
-        if let Some(e) = disk.entries.get(&(disk.snapshot + 1)) {
-            assert_eq!(e.parent_hash, disk.snapshot_hash, "seed {seed}");
-        }
     }
 }

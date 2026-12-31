@@ -9851,7 +9851,7 @@ def machine.drop_pending_election_sends
     }
 
 /-- [unanime_kernel::machine::handle_local_corrupt_slot]:
-    Source: 'src/machine.rs', lines 9324:0-9388:1 -/
+    Source: 'src/machine.rs', lines 9337:0-9401:1 -/
 def machine.handle_local_corrupt_slot
   (state : machine.NodeState) (index : Std.U64) (is_proven_torn_tail : Bool)
   (out : messages.StepEffects) :
@@ -9973,7 +9973,7 @@ def types.DedupRing.impl.len (self : types.DedupRing) : Result Std.Usize := do
   ok self.len
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop body 0:
-    Source: 'src/machine.rs', lines 10009:4-10066:5 -/
+    Source: 'src/machine.rs', lines 10022:4-10079:5 -/
 @[rust_loop_body]
 def machine.drain_committed_applies_loop.body
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (target : Std.U64)
@@ -10028,7 +10028,7 @@ def machine.drain_committed_applies_loop.body
   else ok (done (i, i1, dr, out))
 
 /-- [unanime_kernel::machine::drain_committed_applies]: loop 0:
-    Source: 'src/machine.rs', lines 10009:4-10066:5 -/
+    Source: 'src/machine.rs', lines 10022:4-10079:5 -/
 @[rust_loop]
 def machine.drain_committed_applies_loop
   (lw : log_window.LogWindow) (lw1 : log_window.LogWindow) (i : Std.U64)
@@ -10042,7 +10042,7 @@ def machine.drain_committed_applies_loop
     (i, i1, dr, out)
 
 /-- [unanime_kernel::machine::drain_committed_applies]:
-    Source: 'src/machine.rs', lines 9957:0-10099:1 -/
+    Source: 'src/machine.rs', lines 9970:0-10112:1 -/
 def machine.drain_committed_applies
   (state : machine.NodeState) (out : messages.StepEffects) :
   Result (machine.NodeState × messages.StepEffects)
@@ -10305,7 +10305,7 @@ def types.Membership.leave_joint
     }
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 9901:4-9909:5 -/
+    Source: 'src/machine.rs', lines 9914:4-9922:5 -/
 @[rust_loop_body]
 def machine.update_departure_notices_loop.body
   (members : types.NodeSet) (departed : types.NodeSet) (index : Std.U64)
@@ -10350,7 +10350,7 @@ def machine.update_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::update_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 9901:4-9909:5 -/
+    Source: 'src/machine.rs', lines 9914:4-9922:5 -/
 @[rust_loop]
 def machine.update_departure_notices_loop
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10363,7 +10363,7 @@ def machine.update_departure_notices_loop
     (state, id)
 
 /-- [unanime_kernel::machine::update_departure_notices]:
-    Source: 'src/machine.rs', lines 9883:0-9910:1 -/
+    Source: 'src/machine.rs', lines 9896:0-9923:1 -/
 @[reducible]
 def machine.update_departure_notices
   (state : machine.NodeState) (members : types.NodeSet)
@@ -10373,7 +10373,7 @@ def machine.update_departure_notices
   machine.update_departure_notices_loop state members departed index 1#u16
 
 /-- [unanime_kernel::machine::note_committed_config]:
-    Source: 'src/machine.rs', lines 9810:0-9821:1 -/
+    Source: 'src/machine.rs', lines 9823:0-9834:1 -/
 def machine.note_committed_config
   (state : machine.NodeState) (e : types.EntryMeta) :
   Result machine.NodeState
@@ -10392,7 +10392,7 @@ def machine.note_committed_config
     machine.update_departure_notices state ns departed e.index
 
 /-- [unanime_kernel::machine::can_commit_under_lease_guard]:
-    Source: 'src/machine.rs', lines 9408:0-9445:1 -/
+    Source: 'src/machine.rs', lines 9421:0-9458:1 -/
 def machine.can_commit_under_lease_guard
   (state : machine.NodeState) (now : types.ClockInterval) : Result Bool := do
   if state.volatile.end_lease_committed_term > 0#u64
@@ -12471,7 +12471,7 @@ def machine.become_follower
     } now 0#u64
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 1:
-    Source: 'src/machine.rs', lines 9653:12-9671:13 -/
+    Source: 'src/machine.rs', lines 9666:12-9684:13 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12499,7 +12499,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0.body
   else ok (done replicated)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 1:
-    Source: 'src/machine.rs', lines 9653:12-9671:13 -/
+    Source: 'src/machine.rs', lines 9666:12-9684:13 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0_loop0
   (a : Array machine.PeerProgress 7#usize) (membership : types.Membership)
@@ -12513,7 +12513,7 @@ def machine.try_advance_commit_and_apply_inner_loop0_loop0
     (replicated, id)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 0:
-    Source: 'src/machine.rs', lines 9631:4-9677:5 -/
+    Source: 'src/machine.rs', lines 9644:4-9690:5 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop0.body
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12541,7 +12541,7 @@ def machine.try_advance_commit_and_apply_inner_loop0.body
   else ok (done candidate_commit)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 0:
-    Source: 'src/machine.rs', lines 9631:4-9677:5 -/
+    Source: 'src/machine.rs', lines 9644:4-9690:5 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop0
   (i : Std.U64) (lw : log_window.LogWindow)
@@ -12556,7 +12556,7 @@ def machine.try_advance_commit_and_apply_inner_loop0
     (candidate_commit, idx)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop body 2:
-    Source: 'src/machine.rs', lines 9720:8-9741:9 -/
+    Source: 'src/machine.rs', lines 9733:8-9754:9 -/
 @[rust_loop_body]
 def machine.try_advance_commit_and_apply_inner_loop1.body
   (candidate_commit : Std.U64) (state : machine.NodeState)
@@ -12591,7 +12591,7 @@ def machine.try_advance_commit_and_apply_inner_loop1.body
   else ok (done (state, pending_leave))
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]: loop 2:
-    Source: 'src/machine.rs', lines 9720:8-9741:9 -/
+    Source: 'src/machine.rs', lines 9733:8-9754:9 -/
 @[rust_loop]
 def machine.try_advance_commit_and_apply_inner_loop1
   (state : machine.NodeState) (candidate_commit : Std.U64)
@@ -12605,7 +12605,7 @@ def machine.try_advance_commit_and_apply_inner_loop1
     (state, pending_leave, scan)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply_inner]:
-    Source: 'src/machine.rs', lines 9588:0-9795:1 -/
+    Source: 'src/machine.rs', lines 9601:0-9808:1 -/
 def machine.try_advance_commit_and_apply_inner
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) (drain_applies : Bool) :
@@ -12710,7 +12710,7 @@ def machine.try_advance_commit_and_apply_inner
     else ok (state, out)
 
 /-- [unanime_kernel::machine::try_advance_commit_and_apply]:
-    Source: 'src/machine.rs', lines 9515:0-9517:1 -/
+    Source: 'src/machine.rs', lines 9528:0-9530:1 -/
 def machine.try_advance_commit_and_apply
   (state : machine.NodeState) (now : types.ClockInterval)
   (out : messages.StepEffects) :
@@ -12719,7 +12719,7 @@ def machine.try_advance_commit_and_apply
   machine.try_advance_commit_and_apply_inner state now out true
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop body 0:
-    Source: 'src/machine.rs', lines 8319:4-8351:5 -/
+    Source: 'src/machine.rs', lines 8332:4-8364:5 -/
 @[rust_loop_body]
 def machine.find_persisted_divergence_loop.body
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12910,7 +12910,7 @@ def machine.find_persisted_divergence_loop.body
   else ok (done none)
 
 /-- [unanime_kernel::machine::find_persisted_divergence]: loop 0:
-    Source: 'src/machine.rs', lines 8319:4-8351:5 -/
+    Source: 'src/machine.rs', lines 8332:4-8364:5 -/
 @[rust_loop]
 def machine.find_persisted_divergence_loop
   (i : Std.U64) (i1 : Std.U64) (i2 : Std.U128) (i3 : Std.U128) (i4 : Std.U128)
@@ -12927,7 +12927,7 @@ def machine.find_persisted_divergence_loop
     scan
 
 /-- [unanime_kernel::machine::find_persisted_divergence]:
-    Source: 'src/machine.rs', lines 8278:0-8353:1 -/
+    Source: 'src/machine.rs', lines 8291:0-8366:1 -/
 def machine.find_persisted_divergence
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (scan_limit : Std.U64) :
@@ -12943,7 +12943,7 @@ def machine.find_persisted_divergence
     pers_log.max_compacted_local_ts vol_log scan_limit scan
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop body 0:
-    Source: 'src/machine.rs', lines 8611:4-8653:5 -/
+    Source: 'src/machine.rs', lines 8624:4-8666:5 -/
 @[rust_loop_body]
 def machine.sync_persisted_log_to_wal_loop.body
   (vol_log : log_window.LogWindow) (target : Std.U64)
@@ -12977,7 +12977,7 @@ def machine.sync_persisted_log_to_wal_loop.body
   else ok (done (pers_log, now))
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]: loop 0:
-    Source: 'src/machine.rs', lines 8611:4-8653:5 -/
+    Source: 'src/machine.rs', lines 8624:4-8666:5 -/
 @[rust_loop]
 def machine.sync_persisted_log_to_wal_loop
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
@@ -12992,7 +12992,7 @@ def machine.sync_persisted_log_to_wal_loop
     (pers_log, now, idx, sync_ok)
 
 /-- [unanime_kernel::machine::sync_persisted_log_to_wal]:
-    Source: 'src/machine.rs', lines 8490:0-8669:1 -/
+    Source: 'src/machine.rs', lines 8503:0-8682:1 -/
 def machine.sync_persisted_log_to_wal
   (pers_log : log_window.LogWindow) (vol_log : log_window.LogWindow)
   (durable_index : Std.U64) (now : types.ClockInterval) :
@@ -13197,7 +13197,7 @@ def machine.flush_pending_sends_after_wal
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_wal]:
-    Source: 'src/machine.rs', lines 8819:0-8921:1 -/
+    Source: 'src/machine.rs', lines 8832:0-8934:1 -/
 def machine.handle_persist_ack_wal
   (state : machine.NodeState) (persist_id : Std.U64) (durable_index : Std.U64)
   (durable_term : Std.U64) (now : types.ClockInterval)
@@ -13434,7 +13434,7 @@ def machine.handle_persist_ack_wal
     ok (state1, out)
 
 /-- [unanime_kernel::machine::restore_departure_notices]: loop body 0:
-    Source: 'src/machine.rs', lines 9860:4-9871:5 -/
+    Source: 'src/machine.rs', lines 9873:4-9884:5 -/
 @[rust_loop_body]
 def machine.restore_departure_notices_loop.body
   (last : Std.U64) (state : machine.NodeState) (scan : Std.U64) :
@@ -13452,7 +13452,7 @@ def machine.restore_departure_notices_loop.body
   else ok (done state)
 
 /-- [unanime_kernel::machine::restore_departure_notices]: loop 0:
-    Source: 'src/machine.rs', lines 9860:4-9871:5 -/
+    Source: 'src/machine.rs', lines 9873:4-9884:5 -/
 @[rust_loop]
 def machine.restore_departure_notices_loop
   (state : machine.NodeState) (last : Std.U64) (scan : Std.U64) :
@@ -13464,7 +13464,7 @@ def machine.restore_departure_notices_loop
     (state, scan)
 
 /-- [unanime_kernel::machine::restore_departure_notices]:
-    Source: 'src/machine.rs', lines 9840:0-9872:1 -/
+    Source: 'src/machine.rs', lines 9853:0-9885:1 -/
 def machine.restore_departure_notices
   (state : machine.NodeState) : Result machine.NodeState := do
   let i ← log_window.LogWindow.last_index state.volatile.vol_log
@@ -13957,7 +13957,7 @@ def machine.flush_pending_sends_after_hardstate
      }, out1)
 
 /-- [unanime_kernel::machine::handle_persist_ack_hardstate]:
-    Source: 'src/machine.rs', lines 8187:0-8253:1 -/
+    Source: 'src/machine.rs', lines 8200:0-8266:1 -/
 def machine.handle_persist_ack_hardstate
   (state : machine.NodeState) (persist_id : Std.U64) (term : Std.U64)
   (voted_for : Std.U16) (now : types.ClockInterval)
@@ -14053,7 +14053,7 @@ def machine.queue_pending_send
   else ok state
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 0:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop0.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14076,7 +14076,7 @@ def machine.handle_persist_ack_loop0.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 0:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop0
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14089,7 +14089,7 @@ def machine.handle_persist_ack_loop0
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 1:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop1.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14112,7 +14112,7 @@ def machine.handle_persist_ack_loop1.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 1:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop1
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14125,7 +14125,7 @@ def machine.handle_persist_ack_loop1
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 2:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop2.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14148,7 +14148,7 @@ def machine.handle_persist_ack_loop2.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 2:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop2
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14161,7 +14161,7 @@ def machine.handle_persist_ack_loop2
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop body 3:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop_body]
 def machine.handle_persist_ack_loop3.body
   (cur_dedup : types.DedupRing) (start : Std.Usize) (merged : types.DedupRing)
@@ -14184,7 +14184,7 @@ def machine.handle_persist_ack_loop3.body
   else ok (done merged)
 
 /-- [unanime_kernel::machine::handle_persist_ack]: loop 3:
-    Source: 'src/machine.rs', lines 9236:20-9242:21 -/
+    Source: 'src/machine.rs', lines 9249:20-9255:21 -/
 @[rust_loop]
 def machine.handle_persist_ack_loop3
   (merged : types.DedupRing) (cur_dedup : types.DedupRing) (start : Std.Usize)
@@ -14197,7 +14197,7 @@ def machine.handle_persist_ack_loop3
     (merged, di)
 
 /-- [unanime_kernel::machine::handle_persist_ack]:
-    Source: 'src/machine.rs', lines 9146:0-9322:1 -/
+    Source: 'src/machine.rs', lines 9159:0-9335:1 -/
 def machine.handle_persist_ack
   (state : machine.NodeState) (persist_id : Std.U64)
   (kind : messages.PersistAckKind) (now : types.ClockInterval)
@@ -16469,7 +16469,7 @@ def types.NodeSet.Insts.CoreCmpPartialEqNodeSet.eq
   ok (self.bits = other.bits)
 
 /-- [unanime_kernel::machine::handle_net_append_resp]:
-    Source: 'src/machine.rs', lines 6904:0-7013:1 -/
+    Source: 'src/machine.rs', lines 6904:0-7026:1 -/
 def machine.handle_net_append_resp
   (state : machine.NodeState) («from» : Std.U16) (term : Std.U64)
   (success : Bool) (match_idx : Std.U64) (conflict_idx : Std.U64)
@@ -16504,6 +16504,11 @@ def machine.handle_net_append_resp
           then
             let i ← «from» - 1#u16
             let peer_idx ← lift (UScalar.cast .Usize i)
+            let m ←
+              log_window.LogWindow.membership_at state.volatile.vol_log
+                state.volatile.commit_index
+            let ns ← types.Membership.all_members m
+            let b2 ← types.NodeSet.contains ns «from»
             let (p, index_mut_back) ←
               Array.index_mut_usize state.volatile.peers peer_idx
             if success
@@ -16595,6 +16600,623 @@ def machine.handle_net_append_resp
                            volatile := { state.volatile with peers := a }
                        }, out)
                   else
+                    let b3 ←
+                      machine.bool_and (¬ b2) (conflict_idx = p.match_index)
+                    if b3
+                    then
+                      let b4 ←
+                        machine.bool_and (state.volatile.vol_log.anchor.index >
+                          0#u64) (state.volatile.vol_log.anchor.index <
+                          conflict_idx)
+                      if b4
+                      then
+                        let a :=
+                          index_mut_back
+                            {
+                              p
+                                with
+                                next_index :=
+                                  state.volatile.vol_log.anchor.index,
+                                inflight_msgs := 0#u16,
+                                inflight_bytes := 0#u64,
+                                last_ack_tick := now.earliest,
+                                probing := true
+                            }
+                        ok
+                          ({
+                             state
+                               with
+                               volatile := { state.volatile with peers := a }
+                           }, out)
+                      else
+                        if conflict_idx > state.volatile.vol_log.anchor.index
+                        then
+                          if conflict_idx < p.next_index
+                          then
+                            let o ←
+                              log_window.LogWindow.term_of
+                                state.volatile.vol_log conflict_idx
+                            let b5 ← machine.opt_u64_eq_val o conflict_term
+                            if b5
+                            then
+                              let next_after ←
+                                lift (core.num.U64.saturating_add conflict_idx
+                                  1#u64)
+                              if next_after < p.next_index
+                              then
+                                let a :=
+                                  index_mut_back
+                                    {
+                                      p
+                                        with
+                                        next_index := next_after,
+                                        inflight_msgs := 0#u16,
+                                        inflight_bytes := 0#u64,
+                                        last_ack_tick := now.earliest,
+                                        probing := true
+                                    }
+                                ok
+                                  ({
+                                     state
+                                       with
+                                       volatile :=
+                                         { state.volatile with peers := a }
+                                   }, out)
+                              else
+                                let a :=
+                                  index_mut_back
+                                    {
+                                      p
+                                        with
+                                        next_index := conflict_idx,
+                                        inflight_msgs := 0#u16,
+                                        inflight_bytes := 0#u64,
+                                        last_ack_tick := now.earliest,
+                                        probing := true
+                                    }
+                                ok
+                                  ({
+                                     state
+                                       with
+                                       volatile :=
+                                         { state.volatile with peers := a }
+                                   }, out)
+                            else
+                              if conflict_idx < p.next_index
+                              then
+                                let a :=
+                                  index_mut_back
+                                    {
+                                      p
+                                        with
+                                        next_index := conflict_idx,
+                                        inflight_msgs := 0#u16,
+                                        inflight_bytes := 0#u64,
+                                        last_ack_tick := now.earliest,
+                                        probing := true
+                                    }
+                                ok
+                                  ({
+                                     state
+                                       with
+                                       volatile :=
+                                         { state.volatile with peers := a }
+                                   }, out)
+                              else
+                                let i1 ←
+                                  lift (core.num.U64.saturating_sub
+                                    p.next_index 1#u64)
+                                let back ←
+                                  lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                                let a :=
+                                  index_mut_back
+                                    {
+                                      p
+                                        with
+                                        next_index := back,
+                                        inflight_msgs := 0#u16,
+                                        inflight_bytes := 0#u64,
+                                        last_ack_tick := now.earliest,
+                                        probing := true
+                                    }
+                                ok
+                                  ({
+                                     state
+                                       with
+                                       volatile :=
+                                         { state.volatile with peers := a }
+                                   }, out)
+                          else
+                            if conflict_idx < p.next_index
+                            then
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := conflict_idx,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                            else
+                              let i1 ←
+                                lift (core.num.U64.saturating_sub p.next_index
+                                  1#u64)
+                              let back ←
+                                lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := back,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                        else
+                          if conflict_idx < p.next_index
+                          then
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := conflict_idx,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                          else
+                            let i1 ←
+                              lift (core.num.U64.saturating_sub p.next_index
+                                1#u64)
+                            let back ←
+                              lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := back,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                    else
+                      if conflict_idx > state.volatile.vol_log.anchor.index
+                      then
+                        if conflict_idx < p.next_index
+                        then
+                          let o ←
+                            log_window.LogWindow.term_of state.volatile.vol_log
+                              conflict_idx
+                          let b4 ← machine.opt_u64_eq_val o conflict_term
+                          if b4
+                          then
+                            let next_after ←
+                              lift (core.num.U64.saturating_add conflict_idx
+                                1#u64)
+                            if next_after < p.next_index
+                            then
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := next_after,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                            else
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := conflict_idx,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                          else
+                            if conflict_idx < p.next_index
+                            then
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := conflict_idx,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                            else
+                              let i1 ←
+                                lift (core.num.U64.saturating_sub p.next_index
+                                  1#u64)
+                              let back ←
+                                lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := back,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                        else
+                          if conflict_idx < p.next_index
+                          then
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := conflict_idx,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                          else
+                            let i1 ←
+                              lift (core.num.U64.saturating_sub p.next_index
+                                1#u64)
+                            let back ←
+                              lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := back,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                      else
+                        if conflict_idx < p.next_index
+                        then
+                          let a :=
+                            index_mut_back
+                              {
+                                p
+                                  with
+                                  next_index := conflict_idx,
+                                  inflight_msgs := 0#u16,
+                                  inflight_bytes := 0#u64,
+                                  last_ack_tick := now.earliest,
+                                  probing := true
+                              }
+                          ok
+                            ({
+                               state
+                                 with
+                                 volatile := { state.volatile with peers := a }
+                             }, out)
+                        else
+                          let i1 ←
+                            lift (core.num.U64.saturating_sub p.next_index
+                              1#u64)
+                          let back ←
+                            lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                          let a :=
+                            index_mut_back
+                              {
+                                p
+                                  with
+                                  next_index := back,
+                                  inflight_msgs := 0#u16,
+                                  inflight_bytes := 0#u64,
+                                  last_ack_tick := now.earliest,
+                                  probing := true
+                              }
+                          ok
+                            ({
+                               state
+                                 with
+                                 volatile := { state.volatile with peers := a }
+                             }, out)
+                else
+                  let b3 ←
+                    machine.bool_and (¬ b2) (conflict_idx = p.match_index)
+                  if b3
+                  then
+                    let b4 ←
+                      machine.bool_and (state.volatile.vol_log.anchor.index >
+                        0#u64) (state.volatile.vol_log.anchor.index <
+                        conflict_idx)
+                    if b4
+                    then
+                      let a :=
+                        index_mut_back
+                          {
+                            p
+                              with
+                              next_index := state.volatile.vol_log.anchor.index,
+                              inflight_msgs := 0#u16,
+                              inflight_bytes := 0#u64,
+                              last_ack_tick := now.earliest,
+                              probing := true
+                          }
+                      ok
+                        ({
+                           state
+                             with
+                             volatile := { state.volatile with peers := a }
+                         }, out)
+                    else
+                      if conflict_idx > state.volatile.vol_log.anchor.index
+                      then
+                        if conflict_idx < p.next_index
+                        then
+                          let o ←
+                            log_window.LogWindow.term_of state.volatile.vol_log
+                              conflict_idx
+                          let b5 ← machine.opt_u64_eq_val o conflict_term
+                          if b5
+                          then
+                            let next_after ←
+                              lift (core.num.U64.saturating_add conflict_idx
+                                1#u64)
+                            if next_after < p.next_index
+                            then
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := next_after,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                            else
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := conflict_idx,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                          else
+                            if conflict_idx < p.next_index
+                            then
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := conflict_idx,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                            else
+                              let i1 ←
+                                lift (core.num.U64.saturating_sub p.next_index
+                                  1#u64)
+                              let back ←
+                                lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                              let a :=
+                                index_mut_back
+                                  {
+                                    p
+                                      with
+                                      next_index := back,
+                                      inflight_msgs := 0#u16,
+                                      inflight_bytes := 0#u64,
+                                      last_ack_tick := now.earliest,
+                                      probing := true
+                                  }
+                              ok
+                                ({
+                                   state
+                                     with
+                                     volatile :=
+                                       { state.volatile with peers := a }
+                                 }, out)
+                        else
+                          if conflict_idx < p.next_index
+                          then
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := conflict_idx,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                          else
+                            let i1 ←
+                              lift (core.num.U64.saturating_sub p.next_index
+                                1#u64)
+                            let back ←
+                              lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                            let a :=
+                              index_mut_back
+                                {
+                                  p
+                                    with
+                                    next_index := back,
+                                    inflight_msgs := 0#u16,
+                                    inflight_bytes := 0#u64,
+                                    last_ack_tick := now.earliest,
+                                    probing := true
+                                }
+                            ok
+                              ({
+                                 state
+                                   with
+                                   volatile :=
+                                     { state.volatile with peers := a }
+                               }, out)
+                      else
+                        if conflict_idx < p.next_index
+                        then
+                          let a :=
+                            index_mut_back
+                              {
+                                p
+                                  with
+                                  next_index := conflict_idx,
+                                  inflight_msgs := 0#u16,
+                                  inflight_bytes := 0#u64,
+                                  last_ack_tick := now.earliest,
+                                  probing := true
+                              }
+                          ok
+                            ({
+                               state
+                                 with
+                                 volatile := { state.volatile with peers := a }
+                             }, out)
+                        else
+                          let i1 ←
+                            lift (core.num.U64.saturating_sub p.next_index
+                              1#u64)
+                          let back ←
+                            lift (core.cmp.impls.OrdU64.max i1 1#u64)
+                          let a :=
+                            index_mut_back
+                              {
+                                p
+                                  with
+                                  next_index := back,
+                                  inflight_msgs := 0#u16,
+                                  inflight_bytes := 0#u64,
+                                  last_ack_tick := now.earliest,
+                                  probing := true
+                              }
+                          ok
+                            ({
+                               state
+                                 with
+                                 volatile := { state.volatile with peers := a }
+                             }, out)
+                  else
                     if conflict_idx > state.volatile.vol_log.anchor.index
                     then
                       if conflict_idx < p.next_index
@@ -16602,8 +17224,8 @@ def machine.handle_net_append_resp
                         let o ←
                           log_window.LogWindow.term_of state.volatile.vol_log
                             conflict_idx
-                        let b2 ← machine.opt_u64_eq_val o conflict_term
-                        if b2
+                        let b4 ← machine.opt_u64_eq_val o conflict_term
+                        if b4
                         then
                           let next_after ←
                             lift (core.num.U64.saturating_add conflict_idx
@@ -16776,181 +17398,6 @@ def machine.handle_net_append_resp
                                with
                                volatile := { state.volatile with peers := a }
                            }, out)
-                else
-                  if conflict_idx > state.volatile.vol_log.anchor.index
-                  then
-                    if conflict_idx < p.next_index
-                    then
-                      let o ←
-                        log_window.LogWindow.term_of state.volatile.vol_log
-                          conflict_idx
-                      let b2 ← machine.opt_u64_eq_val o conflict_term
-                      if b2
-                      then
-                        let next_after ←
-                          lift (core.num.U64.saturating_add conflict_idx 1#u64)
-                        if next_after < p.next_index
-                        then
-                          let a :=
-                            index_mut_back
-                              {
-                                p
-                                  with
-                                  next_index := next_after,
-                                  inflight_msgs := 0#u16,
-                                  inflight_bytes := 0#u64,
-                                  last_ack_tick := now.earliest,
-                                  probing := true
-                              }
-                          ok
-                            ({
-                               state
-                                 with
-                                 volatile := { state.volatile with peers := a }
-                             }, out)
-                        else
-                          let a :=
-                            index_mut_back
-                              {
-                                p
-                                  with
-                                  next_index := conflict_idx,
-                                  inflight_msgs := 0#u16,
-                                  inflight_bytes := 0#u64,
-                                  last_ack_tick := now.earliest,
-                                  probing := true
-                              }
-                          ok
-                            ({
-                               state
-                                 with
-                                 volatile := { state.volatile with peers := a }
-                             }, out)
-                      else
-                        if conflict_idx < p.next_index
-                        then
-                          let a :=
-                            index_mut_back
-                              {
-                                p
-                                  with
-                                  next_index := conflict_idx,
-                                  inflight_msgs := 0#u16,
-                                  inflight_bytes := 0#u64,
-                                  last_ack_tick := now.earliest,
-                                  probing := true
-                              }
-                          ok
-                            ({
-                               state
-                                 with
-                                 volatile := { state.volatile with peers := a }
-                             }, out)
-                        else
-                          let i1 ←
-                            lift (core.num.U64.saturating_sub p.next_index
-                              1#u64)
-                          let back ←
-                            lift (core.cmp.impls.OrdU64.max i1 1#u64)
-                          let a :=
-                            index_mut_back
-                              {
-                                p
-                                  with
-                                  next_index := back,
-                                  inflight_msgs := 0#u16,
-                                  inflight_bytes := 0#u64,
-                                  last_ack_tick := now.earliest,
-                                  probing := true
-                              }
-                          ok
-                            ({
-                               state
-                                 with
-                                 volatile := { state.volatile with peers := a }
-                             }, out)
-                    else
-                      if conflict_idx < p.next_index
-                      then
-                        let a :=
-                          index_mut_back
-                            {
-                              p
-                                with
-                                next_index := conflict_idx,
-                                inflight_msgs := 0#u16,
-                                inflight_bytes := 0#u64,
-                                last_ack_tick := now.earliest,
-                                probing := true
-                            }
-                        ok
-                          ({
-                             state
-                               with
-                               volatile := { state.volatile with peers := a }
-                           }, out)
-                      else
-                        let i1 ←
-                          lift (core.num.U64.saturating_sub p.next_index 1#u64)
-                        let back ← lift (core.cmp.impls.OrdU64.max i1 1#u64)
-                        let a :=
-                          index_mut_back
-                            {
-                              p
-                                with
-                                next_index := back,
-                                inflight_msgs := 0#u16,
-                                inflight_bytes := 0#u64,
-                                last_ack_tick := now.earliest,
-                                probing := true
-                            }
-                        ok
-                          ({
-                             state
-                               with
-                               volatile := { state.volatile with peers := a }
-                           }, out)
-                  else
-                    if conflict_idx < p.next_index
-                    then
-                      let a :=
-                        index_mut_back
-                          {
-                            p
-                              with
-                              next_index := conflict_idx,
-                              inflight_msgs := 0#u16,
-                              inflight_bytes := 0#u64,
-                              last_ack_tick := now.earliest,
-                              probing := true
-                          }
-                      ok
-                        ({
-                           state
-                             with
-                             volatile := { state.volatile with peers := a }
-                         }, out)
-                    else
-                      let i1 ←
-                        lift (core.num.U64.saturating_sub p.next_index 1#u64)
-                      let back ← lift (core.cmp.impls.OrdU64.max i1 1#u64)
-                      let a :=
-                        index_mut_back
-                          {
-                            p
-                              with
-                              next_index := back,
-                              inflight_msgs := 0#u16,
-                              inflight_bytes := 0#u64,
-                              last_ack_tick := now.earliest,
-                              probing := true
-                          }
-                      ok
-                        ({
-                           state
-                             with
-                             volatile := { state.volatile with peers := a }
-                         }, out)
           else ok (state, out)
 
 /-- [unanime_kernel::machine::find_pending_wal_write]: loop body 0:
@@ -20604,7 +21051,7 @@ def machine.can_fill_lost_header
       state.persisted.term
 
 /-- [unanime_kernel::machine::handle_net_recv]:
-    Source: 'src/machine.rs', lines 7550:0-8062:1 -/
+    Source: 'src/machine.rs', lines 7563:0-8075:1 -/
 def machine.handle_net_recv
   (state : machine.NodeState) («from» : Std.U16) (msg : messages.NetMsg)
   (now : types.ClockInterval) (out : messages.StepEffects) :

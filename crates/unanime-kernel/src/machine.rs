@@ -6935,6 +6935,12 @@ pub(crate) fn handle_net_append_resp(
         return;
     }
     let peer_idx = (from - 1) as usize;
+    let joining = !state
+        .volatile
+        .vol_log
+        .membership_at(state.volatile.commit_index)
+        .all_members()
+        .contains(from);
     let p = &mut state.volatile.peers[peer_idx];
     p.last_ack_tick = now.earliest;
     if success {
@@ -6988,6 +6994,13 @@ pub(crate) fn handle_net_append_resp(
             // P1-1: follower already matches at our compacted anchor; advance to anchor+1
             // instead of looping forever on InstallSnapshot(anchor)!
             conflict_idx.saturating_add(1)
+        } else if bool_and(joining, conflict_idx == p.match_index)
+            && bool_and(anchor_idx > 0, anchor_idx < conflict_idx)
+        {
+            // It has every entry so far, but its log is full. If an older change left it out, it
+            // cannot compact past that change, and only a snapshot makes room for the entry that
+            // commits the change that adds it.
+            anchor_idx
         } else if conflict_idx > anchor_idx
             && conflict_idx < p.next_index
             && opt_u64_eq_val(state.volatile.vol_log.term_of(conflict_idx), conflict_term)
