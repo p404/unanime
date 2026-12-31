@@ -1,4 +1,4 @@
-# `unanime` Protocol & Systems Specification (`0.1.5`)
+# `unanime` Protocol & Systems Specification (`0.1.6`)
 
 **Scope:** Crash- and storage-fault-tolerant, sans-IO Raft consensus library for
 Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
@@ -6,7 +6,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 
 ## 0. Implementation & Responsibility Scope
 
-| Capability | Status in `0.1.5` | Entry Point |
+| Capability | Status in `0.1.6` | Entry Point |
 | --- | --- | --- |
 | Deterministic `no_std` consensus kernel (`PersistedState` / `VolatileState`, `PersistAck` barrier) | Implemented | `unanime_kernel::step` |
 | Parallel leader forward-before-sync with strict `match_index[self]` durability gating | Implemented | `unanime_kernel::step` |
@@ -20,7 +20,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 | 2-ring WAL (`wal_prepares` + `wal_headers`), in-place recycling, CRC32C wire framing | Implemented | `TwoRingWal`, `unanime_net` |
 | Pluggable `LivenessProvider` (`NoopLiveness` and `StoreLivenessFabric` `LSU == max_lsu` guard) | Implemented | `LivenessProvider`, `StoreLivenessFabric` |
 | Safety-orthogonal fail-slow canary triggering Pre-Vote leader rotation | Implemented | `FailSlowCanary`, `Input::TriggerCanaryRotation` |
-| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.5` |
+| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.6` |
 | Event loop, durable sync barriers, snapshot payload transfer, clock bounds, peer transport/auth | Host responsibility | Application driving `UnanimeReplica` |
 | Follower local reads / multi-group manager | Not implemented | Out of scope for `0.1.x` |
 
@@ -62,8 +62,8 @@ PersistedState (durable on 5-copy SuperblockStore + 2-ring TwoRingWal):
   term:                  Term             // monotonic term
   voted_for:             NodeId           // vote in `term` (0 = none)
   log:                   LogWindow        // durable anchor + up to MAX_LOG_WINDOW (64) slots + faulty_bits: u64
-  fortified_lead:        NodeId           // reserved (0 in 0.1.5)
-  fortified_lead_epoch:  u64              // reserved (0 in 0.1.5)
+  fortified_lead:        NodeId           // reserved (0 in 0.1.6)
+  fortified_lead_epoch:  u64              // reserved (0 in 0.1.6)
   dedup:                 DedupRing        // client dedup ring at `log.anchor.index`
 
 VolatileState (reconstructed by `crash_recover`):
@@ -270,13 +270,17 @@ VolatileState (reconstructed by `crash_recover`):
     to an entry that does. That leader's log contains every entry committed before
     its election, so a different entry in the slot cannot have been committed.
     Otherwise the slot waits for a leader `AppendReq` or `InstallSnapshot`.
+  - The replica asks for its lowest damaged slot. If a peer has that entry but the replica
+    cannot prove it yet, it asks that peer for its highest damaged slot too, because the
+    proof runs through the slots above. A repaired slot counts as proof once it is durable.
+    The replica acknowledges and commits nothing past a slot that is still damaged.
   - Weaker evidence is not enough. The next slot alone may be left over from an
     overwritten log if a disk lost a write, and delayed replies from several peers can
     describe an entry that was replaced.
-  - *Limit:* if the last elected leader wrote no entry, no entry has the persisted
-    term and nothing can be proved. If too few undamaged replicas remain to elect a
-    leader, the group then stays stopped. Leaders should call `propose_noop` when they
-    are elected.
+  - *Limit:* if a damaged replica holds no entry of its persisted term, for example because
+    the last elected leader wrote none, it can prove nothing. If too few undamaged replicas
+    remain to elect a leader, the group then stays stopped. Leaders should call
+    `propose_noop` when they are elected.
 
 ### 6.2 5-Copy Redundant Superblock (`SuperblockStore`)
 
@@ -327,10 +331,15 @@ VolatileState (reconstructed by `crash_recover`):
 - **Removal notice:** A removed replica is no longer a member, so the leader keeps
   sending it the removal and that commit index on every tick, or the snapshot if the
   removal is compacted. An acknowledgement does not end this, because the replica can
-  store the entry before it knows that the entry is committed. A replica that applied
-  its removal closes its `RemovalLatch` and sends nothing. A new leader finds
-  committed removals in its log and continues. It cannot do that for a removal that
-  was compacted before it became leader. The notice ends when the id is a member again,
+  store the entry before it knows that the entry is committed. The replica can also hold an
+  older, uncommitted change that adds it again. So the leader also sends the entries after
+  the removal, one at a time, until one of them replaces that change, and raises the commit
+  index to the last entry that the replica is known to hold. The replica can have heard of a
+  commit index after the removal before. If the replica is behind the leader's snapshot and
+  that does not contain the removal, the leader asks its host for one at its applied index.
+  A replica that applied its removal closes its `RemovalLatch` and sends nothing. A new
+  leader finds committed removals in its log and continues. It cannot do that for a removal
+  that was compacted before it became leader. The notice ends when the id is a member again,
   so add an id back before you start a new replica for it.
 - **Snapshot install (`NetMsg::InstallSnapshot`):**
   1. Steps down to `Role::Follower` if `msg.term >= staged_term` (rejecting
