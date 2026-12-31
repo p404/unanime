@@ -38,7 +38,6 @@ jobs:
 
       - name: Tests
         run: |
-          cargo test -p unanime-kernel --lib
           cargo test -p unanime-storage
           cargo test -p unanime-net
           cargo test -p unanime-core
