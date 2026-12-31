@@ -827,7 +827,9 @@ fn bug3_snapshot_over_faulty_preserves_committed_suffix_and_election_cancels_sta
             _ => None,
         })
         .expect("snapshot staged");
-    // Now cand starts a real election (e.g., via TakeoverHandoff) advertising last_log_idx = 2!
+    // Entry 2 follows an entry that the snapshot replaces, so it is gone before the election.
+    assert_eq!(cand.persisted.log.last_index(), 1);
+    // Now cand starts a real election (e.g., via TakeoverHandoff) advertising last_log_idx = 1!
     let _ = step(
         &mut cand,
         Input::NetRecv {
@@ -835,13 +837,13 @@ fn bug3_snapshot_over_faulty_preserves_committed_suffix_and_election_cancels_sta
             msg: NetMsg::TakeoverHandoff {
                 term: 2,
                 target: 2,
-                last_log_idx: 2,
+                last_log_idx: 1,
             },
             now: ClockInterval::exact(22),
         },
     );
     assert_eq!(cand.volatile.role, Role::Candidate);
-    assert_eq!(cand.persisted.log.last_index(), 2);
+    assert_eq!(cand.persisted.log.get(1), Some(e1));
 
     // Late PersistAck for the cancelled snapshot arrives while Candidate!
     let fx_late = step(
@@ -857,11 +859,11 @@ fn bug3_snapshot_over_faulty_preserves_committed_suffix_and_election_cancels_sta
         "Bug 3c + Bug 13: cancelled in-flight snapshot ack MUST be ignored after election starts"
     );
     assert_eq!(
-        cand.persisted.log.last_index(),
-        2,
-        "Bug 3c: candidate log MUST NOT shrink after emitting VoteReq!"
+        cand.persisted.log.get(1),
+        Some(e1),
+        "Bug 3c: candidate log MUST NOT change after emitting VoteReq!"
     );
-    assert_eq!(cand.persisted.log.get(2), Some(e2));
+    assert_eq!(cand.persisted.log.anchor.index, 0);
 }
 
 // =============================================================================
@@ -2475,7 +2477,7 @@ fn p1_1_bug8_late_joiner_and_readded_node_stay_open_while_enter_joint_uncommitte
 
     // Part B: Live leader with committed `LeaveJoint` removing 4 at index 3 AND uncommitted
     // `EnterJoint` re-adding 4 (as voter needed for C_new quorum!) at index 4 (`leader_commit = 3`).
-    // Leader MUST cap `leader_commit` for peer 4 until `e4` commits so removed-and-readded 4
+    // Leader MUST cap `leader_commit` for peer 4 until it stored `e4` so removed-and-readded 4
     // stays open, persists `e1..=e4`, replies AppendResp(4), and commits `e4`!
     let j_remove_4 = Membership {
         voters_old: v124,
@@ -2553,9 +2555,11 @@ fn p1_1_bug8_late_joiner_and_readded_node_stay_open_while_enter_joint_uncommitte
                 if let NetMsg::AppendReq { leader_commit, .. } = msg
                     && l1.volatile.commit_index == 3
                 {
+                    let knows_e4 = l1.volatile.peers[3].match_index >= 4;
                     assert_eq!(
-                        leader_commit, 0,
-                        "P1-1(B): leader MUST cap leader_commit to 0 for re-added peer 4 until e4 commits"
+                        leader_commit,
+                        if knows_e4 { 3 } else { 0 },
+                        "P1-1(B): leader MUST cap leader_commit to 0 for re-added peer 4 until it has e4"
                     );
                 }
                 deliver_append(&mut r4_readd, 1, msg, tick);
@@ -2589,6 +2593,159 @@ fn p1_1_bug8_late_joiner_and_readded_node_stay_open_while_enter_joint_uncommitte
         "P1-1(B): re-added node 4 MUST keep RemovalLatch open after catching up to e4!"
     );
     assert_eq!(r4_readd.persisted.log.last_index(), 4);
+}
+
+/// Gives `node` a message from `from` and confirms everything that it stores. Returns the messages
+/// it sends.
+fn deliver_and_store(node: &mut NodeState, from: NodeId, msg: NetMsg, tick: u64) -> Vec<NetMsg> {
+    let now = ClockInterval::exact(tick);
+    let mut inputs = vec![Input::NetRecv { from, msg, now }];
+    let mut sent = Vec::new();
+    while let Some(input) = inputs.pop() {
+        for effect in fx_vec(&step(node, input)) {
+            let (persist_id, kind) = match effect {
+                Effect::PersistHardState {
+                    persist_id,
+                    term,
+                    voted_for,
+                } => (persist_id, PersistAckKind::HardState { term, voted_for }),
+                Effect::PersistWalEntry {
+                    persist_id, entry, ..
+                } => {
+                    let (durable_index, durable_term) = (entry.index, entry.term);
+                    let kind = PersistAckKind::Wal {
+                        durable_index,
+                        durable_term,
+                    };
+                    (persist_id, kind)
+                }
+                Effect::NetSendControl { msg, .. } | Effect::NetSendData { msg, .. } => {
+                    sent.push(msg);
+                    continue;
+                }
+                _ => continue,
+            };
+            inputs.push(Input::PersistAck {
+                persist_id,
+                kind,
+                now,
+            });
+        }
+    }
+    sent
+}
+
+fn append_after(
+    prev: Option<EntryMeta>,
+    entry: Option<EntryMeta>,
+    term: u64,
+    commit: u64,
+) -> NetMsg {
+    NetMsg::AppendReq {
+        term,
+        prev_idx: prev.map_or(0, |e| e.index),
+        prev_term: prev.map_or(0, |e| e.term),
+        prev_hash: prev.map_or(0, |e| e.entry_hash),
+        entry,
+        leader_commit: commit,
+    }
+}
+
+fn joint(old: NodeSet, new: NodeSet, learners: NodeSet) -> EntryKind {
+    EntryKind::EnterJoint(Membership {
+        voters_old: old,
+        voters_new: new,
+        learners,
+        outgoing_learners: NodeSet::EMPTY,
+    })
+}
+
+/// Replica 4 joins and hears the commit index, which covers an older change without it. Then a new
+/// leader replaces the entry that adds it. It was never removed, and the group can add it again.
+#[test]
+fn a_joining_replica_stays_open_if_a_new_leader_replaces_the_change_that_adds_it() {
+    let three = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let four = three.insert(4);
+    for before in [three, four] {
+        let e1 = make_entry(1, 1, 0, 1, 1);
+        let older = joint(before, three, NodeSet::EMPTY.insert(5));
+        let e2 = make_cfg_entry(2, 1, e1.entry_hash, older);
+        let mut without_4 = Membership::simple(three);
+        without_4.learners = NodeSet::EMPTY.insert(5);
+        let e3 = make_cfg_entry(3, 1, e2.entry_hash, EntryKind::LeaveJoint(without_4));
+        let adds_4 = joint(three, four, without_4.learners);
+        let e4 = make_cfg_entry(4, 1, e3.entry_hash, adds_4);
+        let mut node = crash_recover(
+            cfg_for(4, ClockMode::BoundedUncertainty),
+            PersistedState::bootstrap_with_learners(three, NodeSet::EMPTY.insert(4)),
+            ClockInterval::exact(20),
+        );
+        let mut prev = None;
+        for entry in [e1, e2, e3, e4] {
+            deliver_and_store(&mut node, 1, append_after(prev, Some(entry), 1, 0), 21);
+            prev = Some(entry);
+        }
+        deliver_and_store(&mut node, 1, append_after(prev, None, 1, 3), 22);
+        assert_eq!(node.persisted.log.last_index(), 4);
+
+        let other = make_cfg_entry(4, 2, e3.entry_hash, EntryKind::NoOp);
+        deliver_and_store(&mut node, 2, append_after(Some(e3), Some(other), 2, 0), 23);
+        let now = ClockInterval::exact(24);
+        let retry_jitter = 0;
+        step(&mut node, Input::Tick { now, retry_jitter });
+        assert!(!node.volatile.removal_latch, "before: {before:?}");
+
+        let again = make_cfg_entry(5, 2, other.entry_hash, adds_4);
+        let msg = append_after(Some(other), Some(again), 2, 0);
+        deliver_and_store(&mut node, 2, msg, 25);
+        deliver_and_store(&mut node, 2, append_after(Some(again), None, 2, 5), 26);
+        assert_eq!(node.volatile.commit_index, 5);
+        assert!(!node.volatile.removal_latch);
+    }
+}
+
+/// Entry 3 removes voter 1. While that can be uncommitted, voter 1 may have to lead. A later change
+/// in its log proves that entry 3 is committed, even if voter 1 did not hear so.
+#[test]
+fn a_removed_voter_does_not_campaign_once_its_log_has_a_later_change() {
+    let old = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let new = NodeSet::EMPTY.insert(3).insert(4).insert(5);
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_cfg_entry(2, 1, e1.entry_hash, joint(old, new, NodeSet::EMPTY));
+    let mut left = Membership::simple(new);
+    left.learners = NodeSet::EMPTY.insert(1);
+    let e3 = make_cfg_entry(3, 1, e2.entry_hash, EntryKind::LeaveJoint(left));
+    let later = joint(new, new.insert(6), left.learners);
+    let e4 = make_cfg_entry(4, 1, e3.entry_hash, later);
+    let campaigns = |entries: &[EntryMeta]| {
+        let mut node = crash_recover(
+            cfg_for(1, ClockMode::BoundedUncertainty),
+            PersistedState::bootstrap(old),
+            ClockInterval::exact(20),
+        );
+        let mut prev = None;
+        for &entry in entries {
+            deliver_and_store(&mut node, 3, append_after(prev, Some(entry), 1, 2), 21);
+            prev = Some(entry);
+        }
+        assert_eq!(node.persisted.log.last_index(), entries.len() as u64);
+        (22..2_000).any(|tick| {
+            let now = ClockInterval::exact(tick);
+            let retry_jitter = 0;
+            let effects = step(&mut node, Input::Tick { now, retry_jitter });
+            fx_vec(&effects).iter().any(|effect| {
+                matches!(
+                    effect,
+                    Effect::NetSendControl {
+                        msg: NetMsg::PreVoteReq { .. },
+                        ..
+                    }
+                )
+            })
+        })
+    };
+    assert!(campaigns(&[e1, e2, e3]));
+    assert!(!campaigns(&[e1, e2, e3, e4]));
 }
 
 // =============================================================================
@@ -5237,6 +5394,38 @@ fn leader_that_has_not_learned_of_end_lease_cannot_inherit_the_lease() {
     for key in [0, 1, 7] {
         assert!(!inherits(&s, key), "key {key}");
     }
+}
+
+/// A leader with a slow disk applies older entries only after the group committed newer ones. An
+/// old `EndLease` among them must not hide that its own `EndLease` committed: the planned
+/// handover waits for that.
+#[test]
+fn applying_an_older_end_lease_does_not_hide_a_newer_one() {
+    let voters = NodeSet::EMPTY.insert(1).insert(2).insert(3);
+    let old = make_cfg_entry(1, 1, 0, EntryKind::EndLease);
+    let new = make_cfg_entry(2, 8, old.entry_hash, EntryKind::EndLease);
+    let mut s = make_leader(1, voters, 8, ClockMode::BoundedUncertainty);
+    s.persisted.log.push_new(old, 11).unwrap();
+    s.volatile.vol_log.push_new(old, 11).unwrap();
+    s.volatile.vol_log.push_new(new, 12).unwrap();
+    let mut applied = Vec::new();
+    for from in [2, 3] {
+        let msg = NetMsg::AppendResp {
+            term: 8,
+            success: true,
+            match_idx: 2,
+            conflict_idx: 0,
+            conflict_term: 0,
+        };
+        let now = ClockInterval::exact(34);
+        let effects = fx_vec(&step(&mut s, Input::NetRecv { from, msg, now }));
+        applied.extend(effects.iter().filter_map(|e| match e {
+            Effect::ApplyCommitted { entry, .. } => Some(entry.index),
+            _ => None,
+        }));
+    }
+    assert_eq!((s.volatile.commit_index, applied), (2, vec![1]));
+    assert_eq!(s.volatile.end_lease_committed_term, 8);
 }
 
 /// `AppendReq` of leader 3 in `term` with `entry`, which follows `prev`.

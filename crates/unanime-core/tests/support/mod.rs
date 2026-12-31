@@ -219,6 +219,18 @@ impl Node {
                 };
                 self.replica.step_persist_ack(pid, ack, at(t));
             }
+            for (pid, anchor) in work.persist_snapshots {
+                let mut next = self.superblock.current().next_update();
+                next.snapshot_anchor = anchor;
+                self.superblock.commit_update(next).unwrap();
+                let ack = PersistAckKind::Snapshot {
+                    anchor_index: anchor.index,
+                };
+                self.replica.step_persist_ack(pid, ack, at(t));
+            }
+            if let Some(upto) = work.truncate_wal_upto {
+                self.wal.recycle_upto(upto).unwrap();
+            }
             let mut missing: Vec<u64> = work.missing_payload_fetches.iter().map(|m| m.0).collect();
             missing.dedup();
             for index in missing {

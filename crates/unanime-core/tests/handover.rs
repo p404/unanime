@@ -10,7 +10,8 @@
 mod support;
 
 use support::{Disk, Group, LEASE_TICKS, Node, at};
-use unanime_kernel::{ClockMode, NodeId, ReadAuth, Role};
+use unanime_kernel::{ClockMode, NetMsg, NodeId, ReadAuth, Role};
+use unanime_net::{DEFAULT_MAX_BODY_BYTES, WirePayload, decode_envelope};
 
 const KEY: u64 = 1;
 
@@ -236,4 +237,95 @@ fn ending_a_lease_without_a_takeover_does_not_strand_the_group() {
     group.node(1).propose_end_lease(now).unwrap();
     group.run(5_000);
     group.assert_commits_a_new_write();
+}
+
+/// The successor stores its own vote more slowly than its election timeout. It must wait for that
+/// write, and not give up and leave the group without a leader.
+#[test]
+fn takeover_survives_a_slow_write_of_the_vote() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let mut successor = group.nodes[1].take().unwrap();
+    group.node(1).request_takeover(2);
+    let now = group.now;
+    for (to, frame) in group.nodes[0].as_mut().unwrap().drain(now) {
+        if to == 2 {
+            let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
+            successor.replica.step_wire(envelope, at(now), now, 400);
+        }
+    }
+    assert_eq!(successor.replica.role(), Role::Candidate);
+    for _ in 0..60 {
+        group.run(1);
+        let _ = successor.replica.tick(at(group.now), 0, group.now);
+    }
+    assert_eq!(group.node(1).role(), Role::Leader);
+    group.nodes[1] = Some(successor);
+    group.run(3);
+    assert_eq!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+}
+
+/// The successor stored its vote, but nobody answers. It must campaign again.
+#[test]
+fn a_takeover_without_answers_is_tried_again() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let mut successor = group.nodes[1].take().unwrap();
+    group.node(1).request_takeover(2);
+    let now = group.now;
+    for (to, frame) in group.nodes[0].as_mut().unwrap().drain(now) {
+        if to == 2 {
+            let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
+            successor.replica.step_wire(envelope, at(now), now, 400);
+        }
+    }
+    assert_eq!(successor.replica.role(), Role::Candidate);
+    for _ in 0..60 {
+        group.run(1);
+        let now = group.now;
+        let _ = successor.replica.tick(at(now), 0, now);
+        drop(successor.drain(now));
+    }
+    assert_eq!(successor.replica.role(), Role::PreCandidate);
+}
+
+/// The request alone must not reach a replica that lacks committed entries.
+#[test]
+fn takeover_is_not_sent_to_a_replica_that_lacks_committed_entries() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let successor = group.nodes[1].take();
+    assert!(group.write());
+    group.run(5);
+    group.node(1).request_takeover(2);
+    let now = group.now;
+    for (to, frame) in group.nodes[0].as_mut().unwrap().drain(now) {
+        let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
+        let is_takeover = matches!(
+            envelope.payload,
+            WirePayload::Consensus {
+                msg: NetMsg::TakeoverHandoff { .. },
+                ..
+            }
+        );
+        assert!(!is_takeover, "sent to {to}");
+    }
+    group.nodes[1] = successor;
+}
+
+/// Hosts that are slow to store commit hints hold back new writes, but not a handover.
+#[test]
+fn end_lease_commits_while_the_hosts_store_no_commit_hints() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    for node in group.nodes.iter_mut().flatten() {
+        node.stores_hints = false;
+    }
+    while group.write() {
+        group.run(5);
+    }
+    let now = at(group.now);
+    let end = group.node(1).propose_end_lease(now).unwrap();
+    group.run(20);
+    assert!(
+        group.commits().iter().all(|&c| c >= end),
+        "{:?}",
+        group.states()
+    );
 }

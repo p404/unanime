@@ -2,7 +2,16 @@
 
 ## One-Sentence Claim
 
-On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and deferred-persistence slice of `crates/unanime-kernel` — verified in-place across `types.rs`, `messages.rs`, `log_window.rs`, and `machine.rs` and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs` — refines the abstract distributed `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`), proving **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1–P2 / NC1 & NC6)**, and **LeaseGuard Read Safety** for unbounded terms, log lengths, and crash/restart runs, subject only to the host contract in `host-contract.md`.
+In `v0.1.5`, the Wave 1 slice of `crates/unanime-kernel` (elections, log replication and deferred persistence with a fixed set of voters) is verified in place across `types.rs`, `messages.rs`, `log_window.rs` and `machine.rs`, and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs`. It refines the abstract `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`). The specification has **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1 and P2)** and a **LeaseGuard** rule. The claim depends on the host contract in `host-contract.md` and has the limits below.
+
+## What the Proof Does Not Say
+
+- The set of voters never changes, no slot is damaged, and nothing is compacted (`anchor.index == 0`). So one replica's log has at most 64 entries. Terms and the number of steps and restarts have no bound.
+- `theorem_spec_safety` is about the abstract logs. It does not say that hosts apply the same entries: `Effect::ApplyCommitted` has no obligation in the bridge.
+- A restart keeps everything in `PersistedState`. The proof does not model a disk that loses unsynced writes. The host contract (`H4`) requires that nothing acknowledged is lost.
+- The lease rule holds only for `ClockMode::BoundedUncertainty`. It restates the condition that `authorize_read` checks, and does not say that a read returns the newest write. `EndLease` and handovers are not covered.
+- The proof is about safety only. It does not say that a group makes progress.
+- It covers the kernel crate only: no driver, WAL, superblock, codec or transport.
 
 ## Component Boundary
 
@@ -28,34 +37,20 @@ On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and defer
 
 ---
 
-## Authoritative Verification & Clean-Room VIR AST Audit (`vir-audit.json`)
+## Receipts
 
-- **Authoritative Full-Crate Run:** `verify-k1hrxm92121qvwjc` (`runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir crates/unanime-kernel --cpu 8 --threads 8 --memory 12Gi --rlimit 20 --timeout 3300`)
-- **Outcome:** `pass` (`exit_code: 0`, `no_cheating: true`, `entire_crate: true`, **`612` verified, `0` errors**)
-- **Companion Aeneas Lean 4 Verification:** Extraction `verify-qlh0gru699hulw07` (`pass`, 3 standard axioms), zero drift `verify-l5d7zyxywcdlex79` + 6-kernel `--paranoid` replay `verify-4qpfd2k4saxljw0a` (`pass`, `leanchecker` / `leanchecker-paranoid` / `lean4lean` / `nanoda_bin` / `con-leche` / `con-ron`, `disallowed_axioms: []`)
-- **Digests & Pins:**
-  - `bundle_sha256`: `c2bddff4f9290d94e8b22b607727523c71da8867290b4ed1d5a1fe883d204448`
-  - `crate_vir_sha256`: `84abcf874e53b26c6edaff33cda977839749d8761c59ff107397f3b2314f2a55`
-  - `verus_version`: `0.2026.12.13.c2ee748` (`rustc 1.100.1`, `Z3 4.16.0`)
-  - `reflex_rlib`: `87cd2ec91c2acc8b2a7487c21513dc6640f722ccc07fb6e442669c865795f10a`
-  - `reflex_vir`: `b58bb5056e58ff104c32245849b9e5470c9c88df477409df6430fa4b65f21b9b`
+The command is `runner verifier verus --profile reflex --crate-manifest Cargo.toml --bundle-dir . --cpu 8 --threads 8 --memory 12Gi --rlimit 20 --timeout 3300`, run from this directory. This file is part of the bundle, so it cannot name its own digest. `docs/correctness-spec.md` has the run IDs, digests and counts of this version, and those of the Lean proofs.
 
-### Clean-Room VIR Audit Summary (`vir-audit.json` from `verify-k1hrxm92121qvwjc`)
+A run counts only if it is a full-crate pass with `no_cheating: true` and its `vir-audit.json` shows the following:
 
-| Audit Category | Value | Status |
-|---|---|---|
-| `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` | Clean |
-| `crate_functions` (`exec` / `proof` / `spec`) | `878` (`304` / `190` / `384`), `total_vir_functions: 1512` | Full crate |
-| `external_body_fns` | `[]` (0) | Clean |
-| `assume_or_admit_fns` | `[]` (0) | Clean |
-| `assume_spec_fns` | `[]` (0) | Clean |
-| `unsafe_fns` | `[]` (0) | Clean |
-| `exec_assume_termination_fns` | `[]` (0) | Clean |
-| `rlimit_override_fns` | `["unanime_kernel::machine::handle_net_append_entry", "unanime_kernel::machine::handle_net_append_req", "unanime_kernel::reflex_spec::lemma_persist_fwal_inv_acked", "unanime_kernel::reflex_spec::lemma_step_persist_follower_wal"]` (4) | `rlimit(60)` on two handlers and two proof lemmas, `rlimit: 20` elsewhere |
-| `uninterp_spec_fns` | `[]` (0) | Clean |
-| `reflex_glog_rollback_sites` | `[]` (0) | Clean |
-| `reflex_glog_fresh_sites` | `["unanime_kernel::reflex_bridge::impl&%0::new"]` (1) | Matches constructor 1-to-1 |
-| `reflex_io_cross_sites` | `["unanime_kernel::reflex_bridge::impl&%1::accept_wire_recv", "unanime_kernel::reflex_bridge::impl&%1::emit_wire_sends"]` (2) | Matches declared I/O wrappers 1-to-1 |
+| Audit Category | Required value |
+|---|---|
+| `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` |
+| `external_body_fns`, `assume_or_admit_fns`, `assume_spec_fns`, `unsafe_fns`, `exec_assume_termination_fns`, `uninterp_spec_fns` | `[]` |
+| `rlimit_override_fns` | `handle_net_append_entry`, `handle_net_append_req`, `lemma_persist_fwal_inv_acked`, `lemma_step_persist_follower_wal` (`rlimit(60)`, 20 elsewhere) |
+| `reflex_glog_rollback_sites` | `[]` |
+| `reflex_glog_fresh_sites` | `reflex_bridge::VerifiedKernelNode::new` |
+| `reflex_io_cross_sites` | `accept_wire_recv`, `emit_wire_sends` |
 
 ---
 
@@ -68,7 +63,7 @@ On `main` (`v0.1.4` hardening release), the Wave 1 core Raft consensus and defer
 | **3** | **Network / output boundary wrapped** | `emit_wire_sends` (requires every emitted packet is already `UnanimeBridge.recorded(...)` in `glog`) and `accept_wire_recv` are the ONLY two `IoRec::cross` call sites in the entire crate (`vir-audit.json` count = 2). No unrecorded packet can cross the wire. |
 | **4** | **Tickets (interleaving)** | Not required: single-replica sans-IO calls are strictly sequential (`H1`, no interleaved open actions across calls). Every entry point opens, certifies, records, and closes complete segments before returning (`fully_closed` + `perm() is None` at every boundary). |
 | **5** | **Permission before first record; stepwise recording** | `record_action_segment` and `record_zero_send_segment` prove `unanime_action_holds` BEFORE `open_with`, write each state field via `set_next`, emit each message via `send`, attach `UnanimeMark` durability marks (`ExposeHardState`/`ConfirmHardState`/`ExposeWal`/`ConfirmWal`), and finish via `close_done`. |
-| **6** | **Composition to distributed & crash spec** | `reflex_spec.rs::theorem_spec_safety` (all 6 safety properties over distributed traces), `reflex_bridge.rs::lemma_node_cert`, `theorem_exec_unanime` (wraps `theorem_exec_run`), `theorem_crash_unanime` (wraps `theorem_crash_run` with `!UnanimeBridge.at_close()`), and `lemma_verified_step_preserves_cnode_ok`. Zero protocol-internal assumptions in top theorems. |
+| **6** | **Composition to distributed & crash spec** | `reflex_spec.rs::theorem_spec_safety` (the 6 properties of the specification over distributed traces), `reflex_bridge.rs::lemma_node_cert`, `theorem_exec_unanime` (wraps `theorem_exec_run`), `theorem_crash_unanime` (wraps `theorem_crash_run` with `!UnanimeBridge.at_close()`), and `lemma_verified_step_preserves_cnode_ok`. The top theorems assume nothing about the protocol itself. |
 
 ### `StateMatch` Projection (`reflex_bridge.rs::view_node_state`)
 
@@ -117,14 +112,17 @@ Five edge-case/hardening findings were surfaced in `crates/unanime-kernel` while
 
 ---
 
-## Negative Controls (Phase 8 — All 5 Verified as `outcome: "violation"`)
+## Negative Controls
 
-All 5 required negative controls were executed on isolated mutant copies of `v0.1.4` via `runner verifier verus --profile reflex --expect violation --crate-manifest Cargo.toml --cpu 16 --threads 16 --memory 12Gi --rlimit 20`. Every single mutant compiled cleanly, produced `report.schema_ok: true` and `no_cheating: true`, and failed with `outcome: "violation"` (zero `spec_error`, zero `incomplete`).
+Each control changes one thing in a copy of the kernel and runs with `--expect violation`. It must compile, keep `no_cheating: true`, and fail at the named obligation. `docs/correctness-spec.md` has the run IDs.
 
-| # | Control | Mutation | Run ID | Outcome | Errors / Verified | Elapsed | Caught Obligation / Diagnostic |
-|---|---|---|---|---|---|---|---|
-| **NC1** | **Non-vacuity** | Insert `assert(false);` in `theorem_crash_unanime`, `theorem_exec_unanime`, and an inhabited `theorem_spec_safety` witness (`n = 1`, `trace = [unanime_dinit(cfg)]`) | `verify-4iuf8m6d1gb1w4t2` | `violation` (`as_expected: true`) | `3` / `596` | `47.5s` | All 3 top theorems have consistent, inhabited premises (`error: assertion failed` × 3) |
-| **NC2** | **Rule P1 (`etcd#551`)** | Set `unsynced_vote = true` in `machine.rs::start_real_election` (emit `VoteReq` directly onto wire before `PersistHardState`) | `verify-8e69l2kzjs6oapw7` | `violation` (`as_expected: true`) | `1` / `597` | `25.0s` | Rule P1 barrier caught (`error: invariant not satisfied before loop`) |
-| **NC3** | **Rule P2 (`etcd#12257`)** | Advance `state.volatile.peers[self_id - 1].match_index = new_idx` inside `machine.rs::handle_propose` before `PersistLeaderWal` | `verify-vmd6peehqgpigyys` | `violation` (`as_expected: true`) | `1` / `597` | `24.6s` | Rule P2 self-match barrier caught (`error: invariant not satisfied before loop`) |
-| **NC4** | **Unrecorded / mutated wire send (Obligations 2 & 3)** | Push a forged packet (`AppendReject { term: 999999 }`) onto `self.sent.borrow_mut().cross(...)` inside `reflex_bridge.rs::emit_wire_sends` | `verify-ik5hkjreoyuztiux` | `violation` (`as_expected: true`) | `1` / `597` | `48.4s` | IOMatch (`sends_recorded` / `sent_gains`) caught unrecorded wire emission (`error: assertion failed`) |
-| **NC5** | **Weakened promotion guard (Obligation 5)** | Set `unsynced = true` in `machine.rs::handle_net_vote_resp` (bypass `persisted.term == staged_term` before `become_leader`) | `verify-btoy0t6bvkhy4upk` | `violation` (`as_expected: true`) | `1` / `597` | `28.4s` | Guard violation caught (`error: postcondition not satisfied`) |
+| # | Control | Mutation | Obligation that fails |
+|---|---|---|---|
+| **NC1** | **Non-vacuity** | Insert `assert(false);` in `theorem_crash_unanime`, `theorem_exec_unanime`, and an inhabited `theorem_spec_safety` witness (`1 <= n <= 7`, `trace = [unanime_dinit(cfg)]`) | The premises of all 3 top theorems are consistent (`assertion failed` × 3). The witness trace has only the initial state. |
+| **NC2** | **Rule P1 (`etcd#551`)** | Set `unsynced_vote = true` in `machine.rs::start_real_election` (send `VoteReq` before `PersistHardState`) | Rule P1 barrier (`invariant not satisfied before loop`) |
+| **NC3** | **Rule P2 (`etcd#12257`)** | Advance `match_index[self]` inside `machine.rs::handle_propose` before `PersistLeaderWal` | Rule P2 barrier (`invariant not satisfied before loop`) |
+| **NC4** | **Unrecorded send (Obligations 2 & 3)** | Push a forged packet onto `self.sent` inside `reflex_bridge.rs::emit_wire_sends` | IOMatch (`assertion failed`) |
+| **NC5** | **Weakened promotion guard (Obligation 5)** | Set `unsynced = true` in `machine.rs::handle_net_vote_resp` (skip `persisted.term == staged_term` before `become_leader`) | Guard of the promotion (`postcondition not satisfied`) |
+| **NC6** | **Replaced entries (`begin_wal_write`)** | Keep the replaced entries in `persisted.log` when the host takes the write | Contract of `begin_wal_write` (`postcondition not satisfied`) |
+
+Known gap: a kernel that also applies durable entries that are not committed still passes, because applies have no obligation. Tests cover that.

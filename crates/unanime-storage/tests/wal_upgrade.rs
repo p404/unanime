@@ -199,6 +199,32 @@ fn bytes_behind_an_empty_legacy_frame_do_not_change_it() {
     assert_eq!(header(&snapshot(&wal).1, 6), header(&snapshot(&clean).1, 6));
 }
 
+/// 0.1.1 marked damaged slots without a write stamp. Such a mark can be older than the entries
+/// above it, so its term must not make them look replaced.
+#[test]
+fn a_damage_mark_from_0_1_1_does_not_hide_newer_entries() {
+    let mark = WalHeaderSlot {
+        index: 5,
+        term: 9,
+        entry_hash: 0,
+        parent_hash: 0,
+        prepare_offset: 0,
+        prepare_len: 0,
+        payload_crc32c: 0,
+        segment_gen: 1,
+        flags: 2,
+    };
+    // The entries 5 and 6 of term 2 replaced the marked one, but their header writes were lost.
+    let mut headers = HEADERS.to_vec();
+    headers[4 * HEADER_SLOT_SIZE..5 * HEADER_SLOT_SIZE].copy_from_slice(&mark.encode());
+    headers[5 * HEADER_SLOT_SIZE..6 * HEADER_SLOT_SIZE].fill(0);
+    let report = reopen(PREPARES, &headers)
+        .recover(anchor(), 4, 1_000)
+        .unwrap();
+    assert_eq!(report.log.last_index(), 6);
+    assert_eq!(report.faulty_indices, vec![5, 6]);
+}
+
 #[test]
 fn truncating_legacy_entries_erases_only_those_entries() {
     let mut wal = reopen(PREPARES, HEADERS);

@@ -1835,6 +1835,18 @@ fn flush_pending_sends_after_wal(
     }
 }
 
+/// Forgets a WAL write that the host will not confirm, or whose confirmation no longer counts.
+/// The reply that waited for it would otherwise hold its place until the next term.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+))]
+pub fn forget_wal_write(state: &mut NodeState, persist_id: PersistId) {
+    drop_pending_sends_exact(state, persist_id);
+}
+
 /// Frees `pending_sends` slots for stale WAL acks so slots never leak (in-place).
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
@@ -2646,7 +2658,9 @@ fn flush_pending_wal_writes(state: &mut NodeState, out: &mut StepEffects) {
 /// When `peer` is an incoming or re-added member present in uncommitted `vol_log.latest_membership()`
 /// yet absent from committed `vol_log.membership_at(commit_index)`, advertise `0` until the
 /// configuration entry adding `peer` commits so `peer` never trips `RemovalLatch` on an older
-/// committed `LeaveJoint` while catching up to its own uncommitted `EnterJoint`.
+/// committed `LeaveJoint` while catching up to its own uncommitted `EnterJoint`. Once `peer` has
+/// stored that entry it needs the commit index: without it, it cannot compact, and a full log
+/// could keep it from storing the entry that commits the change.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     r =>
     requires state.volatile.vol_log.spec_wf(),
@@ -2660,12 +2674,17 @@ fn leader_commit_for_peer(state: &NodeState, peer: NodeId) -> LogIndex {
     if commit_i == 0 {
         return 0;
     }
-    let committed_cfg = state.volatile.vol_log.membership_at(commit_i);
-    if committed_cfg.all_members().contains(peer) {
-        commit_i
-    } else {
-        0
+    let log = &state.volatile.vol_log;
+    if log.membership_at(commit_i).all_members().contains(peer) {
+        return commit_i;
     }
+    if NodeSet::valid_id(peer)
+        && log.latest_membership().all_members().contains(peer)
+        && state.volatile.peers[(peer - 1) as usize].match_index >= log.last_conf_change_index()
+    {
+        return commit_i;
+    }
+    0
 }
 
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
@@ -2828,6 +2847,33 @@ fn become_follower(state: &mut NodeState, new_term: Term, leader: NodeId, now: u
     reset_election_deadline(state, now, 0);
 }
 
+/// Whether this replica may start an election. A voter that the last config entry removes can
+/// still lead until that entry is committed: the voters that stay may lack it, and a replica that
+/// has it refuses to vote for them (Raft dissertation, section 4.2.2).
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    r =>
+    requires
+        state.persisted.log.spec_wf(),
+    ensures
+        state.persisted.log.spec_wave1_clean() ==>
+            r == state.persisted.log.spec_anchor().membership.spec_all_voters().spec_contains(state.cfg.self_id),
+))]
+fn may_lead(state: &NodeState) -> bool {
+    let log = &state.persisted.log;
+    // A leader proposes a change only when the one before it is committed.
+    let before_last = log.last_conf_change_index().saturating_sub(1);
+    let commit_index = state.volatile.commit_index;
+    let committed = log.membership_at(if commit_index > before_last {
+        commit_index
+    } else {
+        before_last
+    });
+    log.latest_membership()
+        .all_voters()
+        .contains(state.cfg.self_id)
+        || committed.all_voters().contains(state.cfg.self_id)
+}
+
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
         old(state).persisted.log.spec_wf(),
@@ -2858,7 +2904,7 @@ fn start_pre_vote(
         return;
     }
     let membership = state.persisted.log.latest_membership();
-    if !membership.all_voters().contains(state.cfg.self_id) {
+    if !may_lead(state) {
         return;
     }
     let base = if state.volatile.pre_vote_base_term > state.volatile.staged_term {
@@ -2970,9 +3016,7 @@ pub(crate) fn start_real_election(
     out: &mut StepEffects,
 ) {
     let membership = state.persisted.log.latest_membership();
-    if !membership.all_voters().contains(state.cfg.self_id)
-        || target_term <= state.volatile.staged_term
-    {
+    if !may_lead(state) || target_term <= state.volatile.staged_term {
         return;
     }
     // D-3: Drop unpersisted vol_log suffix (e.g., staged LeaveJoint) and clear stale
@@ -3871,19 +3915,22 @@ pub(crate) fn handle_tick(
                             },
                         });
                     } else if next_i <= anchor_i && anchor_i > 0 {
-                        if state
-                            .volatile
-                            .vol_log
-                            .anchor
-                            .membership
-                            .all_members()
-                            .contains(id)
-                        {
+                        let mut anchor = state.volatile.vol_log.anchor;
+                        // An entry after the snapshot can add this voter, and may need its vote to
+                        // commit. The voter would take a snapshot without it for its own removal,
+                        // so name it there as a learner.
+                        if bool_and(
+                            membership.all_voters().contains(id),
+                            !anchor.membership.all_members().contains(id),
+                        ) {
+                            anchor.membership.learners = anchor.membership.learners.insert(id);
+                        }
+                        if anchor.membership.all_members().contains(id) {
                             out.push(Effect::NetSendData {
                                 to: id,
                                 msg: NetMsg::InstallSnapshot {
                                     term: state.volatile.staged_term,
-                                    anchor: state.volatile.vol_log.anchor,
+                                    anchor,
                                 },
                             });
                         }
@@ -3996,10 +4043,18 @@ pub(crate) fn handle_tick(
                 };
                 broadcast_to_voters(state, membership, true, req, out);
             }
+            // A candidate asks for votes once its own vote is on disk. Giving up before that would
+            // leave a higher term behind, which deposes the leader for nothing.
+            let vote_not_stored = bool_and(
+                state.volatile.role == Role::Candidate,
+                state.persisted.term < state.volatile.staged_term,
+            );
             if now.earliest >= state.volatile.election_deadline_tick {
                 state.volatile.election_attempt = state.volatile.election_attempt.saturating_add(1);
                 reset_election_deadline(state, now.earliest, retry_jitter);
-                start_pre_vote(state, now.earliest, false, out);
+                if !vote_not_stored {
+                    start_pre_vote(state, now.earliest, false, out);
+                }
             }
         }
         Role::RecoveringHead => {
@@ -4517,7 +4572,9 @@ fn handle_takeover_handoff_request(state: &mut NodeState, target: NodeId, out: &
     }
     let peer = state.volatile.peers[(target - 1) as usize];
     let commit_index = state.volatile.commit_index;
-    if peer.match_index < commit_index {
+    // A target that has yet to store the change that adds it must not learn the commit index. It
+    // can follow the removal of an older replica with the same id, and would take it for its own.
+    if peer.match_index < commit_index || leader_commit_for_peer(state, target) != commit_index {
         return;
     }
     // The target must know that an `EndLease` committed before it campaigns. Otherwise it waits
@@ -6546,6 +6603,10 @@ pub(crate) fn handle_net_append_req(
     if leader_commit > state.volatile.known_leader_commit {
         state.volatile.known_leader_commit = leader_commit;
     }
+    let leader_commit = state
+        .volatile
+        .vol_log
+        .commit_limit_for(state.cfg.self_id, leader_commit);
     #[cfg(verus_keep_ghost)]
     vstd::prelude::proof! {
         let became_f = term_changed || old(state).volatile.role != Role::Follower;
@@ -7519,13 +7580,11 @@ pub(crate) fn handle_net_recv(
             let my_term = state.persisted.log.last_term();
             let my_idx = state.persisted.log.last_index();
             let cand_ok = log_at_least_as_up_to_date(last_log_term, last_log_idx, my_term, my_idx);
-            let membership = state.persisted.log.latest_membership();
             // Bug 9: Only advertise `log_more_up_to_date` (which causes the candidate to yield)
-            // if this replica may start an election itself (no damaged slot AND is a voter)!
+            // if this replica may start an election itself (no damaged slot AND may lead)!
             let can_lead = bool_and(
                 !state.volatile.removal_latch && state.volatile.role != Role::RecoveringHead,
-                !state.persisted.log.has_any_faulty()
-                    && membership.all_voters().contains(state.cfg.self_id),
+                !state.persisted.log.has_any_faulty() && may_lead(state),
             );
             let log_more_up_to_date = bool_and(!cand_ok, can_lead);
             let fresh_term = term > state.volatile.staged_term
@@ -7799,6 +7858,16 @@ pub(crate) fn handle_net_recv(
             // can change before the snapshot is durable, so check them now.
             state.persisted.log.distrust_behind_lost_slots(term);
             state.volatile.vol_log.distrust_behind_lost_slots(term);
+            // The host cuts what these drop before it stores the snapshot. A crash between the two
+            // would leave entries on disk that look damaged.
+            if anchor.index > state.volatile.commit_index {
+                state.persisted.log.drop_tail_that_conflicts_with(&anchor);
+                state
+                    .volatile
+                    .vol_log
+                    .drop_tail_that_conflicts_with(&anchor);
+                prune_pending_wal_writes(state);
+            }
             state.volatile.staged_snapshot_id = persist_id;
             state.volatile.staged_snapshot_anchor = anchor;
             state.volatile.staged_snapshot_from = from;
@@ -9976,7 +10045,10 @@ fn drain_committed_applies(state: &mut NodeState, out: &mut StepEffects) {
             }
             match entry.kind {
                 EntryKind::EndLease => {
-                    state.volatile.end_lease_committed_term = entry.term;
+                    // The commit scan can have seen a newer one, and a handover waits for it.
+                    if entry.term > state.volatile.end_lease_committed_term {
+                        state.volatile.end_lease_committed_term = entry.term;
+                    }
                 }
                 EntryKind::Data
                 | EntryKind::NoOp

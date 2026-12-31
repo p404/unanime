@@ -88,6 +88,10 @@ To replace replica 3 with replica 4, add 4 as a learner and let it catch up.
 If the leader has compacted its log, the snapshot must include 4 before
 promotion. Include 3 in the target learners when you demote it.
 
+Start replica 4 with `PersistedState::bootstrap_with_learners`: the voters of the
+group, and 4 as a learner. Without its own ID it takes itself for a removed
+replica and does nothing.
+
 While both configurations are active, a quorum needs a majority of the old
 voters `{1, 2, 3}` and a majority of the new voters `{1, 2, 4}`.
 

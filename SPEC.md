@@ -1,4 +1,4 @@
-# `unanime` Protocol & Systems Specification (`0.1.2`)
+# `unanime` Protocol & Systems Specification (`0.1.5`)
 
 **Scope:** Crash- and storage-fault-tolerant, sans-IO Raft consensus library for
 Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
@@ -6,7 +6,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 
 ## 0. Implementation & Responsibility Scope
 
-| Capability | Status in `0.1.2` | Entry Point |
+| Capability | Status in `0.1.5` | Entry Point |
 | --- | --- | --- |
 | Deterministic `no_std` consensus kernel (`PersistedState` / `VolatileState`, `PersistAck` barrier) | Implemented | `unanime_kernel::step` |
 | Parallel leader forward-before-sync with strict `match_index[self]` durability gating | Implemented | `unanime_kernel::step` |
@@ -20,7 +20,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 | 2-ring WAL (`wal_prepares` + `wal_headers`), in-place recycling, CRC32C wire framing | Implemented | `TwoRingWal`, `unanime_net` |
 | Pluggable `LivenessProvider` (`NoopLiveness` and `StoreLivenessFabric` `LSU == max_lsu` guard) | Implemented | `LivenessProvider`, `StoreLivenessFabric` |
 | Safety-orthogonal fail-slow canary triggering Pre-Vote leader rotation | Implemented | `FailSlowCanary`, `Input::TriggerCanaryRotation` |
-| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.2` |
+| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.5` |
 | Event loop, durable sync barriers, snapshot payload transfer, clock bounds, peer transport/auth | Host responsibility | Application driving `UnanimeReplica` |
 | Follower local reads / multi-group manager | Not implemented | Out of scope for `0.1.x` |
 
@@ -62,8 +62,8 @@ PersistedState (durable on 5-copy SuperblockStore + 2-ring TwoRingWal):
   term:                  Term             // monotonic term
   voted_for:             NodeId           // vote in `term` (0 = none)
   log:                   LogWindow        // durable anchor + up to MAX_LOG_WINDOW (64) slots + faulty_bits: u64
-  fortified_lead:        NodeId           // reserved (0 in 0.1.2)
-  fortified_lead_epoch:  u64              // reserved (0 in 0.1.2)
+  fortified_lead:        NodeId           // reserved (0 in 0.1.5)
+  fortified_lead_epoch:  u64              // reserved (0 in 0.1.5)
   dedup:                 DedupRing        // client dedup ring at `log.anchor.index`
 
 VolatileState (reconstructed by `crash_recover`):
@@ -112,7 +112,15 @@ VolatileState (reconstructed by `crash_recover`):
 6. **Replacing writes:** Before the host starts a WAL write that replaces older
    entries, `begin_wal_write` removes those entries from `persisted.log`.
    `UnanimeReplica::take_ready` calls it. The host runs WAL writes in the order it
-   took them, but it may give the replica other input before it acknowledges them.
+   took them, but it may give the replica other input before it acknowledges them. An
+   acknowledgement does not count while a later taken write removes or replaces the
+   entry again. A second write of an entry that the host still has to store does not
+   truncate the entries after it.
+7. **Applies and received snapshots:** Once the host has taken a snapshot from
+   `ReadyWork::persist_snapshots`, `take_ready` returns no entry up to its index.
+8. **Failed writes:** `take_ready` hands out hard states and snapshots only once. If one
+   cannot be stored, the host tries again or restarts the replica from its disk. The
+   rules for a full WAL are in the documentation of `ReadyWork`.
 
 ---
 
@@ -297,6 +305,16 @@ VolatileState (reconstructed by `crash_recover`):
   Direct `Voter -> None` removal is rejected (`ProposeError::InvalidMembership`),
   and on a compacted leader (`anchor.index > 0`), adding a brand-new voter
   requires adding it as a learner and refreshing the snapshot anchor first.
+- **Starting a joining replica:** Its initial membership must name it as a learner. A
+  replica that its own membership does not name takes itself for a removed one.
+- **Joining voters:** If a later entry adds a voter that the leader's snapshot does not
+  name, the leader names it as a learner in the snapshot that it sends. The leader tells
+  a joining voter the commit index once the voter has stored the entry that adds it. Until
+  that entry commits, the voter does not follow the commit index past an older change
+  that left it out. It would take itself for removed if a new leader replaced the entry.
+- **Leaving voters:** A voter that the last entry removes can still campaign and lead
+  until that entry commits. It does not count its own vote or its own copy. A later change
+  in its log proves that the entry has committed.
 - **Config admission guard (`handle_propose_reconfig`):** requires
   `role == Leader`, `term(commit_index) == staged_term`, no prior uncommitted
   config change, and `current_lsu >= max_lsu` when `LivenessProvider::ENABLED`.
@@ -318,10 +336,11 @@ VolatileState (reconstructed by `crash_recover`):
      departed replica can close its sticky `RemovalLatch`.
   2. Preserves local entries strictly above `snap.index` iff
      `LogWindow::snapshot_compatible_with_suffix` holds; otherwise discards the
-     incompatible tail and surfaces `ReadyWork::truncate_wal_suffix_above` in
-     `unanime-core`.
+     incompatible tail when the snapshot arrives, and surfaces
+     `ReadyWork::truncate_wal_suffix_above` with the snapshot in `unanime-core`.
   3. Ordering: host persists `HardState` before (or atomically with) the
-     snapshot anchor in `SuperblockStore`, restores application state, confirms
+     snapshot anchor in `SuperblockStore`, truncates the WAL suffix before it stores
+     the anchor, restores application state, confirms
      `PersistAckKind::Snapshot`, and recycles WAL `idx <= snap.index`.
   4. Hash-chain continuity: entry `snap.index + 1` must satisfy
      `parent_hash == snap.entry_hash`.

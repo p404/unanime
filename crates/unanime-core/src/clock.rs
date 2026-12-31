@@ -41,8 +41,10 @@ impl ClockSource for MonotonicClock {
     }
 
     fn now(&self) -> ClockInterval {
+        // Never 0. Every reading is shifted by the same amount: a clock that stands still in its
+        // first millisecond would make a lease from that time last too long.
         let ms = self.origin.elapsed().as_millis() as u64;
-        ClockInterval::exact(ms.max(1))
+        ClockInterval::exact(ms.saturating_add(1))
     }
 }
 

@@ -4614,7 +4614,8 @@ fn snapshot_incompatible_suffix_and_ctrl_nack_emit_truncate_wal_suffix_above() {
     assert_eq!(rec_after_nack.log.last_index(), 1);
 
     // Part B: InstallSnapshot discarding an incompatible suffix emits
-    // `truncate_wal_suffix_above = Some(anchor.index)`.
+    // `truncate_wal_suffix_above = Some(anchor.index)` together with the snapshot, so that no crash
+    // can leave the suffix on disk behind the stored snapshot.
     let mut wal2 = TwoRingWal::new(
         FaultyMemDevice::new(64 * 1024),
         FaultyMemDevice::new(16 * HEADER_SLOT_SIZE),
@@ -4679,15 +4680,15 @@ fn snapshot_incompatible_suffix_and_ctrl_nack_emit_truncate_wal_suffix_above() {
         );
     }
     assert_eq!(w1.persist_snapshots.len(), 1);
-    let (snap_pid, _) = w1.persist_snapshots[0];
-    replica2.step_persist_ack(snap_pid, PersistAckKind::Snapshot { anchor_index: 1 }, now);
-    let w2 = replica2.take_ready();
     assert_eq!(
-        w2.truncate_wal_suffix_above,
+        w1.truncate_wal_suffix_above,
         Some(1),
         "InstallSnapshot discarding incompatible suffix MUST emit truncate_wal_suffix_above = Some(1)"
     );
     wal2.truncate_suffix_above(1).unwrap();
+    let (snap_pid, _) = w1.persist_snapshots[0];
+    replica2.step_persist_ack(snap_pid, PersistAckKind::Snapshot { anchor_index: 1 }, now);
+    assert_eq!(replica2.take_ready().truncate_wal_suffix_above, None);
     wal2.recycle_upto(1).unwrap();
     let rec2_after = wal2.recover(snap_anchor, 8, now.earliest).unwrap();
     assert!(rec2_after.faulty_indices.is_empty());
@@ -5176,4 +5177,15 @@ fn dst_snapshot_ack_prunes_superseded_pre_snapshot_applies() {
         "superseded pre-snapshot applies must never leak after PersistAckKind::Snapshot"
     );
     assert_eq!(r.applied_index(), 2);
+}
+
+/// The first reading is 1, and later ones must not lose that millisecond again.
+#[test]
+fn monotonic_clock_does_not_stand_still_at_the_start() {
+    use unanime_core::{ClockSource, MonotonicClock};
+    let clock = MonotonicClock::new();
+    let start = std::time::Instant::now();
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let passed = start.elapsed().as_millis() as u64;
+    assert!(clock.now().earliest > passed);
 }

@@ -2005,7 +2005,9 @@ struct Evidence {
 impl Evidence {
     fn add_header(&mut self, record: &HeaderRecord) {
         let h = &record.slot;
-        if h.flags & FLAG_TRUNCATED == 0 {
+        if record.stamp.sequence == 0 && h.flags & FLAG_FAULTY_INVALID != 0 {
+            // A damage mark of 0.1.1. It does not show whether the entries above it are newer.
+        } else if h.flags & FLAG_TRUNCATED == 0 {
             self.add(h.index, h.term, record.stamp, record.conflict);
         } else if record.stamp.sequence != 0 {
             self.cuts.push((h.index, record.stamp));

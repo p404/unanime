@@ -891,6 +891,26 @@ impl LogWindow {
         false
     }
 
+    /// Drops the entries after `anchor.index` if this log has another entry there. The snapshot is
+    /// committed, so they can never commit. A log with a lost slot keeps everything: the entry at
+    /// `anchor.index` can be left over from before a lost write, and those after it can be good.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires old(self).spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            old(self).spec_faulty_bits() == 0u64 ==> final(self).spec_faulty_bits() == 0u64,
+            old(self).spec_wave1_clean() ==> final(self).spec_wave1_clean(),
+    ))]
+    pub(crate) fn drop_tail_that_conflicts_with(&mut self, anchor: &SnapshotAnchor) {
+        if !self.has_any_faulty()
+            && self.get(anchor.index).is_some()
+            && !self.snapshot_compatible_with_suffix(anchor)
+        {
+            self.truncate_tail_to(anchor.index);
+        }
+    }
+
     /// Forgets the known entries behind a slot whose header was lost, except those that are
     /// certainly in the log of the leader of `term`.
     ///
@@ -1665,6 +1685,60 @@ impl LogWindow {
             i += 1;
         }
         false
+    }
+
+    /// How far a replica with this log may follow `leader_commit`. If the last change adds it, but an
+    /// older one leaves it out, it stops before the older one until the last one is committed too.
+    /// Otherwise it would take itself for removed if a new leader replaces the last change.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_wave1_clean() ==> r == leader_commit,
+    ))]
+    pub(crate) fn commit_limit_for(
+        &self,
+        self_id: crate::types::NodeId,
+        leader_commit: LogIndex,
+    ) -> LogIndex {
+        if !self.latest_membership().all_members().contains(self_id) {
+            return leader_commit;
+        }
+        let mut left_out_at = 0;
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+                self.spec_wave1_clean() ==> left_out_at == 0,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let e = self.entries[i];
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                if self.spec_wave1_clean() {
+                    assert(e == self.spec_entries()[i as int]);
+                }
+            }
+            if e.index <= leader_commit {
+                match e.kind {
+                    EntryKind::EnterJoint(m) | EntryKind::LeaveJoint(m) => {
+                        if m.all_members().contains(self_id) {
+                            left_out_at = 0;
+                        } else if left_out_at == 0 {
+                            left_out_at = e.index;
+                        }
+                    }
+                    EntryKind::Data | EntryKind::NoOp | EntryKind::EndLease => {}
+                }
+            }
+            i += 1;
+        }
+        if left_out_at == 0 {
+            leader_commit
+        } else {
+            left_out_at.saturating_sub(1)
+        }
     }
 
     /// Highest index of any config entry in the log (`anchor.index` if none in window).

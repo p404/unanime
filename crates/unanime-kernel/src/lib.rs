@@ -23,8 +23,8 @@ pub use log_window::{AppendOutcome, LogWindow};
 pub use machine::{
     CtrlQueryState, NodeState, PeerProgress, PendingSend, PendingWalWrite, PersistedState,
     VolatileState, authorize_read, begin_wal_write, build_local_snapshot_anchor,
-    compaction_needed_for_members, crash_recover, failover_rank, log_at_least_as_up_to_date,
-    next_owned_term, start_pre_vote_canary, step,
+    compaction_needed_for_members, crash_recover, failover_rank, forget_wal_write,
+    log_at_least_as_up_to_date, next_owned_term, start_pre_vote_canary, step,
 };
 #[cfg(feature = "trace")]
 pub use messages::TraceRecord;
