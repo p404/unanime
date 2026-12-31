@@ -310,6 +310,195 @@ fn takeover_is_not_sent_to_a_replica_that_lacks_committed_entries() {
     group.nodes[1] = successor;
 }
 
+/// A new leader knows nothing about a replica that has not answered in this term, so it does not
+/// ask that replica to take over before the first answer.
+#[test]
+fn takeover_is_not_sent_before_the_target_has_answered_in_this_term() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let absent = group.nodes[1].take();
+    group.node(1).request_takeover(3);
+    group.run(20);
+    assert_eq!(group.node(3).role(), Role::Leader, "{:?}", group.states());
+    group.nodes[1] = absent;
+    group.node(3).request_takeover(2);
+    let now = group.now;
+    for (to, frame) in group.nodes[2].as_mut().unwrap().drain(now) {
+        let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
+        let is_takeover = matches!(
+            envelope.payload,
+            WirePayload::Consensus {
+                msg: NetMsg::TakeoverHandoff { .. },
+                ..
+            }
+        );
+        assert!(!is_takeover, "sent to {to}");
+    }
+    // One answer from node 2 is enough.
+    group.run(2);
+    group.node(3).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+}
+
+/// A target with a longer log from an older term must not be asked to take over. It would depose
+/// the healthy leader with a forced vote and then lose the election, because the other voters
+/// hold newer entries.
+#[test]
+fn takeover_is_not_sent_to_a_target_with_an_older_log() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let committed = group.node(1).commit_index();
+    // Node 2 leads for a moment and stores entries that nobody else stores.
+    group.node(1).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(2).role(), Role::Leader);
+    let one = group.nodes[0].take();
+    let three = group.nodes[2].take();
+    for _ in 0..3 {
+        assert!(group.write());
+    }
+    group.run(3);
+    let two = group.nodes[1].take();
+    // Nodes 1 and 3 elect node 3. It still waits for the lease of node 1.
+    group.nodes[0] = one;
+    group.nodes[2] = three;
+    group.run(60);
+    if group.node(3).role() != Role::Leader {
+        group.leader().unwrap().replica.request_takeover(3);
+        group.run(5);
+    }
+    assert_eq!(group.node(3).role(), Role::Leader, "{:?}", group.states());
+    // Node 2 is back. It holds the committed prefix and, above it, its own older entries.
+    group.nodes[1] = two;
+    group.run(2);
+    let older = group.node(2).kernel_state().persisted.log.last_index();
+    assert!(older > committed, "node 2 no longer has extra entries");
+    assert!(
+        group.node(2).kernel_state().persisted.log.last_term() < group.node(3).term(),
+        "the extra entries of node 2 are not from an older term"
+    );
+    // The leader has one entry that node 2 has not stored. It cannot commit it yet.
+    assert!(group.write());
+    assert_eq!(
+        group.node(3).commit_index(),
+        committed,
+        "the leader no longer waits for the lease of node 1"
+    );
+    group.node(3).request_takeover(2);
+    let mut deposed = false;
+    for _ in 0..20 {
+        group.run(1);
+        if group.node(3).role() != Role::Leader {
+            deposed = true;
+        }
+    }
+    assert!(
+        !deposed,
+        "the healthy leader was deposed: {:?}",
+        group.states()
+    );
+    // Once node 2 holds every entry, the same request does the handover.
+    group.node(3).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+}
+
+/// On its own, `request_takeover` is a single attempt. While the leader has entries that the
+/// target has not stored, nothing happens, and the leader does not ask again later.
+#[test]
+fn a_takeover_request_on_its_own_is_a_single_attempt() {
+    let mut group = group_led_by(1, ClockMode::BoundedUncertainty);
+    let behind = group.nodes[1].take();
+    assert!(group.write());
+    group.run(5);
+    // Node 2 lacks the newest entry, so the request changes nothing.
+    group.nodes[1] = behind;
+    group.node(1).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(1).role(), Role::Leader, "{:?}", group.states());
+    assert_ne!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+    // Node 2 holds every entry now, but the leader does not ask again by itself.
+    assert_eq!(
+        group.node(2).kernel_state().volatile.vol_log.last_index(),
+        group.node(1).kernel_state().volatile.vol_log.last_index(),
+        "node 2 did not catch up"
+    );
+    group.run(20);
+    assert_eq!(group.node(1).role(), Role::Leader, "{:?}", group.states());
+    // A second request does the handover.
+    group.node(1).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+}
+
+/// A leader that still waits for the lease of an earlier leader cannot commit its `EndLease`
+/// entry at once. It must wait for that lease instead of stepping down first, and must not serve
+/// a read while it waits.
+fn assert_handover_waits_for_an_older_lease(mode: ClockMode) {
+    let mut group = group_led_by(1, mode);
+    group.node(1).request_takeover(2);
+    group.run(20);
+    assert_eq!(group.node(2).role(), Role::Leader, "{:?}", group.states());
+    // Node 2 still waits for the lease of node 1, so it cannot commit an entry of its own term.
+    let committed = group.node(2).commit_index();
+    assert!(group.write());
+    group.run(5);
+    assert_eq!(
+        group.node(2).commit_index(),
+        committed,
+        "node 2 does not wait for the lease of node 1"
+    );
+    let start = group.now;
+    let end = group
+        .node(2)
+        .propose_end_lease(at(start))
+        .expect("EndLease admitted");
+    group.node(2).request_takeover(3);
+    while group.node(2).commit_index() < end {
+        assert!(
+            group.now < start + 3 * LEASE_TICKS,
+            "the EndLease entry never committed: {:?}",
+            group.states()
+        );
+        assert_eq!(
+            group.node(2).role(),
+            Role::Leader,
+            "the leader stepped down before the EndLease entry could commit: {:?}",
+            group.states()
+        );
+        assert!(
+            !can_read(&mut group, 2),
+            "node 2 served a read after proposing EndLease"
+        );
+        group.run(1);
+    }
+    while group.node(3).role() != Role::Leader {
+        assert!(
+            group.now < start + 3 * LEASE_TICKS,
+            "nobody took over: {:?}",
+            group.states()
+        );
+        group.run(1);
+    }
+    let first = group.node(3).commit_index();
+    assert!(group.write());
+    group.run(20);
+    assert!(
+        group.node(3).commit_index() > first,
+        "the successor waited for a lease: {:?}",
+        group.states()
+    );
+}
+
+#[test]
+fn handover_waits_for_an_older_lease_with_bounded_clocks() {
+    assert_handover_waits_for_an_older_lease(ClockMode::BoundedUncertainty);
+}
+
+#[test]
+fn handover_waits_for_an_older_lease_with_local_clocks() {
+    assert_handover_waits_for_an_older_lease(ClockMode::LocalMonotonic);
+}
+
 /// Hosts that are slow to store commit hints hold back new writes, but not a handover.
 #[test]
 fn end_lease_commits_while_the_hosts_store_no_commit_hints() {

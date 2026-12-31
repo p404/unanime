@@ -10,6 +10,8 @@
     clippy::too_many_lines
 )]
 
+use std::collections::BTreeMap;
+
 use unanime_kernel::{
     ClockInterval, ClockMode, CtrlSlotStatus, DedupEntry, DedupRing, Effect, EntryKind, EntryMeta,
     FaultMutants, Input, KernelConfig, LOG_WINDOW_CONTROL_HEADROOM, LogIndex, MAX_DEDUP_ENTRIES,
@@ -317,14 +319,151 @@ fn ctrl_fills_a_lost_header_only_with_a_proven_copy() {
         );
         assert_eq!(later.volatile.role, Role::RecoveringHead);
     }
+}
 
-    // A second lost slot in between breaks the links.
+/// A second lost slot in between breaks the links, so the replica asks for that one first.
+#[test]
+fn ctrl_repairs_the_higher_of_two_lost_headers_first() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    let e4 = make_entry(4, 9, e3.entry_hash, 1, 4);
     let lost_3 = EntryMeta {
         index: 3,
         ..EntryMeta::ZERO
     };
-    let mut gap = replica_with_lost_slot_2(9, &[e1, e2, lost_3, e4]);
-    assert!(offer_slot_2(&mut gap, 2, e2).is_empty());
+    let mut r1 = replica_with_lost_slot_2(9, &[e1, e2, lost_3, e4]);
+    let ask_for_3 = Effect::NetSendControl {
+        to: 2,
+        msg: NetMsg::CtrlRepairReq { term: 9, index: 3 },
+    };
+    assert_eq!(offer_slot_2(&mut r1, 2, e2), [ask_for_3]);
+
+    let fx = step(
+        &mut r1,
+        Input::NetRecv {
+            from: 2,
+            msg: NetMsg::CtrlRepairResp {
+                term: 9,
+                index: 3,
+                status: CtrlSlotStatus::Present(e3),
+            },
+            now: ClockInterval::exact(21),
+        },
+    );
+    let fx = fx_vec(&fx);
+    let [Effect::PersistWalEntry { persist_id, .. }] = fx[..] else {
+        panic!("expected one repair write, got {fx:?}");
+    };
+    // The write proves nothing until it is durable.
+    assert_eq!(offer_slot_2(&mut r1, 2, e2), [ask_for_3]);
+    let fx = step(
+        &mut r1,
+        Input::PersistAck {
+            persist_id,
+            kind: PersistAckKind::Wal {
+                durable_index: 3,
+                durable_term: 1,
+            },
+            now: ClockInterval::exact(22),
+        },
+    );
+    assert_eq!(fx_vec(&fx), [], "nothing may be acknowledged past slot 2");
+    assert_eq!(r1.persisted.log.get(3), Some(e3));
+    assert_eq!(r1.persisted.log.lowest_faulty_index(), Some(2));
+    assert_eq!(r1.volatile.role, Role::RecoveringHead);
+    let fx = offer_slot_2(&mut r1, 2, e2);
+    assert!(matches!(fx[..], [Effect::PersistWalEntry { entry, .. }] if entry == e2));
+}
+
+/// Answers can arrive late, when the replica already asks for another slot. If one of them counted
+/// for that slot, the replica could cut committed entries.
+#[test]
+fn ctrl_counts_a_missing_entry_only_for_the_slot_in_question() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    let e4 = make_entry(4, 9, e3.entry_hash, 1, 4);
+    let mut r1 = replica_with_lost_slot_2(9, &[e1, e2, e3, e4]);
+    for (index, last) in [(1, 4), (3, 4), (2, 1)] {
+        for from in [2, 3] {
+            let _ = step(
+                &mut r1,
+                Input::NetRecv {
+                    from,
+                    msg: NetMsg::CtrlRepairResp {
+                        term: 10,
+                        index,
+                        status: CtrlSlotStatus::Nack,
+                    },
+                    now: ClockInterval::exact(21),
+                },
+            );
+        }
+        assert_eq!(r1.persisted.log.last_index(), last, "answers for {index}");
+    }
+    assert_eq!(r1.persisted.log.highest_faulty_index(), None);
+}
+
+fn wal_ack(entry: EntryMeta) -> Input {
+    Input::PersistAck {
+        persist_id: 99,
+        kind: PersistAckKind::Wal {
+            durable_index: entry.index,
+            durable_term: entry.term,
+        },
+        now: ClockInterval::exact(22),
+    }
+}
+
+fn confirm_write(state: &mut NodeState, entry: EntryMeta) {
+    assert_eq!(fx_vec(&step(state, wal_ack(entry))), []);
+}
+
+/// The host confirms a repair before the one of a lower slot. It counts only if the log around it
+/// is still the same.
+#[test]
+fn a_repair_above_a_damaged_slot_counts_only_in_the_same_log() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    let e4 = make_entry(4, 1, e3.entry_hash, 1, 4);
+    let e5 = make_entry(5, 9, e4.entry_hash, 1, 5);
+    let lost = |index, parent_hash| EntryMeta {
+        index,
+        parent_hash,
+        ..EntryMeta::ZERO
+    };
+
+    // Slot 3 became doubtful in memory, but it does not contradict the entry on disk.
+    let mut same = replica_with_lost_slot_2(9, &[e1, e2, e3, lost(4, e3.entry_hash), e5]);
+    let log = &mut same.volatile.vol_log;
+    assert!(log.repair_faulty_slot(e4) && log.mark_faulty(3));
+    confirm_write(&mut same, e4);
+    assert_eq!(same.persisted.log.get(4), Some(e4));
+    assert_eq!(same.persisted.log.highest_faulty_index(), Some(2));
+
+    // A leader replaced entry 3 and all after it. Only the last of those writes is confirmed.
+    let new_3 = make_entry(3, 9, e2.entry_hash, 2, 1);
+    let new_4 = make_entry(4, 9, new_3.entry_hash, 2, 2);
+    let new_5 = make_entry(5, 9, new_4.entry_hash, 2, 3);
+    let lost_4_and_5 = [e1, e2, e3, lost(4, e3.entry_hash), lost(5, 0)];
+    let mut replaced = replica_with_lost_slot_2(9, &lost_4_and_5);
+    replaced.volatile.vol_log.truncate_tail_to(1);
+    for entry in [e2, new_3, new_4, new_5] {
+        replaced.volatile.vol_log.push_new(entry, 21).unwrap();
+    }
+    confirm_write(&mut replaced, new_5);
+    assert_eq!(replaced.persisted.log.get(3), Some(e3));
+    assert_eq!(replaced.persisted.log.highest_faulty_index(), Some(5));
+
+    // A leader cut the log below the confirmed write.
+    let mut cut = replica_with_lost_slot_2(9, &[e1, e2, lost(3, 0), e4, e5]);
+    let log = &mut cut.volatile.vol_log;
+    log.truncate_tail_to(3);
+    assert!(log.repair_faulty_slot(e3));
+    confirm_write(&mut cut, e3);
+    assert!(cut.persisted.log.is_faulty(3));
 }
 
 #[test]
@@ -5511,6 +5650,243 @@ fn a_replaced_entry_does_not_come_back_when_a_new_term_overtakes_the_write() {
     let mut same = crash_recover(config, persisted, ClockInterval::exact(20));
     begin_wal_write(&mut same, x);
     assert_eq!(same.persisted.log.last_index(), 3);
+}
+
+/// A follower on a host that stores and confirms every write at once, except for new terms.
+struct Follower {
+    state: NodeState,
+    /// The entries that are intact on disk.
+    disk: BTreeMap<u64, EntryMeta>,
+    new_term: Option<Input>,
+}
+
+impl Follower {
+    fn new(term: u64, log: &[EntryMeta]) -> Self {
+        let mut persisted = PersistedState::bootstrap(NodeSet::EMPTY.insert(1).insert(2).insert(3));
+        persisted.term = term;
+        for &entry in log {
+            persisted.log.push_new(entry, 10).unwrap();
+        }
+        let config = cfg_for(1, ClockMode::BoundedUncertainty);
+        Self {
+            state: crash_recover(config, persisted, ClockInterval::exact(20)),
+            disk: log.iter().map(|e| (e.index, *e)).collect(),
+            new_term: None,
+        }
+    }
+
+    fn step(&mut self, input: Input) {
+        let mut inputs = vec![input];
+        while let Some(input) = inputs.pop() {
+            for effect in fx_vec(&step(&mut self.state, input)) {
+                let (persist_id, kind) = match effect {
+                    Effect::PersistWalEntry {
+                        persist_id,
+                        entry,
+                        truncate_suffix,
+                    } => {
+                        begin_wal_write(&mut self.state, entry);
+                        if truncate_suffix {
+                            self.disk.split_off(&entry.index);
+                        }
+                        self.disk.insert(entry.index, entry);
+                        let kind = PersistAckKind::Wal {
+                            durable_index: entry.index,
+                            durable_term: entry.term,
+                        };
+                        (persist_id, kind)
+                    }
+                    Effect::PersistHardState {
+                        persist_id,
+                        term,
+                        voted_for,
+                    } => (persist_id, PersistAckKind::HardState { term, voted_for }),
+                    _ => continue,
+                };
+                let ack = Input::PersistAck {
+                    persist_id,
+                    kind,
+                    now: ClockInterval::exact(22),
+                };
+                if matches!(kind, PersistAckKind::HardState { .. }) {
+                    self.new_term = Some(ack);
+                } else {
+                    inputs.insert(0, ack);
+                }
+            }
+            let log = &self.state.persisted.log;
+            for index in 1..=log.last_index() {
+                let is_stored = self.disk.get(&index).copied() == log.get(index);
+                assert!(
+                    log.is_faulty(index) || is_stored,
+                    "entry {index} is not on disk"
+                );
+            }
+        }
+    }
+
+    fn damage(&mut self, index: u64) {
+        self.disk.remove(&index);
+        self.step(Input::LocalCorruptSlot {
+            index,
+            is_proven_torn_tail: false,
+        });
+    }
+
+    fn store_new_term(&mut self) {
+        let ack = self.new_term.take().unwrap();
+        self.step(ack);
+    }
+}
+
+/// Two entries of a new term arrive before the host has stored that term, so their writes wait. The
+/// host finds an older entry damaged. The replica must not lose one of these writes and then count
+/// the entry with the next one.
+#[test]
+fn damage_does_not_lose_a_write_that_waits_for_the_new_term() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let x2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let y2 = make_entry(2, 2, e1.entry_hash, 1, 3);
+    let y3 = make_entry(3, 2, y2.entry_hash, 1, 4);
+    let y4 = make_entry(4, 2, y3.entry_hash, 1, 5);
+    for damaged in [2, 1] {
+        let mut follower = Follower::new(1, &[e1, x2]);
+        follower.step(append_from_3(2, e1, y2));
+        follower.step(append_from_3(2, y2, y3));
+        follower.damage(damaged);
+        follower.store_new_term();
+        if damaged == 1 {
+            follower.step(Input::NetRecv {
+                from: 3,
+                msg: NetMsg::CtrlRepairResp {
+                    term: 2,
+                    index: 1,
+                    status: CtrlSlotStatus::Present(e1),
+                },
+                now: ClockInterval::exact(22),
+            });
+            assert!(!follower.state.persisted.log.is_faulty(1));
+        }
+        follower.step(append_from_3(2, y3, y4));
+        // The leader sends what the replica has not acknowledged again.
+        follower.step(append_from_3(2, e1, y2));
+        follower.step(append_from_3(2, y2, y3));
+        follower.step(append_from_3(2, y3, y4));
+        assert_eq!(follower.state.persisted.log.get(4), Some(y4));
+        assert_eq!(follower.state.volatile.role, Role::Follower);
+    }
+}
+
+/// More entries of a new term arrive than writes can wait for it.
+#[test]
+fn a_full_queue_of_waiting_writes_does_not_count_an_unwritten_entry() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let mut follower = Follower::new(1, &[e1]);
+    let mut entries = vec![e1];
+    for index in 2..=30 {
+        let last = entries[entries.len() - 1];
+        let entry = make_entry(index, 2, last.entry_hash, 1, index);
+        follower.step(append_from_3(2, last, entry));
+        entries.push(entry);
+    }
+    follower.store_new_term();
+    for _ in 0..2 {
+        for pair in entries.windows(2) {
+            follower.step(append_from_3(2, pair[0], pair[1]));
+        }
+    }
+    assert_eq!(follower.state.persisted.log.last_index(), 30);
+}
+
+/// As many writes wait for the new term as can wait. A repair that would also have to wait must not
+/// be taken for done, or the entry stays damaged on disk for good.
+#[test]
+fn a_repair_is_not_lost_while_the_queue_of_waiting_writes_is_full() {
+    // The store of term 2 failed after the first entry of that term was written.
+    let mut entries = vec![make_entry(1, 2, 0, 1, 1)];
+    let mut follower = Follower::new(1, &entries);
+    for index in 2..=20 {
+        let last = entries[entries.len() - 1];
+        let entry = make_entry(index, 2, last.entry_hash, 1, index);
+        follower.step(append_from_3(2, last, entry));
+        entries.push(entry);
+    }
+    let repair = Input::NetRecv {
+        from: 3,
+        msg: NetMsg::CtrlRepairResp {
+            term: 2,
+            index: 1,
+            status: CtrlSlotStatus::Present(entries[0]),
+        },
+        now: ClockInterval::exact(22),
+    };
+    follower.damage(1);
+    follower.step(repair);
+    follower.store_new_term();
+    assert!(follower.state.persisted.log.is_faulty(1));
+    follower.step(repair);
+    assert!(!follower.state.persisted.log.is_faulty(1));
+}
+
+/// A repair of an entry whose term is stored does not have to wait, so a full queue does not stop it.
+#[test]
+fn a_full_queue_of_waiting_writes_does_not_stop_the_repair_of_an_older_entry() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let mut follower = Follower::new(1, &[e1]);
+    let mut last = e1;
+    for index in 2..=20 {
+        let entry = make_entry(index, 2, last.entry_hash, 1, index);
+        follower.step(append_from_3(2, last, entry));
+        last = entry;
+    }
+    follower.damage(1);
+    follower.step(Input::NetRecv {
+        from: 3,
+        msg: NetMsg::CtrlRepairResp {
+            term: 2,
+            index: 1,
+            status: CtrlSlotStatus::Present(e1),
+        },
+        now: ClockInterval::exact(22),
+    });
+    assert!(!follower.state.persisted.log.is_faulty(1));
+}
+
+/// The host finds an entry damaged that is already being replaced or repaired.
+#[test]
+fn damage_does_not_spread_to_the_entry_that_replaces_the_damaged_one() {
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let x = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let y = make_entry(2, 2, e1.entry_hash, 1, 3);
+    let damage = Input::LocalCorruptSlot {
+        index: 2,
+        is_proven_torn_tail: false,
+    };
+    let mut persisted = PersistedState::bootstrap(NodeSet::EMPTY.insert(1).insert(2).insert(3));
+    persisted.term = 2;
+    for e in [e1, x] {
+        persisted.log.push_new(e, 10).unwrap();
+    }
+    let config = cfg_for(1, ClockMode::BoundedUncertainty);
+    let mut replaced = crash_recover(config, persisted, ClockInterval::exact(20));
+    step(&mut replaced, append_from_3(2, e1, y));
+    step(&mut replaced, damage);
+    assert!(replaced.persisted.log.is_faulty(2));
+    begin_wal_write(&mut replaced, y);
+    let _ = step(&mut replaced, wal_ack(y));
+    assert_eq!(replaced.persisted.log.get(2), Some(y));
+    assert!(!replaced.volatile.vol_log.has_any_faulty());
+    assert_eq!(replaced.volatile.role, Role::Follower);
+
+    // The write of a repair can be damaged as well, so its confirmation must not count.
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 2, e2.entry_hash, 1, 3);
+    let mut repaired = replica_with_lost_slot_2(2, &[e1, e2, e3]);
+    offer_slot_2(&mut repaired, 2, e2);
+    assert_eq!(repaired.volatile.vol_log.get(2), Some(e2));
+    step(&mut repaired, damage);
+    let _ = step(&mut repaired, wal_ack(e2));
+    assert!(repaired.persisted.log.is_faulty(2));
 }
 
 #[test]

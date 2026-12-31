@@ -2,9 +2,12 @@
 
 #![allow(dead_code)]
 
+use std::collections::{BTreeMap, VecDeque};
+
 use unanime_core::{NoopLiveness, UnanimeReplica};
 use unanime_kernel::{
-    ClockInterval, ClockMode, KernelConfig, NodeId, NodeSet, PersistAckKind, PersistedState, Role,
+    ClockInterval, ClockMode, EntryMeta, KernelConfig, NodeId, NodeSet, PersistAckKind, PersistId,
+    PersistedState, Role,
 };
 use unanime_net::{DEFAULT_MAX_BODY_BYTES, LaneLimits, decode_envelope, encode_envelope};
 use unanime_storage::{
@@ -106,8 +109,29 @@ pub struct Node {
     pub faulty_at_boot: Vec<u64>,
     /// Set to false to model a host that is slow to store commit hints.
     pub stores_hints: bool,
+    /// Set to true to model a host that is busy: it takes no work.
+    pub is_busy: bool,
+    /// Entries that the host finds damaged: one after each of the next WAL writes, before it confirms
+    /// that write.
+    pub damage_after_writes: VecDeque<u64>,
+    /// Set to true to model a host that confirms a batch of WAL writes with its last one.
+    pub confirms_batches: bool,
+    /// Set to true to model a host that confirms WAL writes only when it runs the next ones.
+    pub confirms_late: bool,
+    pub unconfirmed: Vec<(PersistId, EntryMeta)>,
+    /// Set to true to model a host that drops the writes of entries that the log no longer holds.
+    pub drops_old_writes: bool,
+    /// Set to true to model a slow disk: WAL writes wait until `store_writes` is called.
+    pub has_slow_disk: bool,
+    pub waiting_writes: VecDeque<(PersistId, EntryMeta, Vec<u8>, bool)>,
+    /// Set to true to model a host that is slow to store terms: they wait until `store_terms` is
+    /// called.
+    pub stores_terms_late: bool,
+    pub waiting_terms: Vec<(PersistId, u64, NodeId)>,
     /// Index of every entry written to the WAL since boot, in order.
     pub wal_writes: Vec<u64>,
+    /// Hash of every entry that is intact on disk.
+    pub intact: BTreeMap<u64, u128>,
 }
 
 impl Node {
@@ -116,6 +140,11 @@ impl Node {
         let record = superblock.current();
         let mut wal = TwoRingWal::new(disk.prepares, disk.headers, record.segment_gen);
         let report = wal.recover(record.snapshot_anchor, 16, t).unwrap();
+        let log = &report.log;
+        let intact = (log.anchor.index + 1..=log.last_index())
+            .filter(|&i| !log.is_faulty(i))
+            .map(|i| (i, log.hash_of(i).unwrap()))
+            .collect();
         let persisted = PersistedState {
             term: record.term,
             voted_for: record.voted_for,
@@ -153,7 +182,35 @@ impl Node {
             wal,
             faulty_at_boot: report.faulty_indices,
             stores_hints: true,
+            is_busy: false,
+            damage_after_writes: VecDeque::new(),
+            confirms_batches: false,
+            confirms_late: false,
+            unconfirmed: Vec::new(),
+            drops_old_writes: false,
+            has_slow_disk: false,
+            waiting_writes: VecDeque::new(),
+            stores_terms_late: false,
+            waiting_terms: Vec::new(),
             wal_writes: Vec::new(),
+            intact,
+        }
+    }
+
+    /// Reports that the host found `index` damaged.
+    pub fn damage(&mut self, index: u64) {
+        self.intact.remove(&index);
+        self.replica.report_local_corruption(index, false);
+    }
+
+    /// Checks that every entry the replica counts as durable is intact on disk.
+    pub fn assert_counts_only_intact_entries(&self) {
+        let log = &self.replica.kernel_state().persisted.log;
+        for index in log.anchor.index + 1..=log.last_index() {
+            assert!(
+                log.is_faulty(index) || self.intact.get(&index) == log.hash_of(index).as_ref(),
+                "counts entry {index}, which is not on disk"
+            );
         }
     }
 
@@ -176,26 +233,86 @@ impl Node {
         }
     }
 
+    /// Stores the terms and votes that wait.
+    pub fn store_terms(&mut self, t: u64) {
+        for (pid, term, voted_for) in std::mem::take(&mut self.waiting_terms) {
+            let mut next = self.superblock.current().next_update();
+            next.term = term;
+            next.voted_for = voted_for;
+            let hint = self.replica.commit_hint(term).filter(|_| self.stores_hints);
+            self.superblock.commit_update_with_hint(next, hint).unwrap();
+            let ack = PersistAckKind::HardState { term, voted_for };
+            self.replica.step_persist_ack(pid, ack, at(t));
+            if let Some(hint) = hint {
+                self.replica.commit_hint_persisted(hint);
+            }
+        }
+    }
+
+    /// Stores the oldest `count` waiting WAL writes.
+    pub fn store_writes(&mut self, count: usize, t: u64) {
+        self.confirm_all(t);
+        if self.drops_old_writes {
+            let log = self.replica.kernel_state().volatile.vol_log;
+            self.waiting_writes
+                .retain(|w| log.get(w.1.index) == Some(w.1));
+        }
+        for left in (0..count.min(self.waiting_writes.len())).rev() {
+            let (pid, entry) = self.run_write();
+            if let Some(damaged) = self.damage_after_writes.pop_front() {
+                self.damage(damaged);
+            }
+            if self.confirms_late {
+                self.unconfirmed.push((pid, entry));
+            } else if !self.confirms_batches || left == 0 {
+                self.confirm(pid, entry, t);
+            }
+        }
+    }
+
+    /// Runs the oldest waiting WAL write, but does not confirm it yet.
+    pub fn run_write(&mut self) -> (PersistId, EntryMeta) {
+        let (pid, entry, body, truncate) = self.waiting_writes.pop_front().unwrap();
+        self.wal_writes.push(entry.index);
+        if truncate {
+            self.intact.split_off(&entry.index);
+        }
+        self.intact.insert(entry.index, entry.entry_hash);
+        self.wal
+            .append_and_sync_with_truncate(entry, &body, truncate)
+            .unwrap();
+        (pid, entry)
+    }
+
+    pub fn confirm(&mut self, pid: PersistId, entry: EntryMeta, t: u64) {
+        let ack = PersistAckKind::Wal {
+            durable_index: entry.index,
+            durable_term: entry.term,
+        };
+        self.replica.step_persist_ack(pid, ack, at(t));
+    }
+
+    fn confirm_all(&mut self, t: u64) {
+        for (pid, entry) in std::mem::take(&mut self.unconfirmed) {
+            self.confirm(pid, entry, t);
+        }
+    }
+
     /// Persists everything that is ready and returns the frames to send.
     pub fn drain(&mut self, t: u64) -> Vec<(NodeId, Vec<u8>)> {
         let mut frames = Vec::new();
+        if self.is_busy {
+            return frames;
+        }
         for _ in 0..16 {
             let work = self.replica.take_ready();
             let due = self.stores_hints && self.replica.commit_hint_due().is_some();
             if work.is_empty() && !due {
                 break;
             }
-            for (pid, term, voted_for) in work.persist_hard_states {
-                let mut next = self.superblock.current().next_update();
-                next.term = term;
-                next.voted_for = voted_for;
-                let hint = self.replica.commit_hint(term).filter(|_| self.stores_hints);
-                self.superblock.commit_update_with_hint(next, hint).unwrap();
-                let ack = PersistAckKind::HardState { term, voted_for };
-                self.replica.step_persist_ack(pid, ack, at(t));
-                if let Some(hint) = hint {
-                    self.replica.commit_hint_persisted(hint);
-                }
+            self.waiting_terms.extend(work.persist_hard_states);
+            if !self.stores_terms_late {
+                self.store_terms(t);
             }
             let due = self.replica.commit_hint_due();
             if let Some(hint) = due.filter(|_| self.stores_hints) {
@@ -206,18 +323,20 @@ impl Node {
                 self.replica.commit_hint_persisted(hint);
             }
             if let Some(keep) = work.truncate_wal_suffix_above {
+                // The waiting writes are older than the cut.
+                self.store_writes(usize::MAX, t);
+                self.confirm_all(t);
                 self.wal.truncate_suffix_above(keep).unwrap();
+                self.intact.split_off(&(keep + 1));
             }
-            for (pid, entry, body, truncate) in work.persist_wal {
-                self.wal_writes.push(entry.index);
-                self.wal
-                    .append_and_sync_with_truncate(entry, &body, truncate)
-                    .unwrap();
-                let ack = PersistAckKind::Wal {
-                    durable_index: entry.index,
-                    durable_term: entry.term,
-                };
-                self.replica.step_persist_ack(pid, ack, at(t));
+            self.waiting_writes.extend(work.persist_wal);
+            let changes_start =
+                !work.persist_snapshots.is_empty() || work.truncate_wal_upto.is_some();
+            if !self.has_slow_disk || changes_start {
+                self.store_writes(usize::MAX, t);
+            }
+            if changes_start {
+                self.confirm_all(t);
             }
             for (pid, anchor) in work.persist_snapshots {
                 let mut next = self.superblock.current().next_update();
@@ -268,28 +387,38 @@ impl Group {
 
     pub fn run(&mut self, ticks: u64) {
         for _ in 0..ticks {
-            self.now += 1;
-            for node in self.nodes.iter_mut().flatten() {
-                let _ = node.replica.tick(at(self.now), 0, self.now);
-            }
+            self.tick();
             for _ in 0..8 {
-                let mut frames = Vec::new();
-                for node in self.nodes.iter_mut().flatten() {
-                    frames.extend(node.drain(self.now));
-                }
-                if frames.is_empty() {
+                if !self.deliver() {
                     break;
-                }
-                for (to, frame) in frames {
-                    let peer = self.nodes.get_mut(usize::from(to) - 1);
-                    if let Some(node) = peer.and_then(Option::as_mut) {
-                        let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
-                        node.replica
-                            .step_wire(envelope, at(self.now), self.now, 400);
-                    }
                 }
             }
         }
+    }
+
+    pub fn tick(&mut self) {
+        self.now += 1;
+        for node in self.nodes.iter_mut().flatten() {
+            let _ = node.replica.tick(at(self.now), 0, self.now);
+        }
+    }
+
+    /// Persists what is ready and delivers every message once. Returns whether there was any.
+    pub fn deliver(&mut self) -> bool {
+        let mut frames = Vec::new();
+        for node in self.nodes.iter_mut().flatten() {
+            frames.extend(node.drain(self.now));
+        }
+        let any = !frames.is_empty();
+        for (to, frame) in frames {
+            let peer = self.nodes.get_mut(usize::from(to) - 1);
+            if let Some(node) = peer.and_then(Option::as_mut) {
+                let envelope = decode_envelope(&frame, DEFAULT_MAX_BODY_BYTES).unwrap();
+                node.replica
+                    .step_wire(envelope, at(self.now), self.now, 400);
+            }
+        }
+        any
     }
 
     pub fn node(&mut self, id: NodeId) -> &mut UnanimeReplica<NoopLiveness> {

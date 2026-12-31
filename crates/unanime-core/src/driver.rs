@@ -135,16 +135,33 @@ struct TakenWrite {
     entry_hash: Digest,
     /// Whether it removes what the WAL holds from `index` on.
     cuts: bool,
+    /// Term in which the host took it.
+    term: Term,
+    /// Whether the log dropped the entry since. The host may then have dropped the write.
+    can_be_dropped: bool,
+    /// Whether the host found this slot damaged since. The copy may be the damaged one.
+    is_damaged: bool,
 }
 
 /// The newest taken write of an entry that the kernel does not list as durable.
 #[derive(Clone, Copy, Debug)]
 struct UnlistedWrite {
+    persist_id: PersistId,
+    state: UnlistedState,
     entry_hash: Digest,
     /// Term in which the host took it.
     term: Term,
     /// Whether the log dropped the entry since. The host may then have dropped the write.
     can_be_dropped: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum UnlistedState {
+    Taken,
+    /// The host confirmed it, but the kernel does not count it while an older entry is damaged.
+    Confirmed,
+    /// The host found it damaged. No later entry counts until the host confirms a new write.
+    Damaged,
 }
 
 /*
@@ -192,7 +209,8 @@ struct UnlistedWrite {
 /// host may acknowledge the writes before it, compact, and try again. Before it runs any later
 /// write, it must drop every taken write whose entry `kernel_state().volatile.vol_log` no longer
 /// holds, and then store the failed one, if that is still there. Skipping it would leave a gap
-/// below an acknowledged entry.
+/// below an acknowledged entry. So would dropping only some of those writes: in this case or any
+/// other, the host drops all of them or none.
 #[derive(Clone, Debug, Default)]
 pub struct ReadyWork {
     /// Superblock `HardState` updates to persist via `SuperblockStore` (`4/5` verify).
@@ -803,7 +821,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     /// From this call on, this replica serves no local reads and accepts no proposals
     /// in its current term. Call [`Self::request_takeover`] next, without waiting for the
     /// entry to commit: the successor can then commit without waiting for the old lease to
-    /// expire. If nobody takes over, this replica steps down after `detect_ticks`.
+    /// expire. If nobody takes over, this replica steps down after `detect_ticks`. While an
+    /// older lease still keeps the entry from committing, that time starts only once the older
+    /// lease has ended.
     ///
     /// Use this only when every replica runs a version that has this method. With bounded
     /// clocks, an older replica that leads after the handover can serve stale reads.
@@ -887,10 +907,16 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
 
     /// Requests a 1-message cooperative `TakeoverHandoff` to `target`.
     ///
-    /// The request is ignored if this replica does not lead or `target` lacks a committed
-    /// entry. After [`Self::propose_end_lease`] it is kept instead: it goes out once the
-    /// `EndLease` entry commits and `target` has it, and again on every tick until this
-    /// replica no longer leads.
+    /// On its own, the request is a single attempt. It does nothing, and nothing reports that,
+    /// if this replica does not lead, if `target` is not a voter, if `target` has not confirmed
+    /// every entry of the log of this replica (for example because this replica has entries that
+    /// `target` has not stored yet, or because `target` has not answered in this term), or if
+    /// `target` has not stored the membership change that adds it. Ask again once `target`
+    /// holds every entry.
+    ///
+    /// After [`Self::propose_end_lease`] the request is kept instead: it goes out once the
+    /// `EndLease` entry commits and `target` holds every entry, and again on every tick until
+    /// this replica no longer leads.
     pub fn request_takeover(&mut self, target: NodeId) {
         if self.latch.is_removed() {
             return;
@@ -1176,6 +1202,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         kind: PersistAckKind,
         now: ClockInterval,
     ) {
+        let mut skipped = Vec::new();
+        let mut repaired = Vec::new();
+        let mut counts = true;
         if let PersistAckKind::Wal { durable_index, .. } = kind {
             if let Some(at) = self
                 .taken_writes
@@ -1185,21 +1214,109 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 // The host dropped or ran the writes before it, and will not acknowledge them.
                 for write in self.taken_writes.drain(..=at) {
                     // A cut has the id 0. The kernel uses it for replies that wait for no write.
-                    if write.persist_id != persist_id && write.persist_id != 0 {
+                    if write.persist_id == 0 {
+                        continue;
+                    }
+                    let is_intact = !write.is_damaged;
+                    if write.persist_id == persist_id {
+                        counts = is_intact;
+                    } else if is_intact
+                        && !write.can_be_dropped
+                        && self.state.persisted.log.is_faulty(write.index)
+                    {
+                        repaired.push((write.persist_id, write.index));
+                    } else {
                         forget_wal_write(&mut self.state, write.persist_id);
+                        skipped.push(write.index);
+                    }
+                    if let Some(unlisted) = self.unlisted_writes.get_mut(&write.index)
+                        && unlisted.persist_id == write.persist_id
+                    {
+                        unlisted.state = UnlistedState::Confirmed;
                     }
                 }
             }
-            if self.will_be_undone(durable_index) {
-                forget_wal_write(&mut self.state, persist_id);
-                return;
+            for (persist_id, index) in repaired {
+                self.count_write(persist_id, index, now);
+            }
+            counts = counts
+                && !self.will_be_undone(durable_index)
+                && !self.has_damaged_write(durable_index)
+                && self.has_confirmed_writes_below(durable_index);
+        }
+        if counts {
+            self.drive(Input::PersistAck {
+                persist_id,
+                kind,
+                now,
+            });
+        } else {
+            forget_wal_write(&mut self.state, persist_id);
+        }
+        self.repeat_repairs(&skipped);
+        self.count_confirmed_writes(now);
+    }
+
+    /// Whether an entry up to `index` that the kernel does not list yet is damaged on disk.
+    fn has_damaged_write(&self, index: LogIndex) -> bool {
+        let listed = self.state.persisted.log.last_index();
+        let mut writes = self.unlisted_writes.iter();
+        writes.any(|(&i, w)| i > listed && i <= index && w.state == UnlistedState::Damaged)
+    }
+
+    /// Whether the host confirmed a write for every entry below `index` that the kernel does not list
+    /// yet. The kernel would list these entries together with the one at `index`.
+    fn has_confirmed_writes_below(&self, index: LogIndex) -> bool {
+        let listed = self.state.persisted.log.last_index();
+        (listed + 1..index).all(|i| self.confirmed_write(i).is_some())
+    }
+
+    /// The confirmed write of the entry at `index`, unless the log has dropped the entry since.
+    fn confirmed_write(&self, index: LogIndex) -> Option<PersistId> {
+        let write = self.unlisted_writes.get(&index)?;
+        let counts = write.state == UnlistedState::Confirmed && !write.can_be_dropped;
+        counts.then_some(write.persist_id)
+    }
+
+    /// Tells the kernel that the entry of `vol_log` at `index` is on disk.
+    fn count_write(&mut self, persist_id: PersistId, index: LogIndex, now: ClockInterval) {
+        if let Some(durable_term) = self.state.volatile.vol_log.term_of(index) {
+            let kind = PersistAckKind::Wal {
+                durable_index: index,
+                durable_term,
+            };
+            self.drive(Input::PersistAck {
+                persist_id,
+                kind,
+                now,
+            });
+        }
+    }
+
+    /// Counts the writes that the host confirmed while an older entry was damaged.
+    fn count_confirmed_writes(&mut self, now: ClockInterval) {
+        let log = &self.state.persisted.log;
+        if log.has_any_faulty() {
+            return;
+        }
+        let confirmed = |index| Some((index, self.confirmed_write(index)?));
+        let newest = (log.last_index() + 1..).map_while(confirmed).last();
+        if let Some((index, persist_id)) = newest {
+            self.count_write(persist_id, index, now);
+        }
+    }
+
+    /// Takes the slots of WAL writes that the host will not confirm. If one still counts as damaged
+    /// on disk and no newer write of it is on its way, marks it as damaged in `vol_log` too, so that
+    /// the replica asks for the entry again.
+    fn repeat_repairs(&mut self, skipped: &[LogIndex]) {
+        for &index in skipped {
+            let is_on_its_way = self.taken_writes.iter().any(|w| w.index == index)
+                || self.ready.persist_wal.iter().any(|w| w.1.index == index);
+            if self.state.persisted.log.is_faulty(index) && !is_on_its_way {
+                let _ = self.state.volatile.vol_log.mark_faulty(index);
             }
         }
-        self.drive(Input::PersistAck {
-            persist_id,
-            kind,
-            now,
-        });
     }
 
     /// Whether WAL work that the host has yet to run removes or replaces an entry of `vol_log` at
@@ -1216,11 +1333,38 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
     }
 
     /// Reports a CTRL disk corruption discovered by `unanime-storage`.
+    ///
+    /// The replica asks its peers for an entry that it counts as durable. If the host took the write
+    /// of the entry but the replica does not count it yet, `take_ready` returns the write again.
     pub fn report_local_corruption(&mut self, index: LogIndex, is_proven_torn_tail: bool) {
+        for write in &mut self.taken_writes {
+            write.is_damaged |= write.index == index;
+        }
+        if index > self.state.persisted.log.last_index() {
+            self.write_again(index);
+        }
         self.drive(Input::LocalCorruptSlot {
             index,
             is_proven_torn_tail,
         });
+    }
+
+    /// Asks the host for a new write of an entry that the kernel does not list as durable yet.
+    fn write_again(&mut self, index: LogIndex) {
+        let Some(write) = self.unlisted_writes.get_mut(&index) else {
+            return;
+        };
+        write.state = UnlistedState::Damaged;
+        // The confirmation of the damaged write must not change the state.
+        write.persist_id = 0;
+        let entry = self.state.volatile.vol_log.get(index);
+        // If the log has replaced the entry, the write of the new one is already on its way.
+        if let Some(entry) = entry.filter(|e| e.entry_hash == write.entry_hash) {
+            let persist_id = self.state.volatile.next_persist_id;
+            self.state.volatile.next_persist_id = persist_id.saturating_add(1);
+            write.persist_id = persist_id;
+            self.queue_wal_write(persist_id, entry, false);
+        }
     }
 
     /// Layer 3 zero-unbounded-leader-RAM eviction: drops hot payloads strictly older than
@@ -1293,6 +1437,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 index: last.map_or(keep + 1, |cut| cut.index.min(keep + 1)),
                 entry_hash: 0,
                 cuts: true,
+                term: 0,
+                can_be_dropped: false,
+                is_damaged: false,
             });
             // Older entries can remain below the cut until the snapshot is stored.
             let left = self
@@ -1325,7 +1472,14 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             if *truncate_suffix {
                 self.unlisted_writes.split_off(&entry.index);
             }
+            let is_damaged = unlisted.is_some_and(|write| write.state == UnlistedState::Damaged);
             let write = UnlistedWrite {
+                persist_id: *persist_id,
+                state: if is_damaged {
+                    UnlistedState::Damaged
+                } else {
+                    UnlistedState::Taken
+                },
                 entry_hash: entry.entry_hash,
                 term: self.state.volatile.staged_term,
                 can_be_dropped: false,
@@ -1336,6 +1490,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 index: entry.index,
                 entry_hash: entry.entry_hash,
                 cuts: *truncate_suffix,
+                term: self.state.volatile.staged_term,
+                can_be_dropped: false,
+                is_damaged: false,
             });
         }
         let listed = self.state.persisted.log.last_index();
@@ -1414,6 +1571,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             write.can_be_dropped |= write.term != volatile.staged_term
                 || entry.is_none_or(|e| e.entry_hash != write.entry_hash);
         }
+        for write in &mut self.taken_writes {
+            // A damaged slot of `vol_log` has lost the repair that the host took.
+            let log = &volatile.vol_log;
+            let is_held =
+                log.hash_of(write.index) == Some(write.entry_hash) && !log.is_faulty(write.index);
+            write.can_be_dropped |= write.term != volatile.staged_term || !is_held;
+        }
         if let Some(anchor_index) = snapshot_ack_index
             && self.state.persisted.log.anchor.index >= anchor_index
         {
@@ -1445,34 +1609,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                     entry,
                     truncate_suffix,
                 } => {
-                    match self.verified_cached_body(&entry) {
-                        Some(body) => {
-                            if entry.term > self.state.persisted.term {
-                                // Rule P5 / Bug 19 defense-in-depth: Withhold WAL write until
-                                // HardState of `entry.term` (or higher) is durable.
-                                self.deferred_wal_persists.push((
-                                    persist_id,
-                                    entry,
-                                    body,
-                                    truncate_suffix,
-                                ));
-                            } else {
-                                self.ready.persist_wal.push((
-                                    persist_id,
-                                    entry,
-                                    body,
-                                    truncate_suffix,
-                                ));
-                            }
-                        }
-                        None => {
-                            // P1-6 & D-39: Fail closed immediately; never persist a hollow body!
-                            let reason =
-                                SafeHaltReason::HashChainIntegrityError { index: entry.index };
-                            self.state.volatile.halted = Some(reason);
-                            self.ready.safe_halt = Some(reason);
-                            break;
-                        }
+                    if !self.queue_wal_write(persist_id, entry, truncate_suffix) {
+                        break;
                     }
                 }
                 Effect::PersistSnapshot { persist_id, anchor } => {
@@ -1650,6 +1788,31 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             }
             current
         });
+    }
+
+    /// Returns false, and halts the replica, if the body of the entry is missing.
+    fn queue_wal_write(
+        &mut self,
+        persist_id: PersistId,
+        entry: EntryMeta,
+        truncate_suffix: bool,
+    ) -> bool {
+        let Some(body) = self.verified_cached_body(&entry) else {
+            // P1-6 & D-39: Fail closed immediately; never persist a hollow body!
+            let reason = SafeHaltReason::HashChainIntegrityError { index: entry.index };
+            self.state.volatile.halted = Some(reason);
+            self.ready.safe_halt = Some(reason);
+            return false;
+        };
+        // Rule P5 / Bug 19 defense-in-depth: Withhold WAL write until HardState of
+        // `entry.term` (or higher) is durable.
+        let writes = if entry.term > self.state.persisted.term {
+            &mut self.deferred_wal_persists
+        } else {
+            &mut self.ready.persist_wal
+        };
+        writes.push((persist_id, entry, body, truncate_suffix));
+        true
     }
 
     fn flush_ready_deferred_wal_persists(&mut self) {

@@ -410,6 +410,66 @@ impl LogWindow {
         None
     }
 
+    /// Whether `other` lacks an intact entry of this log or holds another one in its place. A slot
+    /// that is damaged in `other` says nothing.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            self.spec_wf(),
+            other.spec_wf(),
+    ))]
+    pub(crate) fn is_replaced_in(&self, other: &Self) -> bool {
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                other.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let e = self.entries[i];
+            let is_same = match other.hash_of(e.index) {
+                Some(hash) => hash == e.entry_hash,
+                None => false,
+            };
+            if !is_same && !self.is_faulty(e.index) && !other.is_faulty(e.index) {
+                return true;
+            }
+            i += 1;
+        }
+        false
+    }
+
+    /// Highest `.faulty` log index currently present in the window.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        r =>
+        requires self.spec_wf(),
+        ensures self.spec_faulty_bits() == 0u64 ==> r is None,
+    ))]
+    pub fn highest_faulty_index(&self) -> Option<LogIndex> {
+        let mut i = self.len;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases i,
+        ))]
+        while i > 0 {
+            i -= 1;
+            #[cfg(verus_keep_ghost)]
+            vstd::prelude::proof! {
+                let fb: u64 = self.faulty_bits;
+                let iu: u64 = i as u64;
+                assert(fb == 0u64 ==> (fb & (1u64 << iu)) == 0u64) by (bit_vector)
+                    requires iu < 64u64;
+            }
+            if (self.faulty_bits & (1u64 << i)) != 0 {
+                return Some(self.anchor.index.saturating_add(1).saturating_add(i as u64));
+            }
+        }
+        None
+    }
+
     /// Maximum known entry term across `[from_index ..= last_index()]`, plus a flag
     /// indicating whether any slot in that range has a lost header (`term == 0`). Its entry
     /// can have a later term than all known ones: slots above it may be stale.

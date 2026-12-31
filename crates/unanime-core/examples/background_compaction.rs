@@ -227,10 +227,13 @@ impl Host {
         let anchor = self.replica.kernel_state().persisted.log.anchor.index;
         if !self.compacting && applied >= anchor + COMPACT_AFTER {
             let checksum = u128::from(self.state);
-            let anchor = self.replica.build_local_snapshot_anchor(applied, checksum);
-            self.compacting = true;
-            let state = self.state.to_le_bytes().to_vec();
-            self.start(Job::Compact(Box::new(anchor.unwrap()), state));
+            // The kernel refuses an anchor it cannot vouch for, e.g. while the removal
+            // latch is closed. Skip this round and try again on a later drain.
+            if let Some(anchor) = self.replica.build_local_snapshot_anchor(applied, checksum) {
+                self.compacting = true;
+                let state = self.state.to_le_bytes().to_vec();
+                self.start(Job::Compact(Box::new(anchor), state));
+            }
         }
     }
 

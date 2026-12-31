@@ -1038,6 +1038,51 @@ fn stage_membership_snapshot(state: &mut NodeState, out: &mut StepEffects) {
     }
 }
 
+/// Whether `log` holds an intact entry at the end of the snapshot that is not the snapshot's entry.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        log.spec_wf(),
+))]
+fn contradicts_entry(log: &LogWindow, anchor: &SnapshotAnchor) -> bool {
+    match log.get(anchor.index) {
+        Some(e) => bool_and(
+            !log.is_faulty(anchor.index),
+            bool_or(e.term != anchor.term, e.entry_hash != anchor.entry_hash),
+        ),
+        None => false,
+    }
+}
+
+/// Stages a local snapshot that contains the removal at `removal_index`, for a removed replica
+/// behind the current snapshot. It ends at the last applied entry, because that is the state the
+/// host has. Does nothing while the host still has to confirm one that contains the removal.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wf(),
+        old(state).volatile.vol_log.spec_wf(),
+        old(out).spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+        final(state).volatile.vol_log == old(state).volatile.vol_log,
+        final(out).spec_wf(),
+))]
+fn stage_departure_snapshot(state: &mut NodeState, removal_index: LogIndex, out: &mut StepEffects) {
+    let index = state.volatile.applied_index;
+    if !out.has_room()
+        || index < removal_index
+        || state.volatile.staged_compaction_index >= removal_index
+    {
+        return;
+    }
+    if let Some(anchor) = build_local_snapshot_anchor(state, index) {
+        let persist_id = alloc_persist_id(state);
+        if out.push(Effect::PersistSnapshot { persist_id, anchor }) {
+            state.volatile.staged_compaction_index = index;
+        }
+    }
+}
+
 /// Standard Raft log-completeness predicate: `(t1, i1) >= (t2, i2)`.
 #[inline]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
@@ -2058,6 +2103,113 @@ fn can_fill_lost_header(state: &NodeState, e: EntryMeta) -> bool {
     state.persisted.log.leads_to_term(e, state.persisted.term)
 }
 
+/// Whether this replica has an intact entry at `index` that only its disk lacks. Its write is on its
+/// way: the slot is neither lost nor damaged for good.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        state.persisted.log.spec_wf(),
+        state.volatile.vol_log.spec_wf(),
+))]
+fn waits_for_its_write(state: &NodeState, index: LogIndex) -> bool {
+    index > state.persisted.log.anchor.index
+        && (state.persisted.log.is_faulty(index) || state.persisted.log.get(index).is_none())
+        && !state.volatile.vol_log.is_faulty(index)
+        && state.volatile.vol_log.get(index).is_some()
+}
+
+/// Stages a peer's copy `e` as the repair of the damaged slot `e.index`. Returns false if the
+/// slot's own header is lost and this replica cannot prove yet that `e` belongs there.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wf(),
+        old(state).volatile.vol_log.spec_wf(),
+        old(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        old(out).spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+        final(state).volatile.vol_log.spec_wf(),
+        final(state).volatile.vol_log.spec_anchor() == old(state).volatile.vol_log.spec_anchor(),
+        final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        final(out).spec_wf(),
+))]
+fn fill_damaged_slot(
+    state: &mut NodeState,
+    e: EntryMeta,
+    now: ClockInterval,
+    out: &mut StepEffects,
+) -> bool {
+    if e.term == 0 {
+        return true;
+    }
+    // Bug 1 & D-7b: a slot whose own header is lost (placeholder `(0, 0)`) accepts
+    // a peer's copy only under `can_fill_lost_header`. Otherwise it waits for a
+    // leader `AppendReq` or `InstallSnapshot`. For a known header, check the
+    // ENTRY's own term and hash, never the sender's current term.
+    match state.persisted.log.get(e.index) {
+        Some(existing) if existing.term == 0 || existing.entry_hash == 0 => {
+            if !can_fill_lost_header(state, e) {
+                return false;
+            }
+        }
+        Some(existing) if e.term != existing.term || e.entry_hash != existing.entry_hash => {
+            return true;
+        }
+        None => return true,
+        _ => {}
+    }
+    // The write would have to wait for the new term, but no more writes can wait. The slot stays
+    // damaged, so this replica asks for the entry again.
+    if state.persisted.term < e.term && state.volatile.pending_wal_writes_len >= MAX_PENDING_WAL {
+        return true;
+    }
+    // P1-#3 / D-7a, D-12 & Bug 5: Validate against `persisted.log`, stage repair
+    // ONLY in `vol_log`, and emit `PersistWalEntry { truncate_suffix: false }`.
+    // Bug 5: When a Leader repairs one of its OWN faulty slots, preserve existing
+    // `local_ts` instead of bumping to `now` (prevents renewing an expired Mode B
+    // lease on a partitioned old leader while keeping D-12 for non-leaders!).
+    if state.persisted.log.can_repair_faulty_slot(e) {
+        let repaired = if state.volatile.role == Role::Leader {
+            state.volatile.vol_log.repair_faulty_slot(e)
+        } else {
+            state
+                .volatile
+                .vol_log
+                .repair_faulty_slot_with_ts(e, now.latest)
+        };
+        if repaired {
+            let pid = alloc_persist_id(state);
+            emit_or_defer_wal_write(state, pid, e, false, out);
+        }
+    }
+    true
+}
+
+/// Asks `to` for the highest damaged slot, if that is not the slot of the current query. What a
+/// lost header described is proven through the slots above it, so those must be repaired first.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        state.persisted.log.spec_wf(),
+        old(out).spec_wf(),
+    ensures
+        final(out).spec_wf(),
+        old(out).spec_len() <= final(out).spec_len() <= old(out).spec_len() + 1,
+))]
+fn query_highest_damaged_slot(state: &NodeState, to: NodeId, out: &mut StepEffects) {
+    match state.persisted.log.highest_faulty_index() {
+        Some(index) if index > state.volatile.ctrl_query.target_index => {
+            out.push(Effect::NetSendControl {
+                to,
+                msg: NetMsg::CtrlRepairReq {
+                    term: state.volatile.staged_term,
+                    index,
+                },
+            });
+        }
+        _ => {}
+    }
+}
+
 /// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
@@ -2342,8 +2494,10 @@ fn emit_or_defer_wal_write(
     }
 }
 
-/// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor,
-/// zero faulty predecessors in `persisted.log`, and matching the current intact `vol_log` slot).
+/// Checks whether a queued `PendingWalWrite` is still live (strictly above compacted anchor, and
+/// matching the current intact `vol_log` slot). A damaged entry below it is no reason to drop it:
+/// `vol_log` keeps the entry, so a later write would count it although it is not on disk. The
+/// confirmation of the write waits for the repair.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
         state.persisted.log.spec_wf(),
@@ -2351,13 +2505,6 @@ fn emit_or_defer_wal_write(
 ))]
 fn pending_wal_write_is_live(state: &NodeState, pw: PendingWalWrite) -> bool {
     if pw.entry.index <= state.persisted.log.anchor.index {
-        return false;
-    }
-    if state
-        .persisted
-        .log
-        .has_faulty_upto(pw.entry.index.saturating_sub(1))
-    {
         return false;
     }
     if state.volatile.vol_log.is_faulty(pw.entry.index) {
@@ -3679,10 +3826,17 @@ pub(crate) fn handle_tick(
                     }
                     id += 1;
                 }
-                let handover_expired = bool_and(
-                    state.volatile.end_lease_proposed_term == state.volatile.staged_term,
-                    now.earliest >= state.volatile.election_deadline_tick,
-                );
+                let mut handover_expired = false;
+                if state.volatile.end_lease_proposed_term == state.volatile.staged_term {
+                    // The `EndLease` entry cannot commit while an older lease holds, so the
+                    // handover cannot finish yet. Count down from the end of that lease instead.
+                    if !can_commit_under_lease_guard(state, now) {
+                        state.volatile.election_deadline_tick =
+                            now.earliest.saturating_add(state.cfg.detect_ticks);
+                    } else if now.earliest >= state.volatile.election_deadline_tick {
+                        handover_expired = true;
+                    }
+                }
                 if bool_and(membership.is_quorum(alive), !handover_expired) {
                     state.volatile.last_quorum_ack_tick = now.earliest;
                     state.volatile.last_leader_contact_tick = now.earliest;
@@ -3869,25 +4023,24 @@ pub(crate) fn handle_tick(
                     id != state.cfg.self_id,
                     live_members.contains(id) || removal_index != 0,
                 ) {
-                    // A departing replica still needs the final entry and its commit
-                    // notification. Limit its replication to the removal boundary.
+                    // A departing replica still needs the entries up to its removal and that
+                    // commit index, or it never learns that it left. It can have heard of a later
+                    // commit index before, so name what it is known to hold of the later ones too.
                     let is_departed = !live_members.contains(id);
                     #[cfg(verus_keep_ghost)]
                     vstd::prelude::proof! {
                         assert(removal_index == 0);
                         assert(!is_departed);
                     }
-                    let last_idx = if is_departed {
-                        removal_index
-                    } else {
-                        state.volatile.vol_log.last_index()
-                    };
+                    let p_idx = (id - 1) as usize;
                     let peer_leader_commit = if is_departed {
-                        removal_index
+                        state.volatile.peers[p_idx]
+                            .match_index
+                            .min(state.volatile.commit_index)
+                            .max(removal_index)
                     } else {
                         leader_commit_for_peer(state, id)
                     };
-                    let p_idx = (id - 1) as usize;
                     // Layer 1 dropped-inflight recovery: if peer has been silent while full, drop to Probe
                     if state.volatile.peers[p_idx].inflight_msgs > 0
                         && now
@@ -3904,17 +4057,16 @@ pub(crate) fn handle_tick(
 
                     let next_i = state.volatile.peers[p_idx].next_index;
                     let anchor_i = state.volatile.vol_log.anchor.index;
-                    if bool_and(is_departed, removal_index <= anchor_i) {
-                        // The current durable snapshot now carries the removal in its
-                        // membership. It also catches up peers missing the removed entry.
-                        out.push(Effect::NetSendData {
-                            to: id,
-                            msg: NetMsg::InstallSnapshot {
-                                term: state.volatile.staged_term,
-                                anchor: state.volatile.vol_log.anchor,
-                            },
-                        });
-                    } else if next_i <= anchor_i && anchor_i > 0 {
+                    // The departing replica can hold an older uncommitted change that adds it again.
+                    // Only the leader's entry for that slot removes it, so later entries go out too.
+                    // Send them one by one: a replica that knows of its removal does not answer.
+                    let last_idx =
+                        if bool_and(is_departed, state.volatile.peers[p_idx].inflight_msgs > 0) {
+                            removal_index.max(anchor_i)
+                        } else {
+                            state.volatile.vol_log.last_index()
+                        };
+                    if next_i <= anchor_i && anchor_i > 0 {
                         let mut anchor = state.volatile.vol_log.anchor;
                         // An entry after the snapshot can add this voter, and may need its vote to
                         // commit. The voter would take a snapshot without it for its own removal,
@@ -3925,7 +4077,15 @@ pub(crate) fn handle_tick(
                         ) {
                             anchor.membership.learners = anchor.membership.learners.insert(id);
                         }
-                        if anchor.membership.all_members().contains(id) {
+                        // A removed replica behind the snapshot can only hear of the removal from
+                        // one, so compact past the removal when the snapshot does not carry it.
+                        if bool_and(is_departed, removal_index > anchor_i) {
+                            stage_departure_snapshot(state, removal_index, out);
+                        }
+                        if bool_or(
+                            anchor.membership.all_members().contains(id),
+                            bool_and(is_departed, removal_index <= anchor_i),
+                        ) {
                             out.push(Effect::NetSendData {
                                 to: id,
                                 msg: NetMsg::InstallSnapshot {
@@ -4575,6 +4735,12 @@ fn handle_takeover_handoff_request(state: &mut NodeState, target: NodeId, out: &
     // A target that has yet to store the change that adds it must not learn the commit index. It
     // can follow the removal of an older replica with the same id, and would take it for its own.
     if peer.match_index < commit_index || leader_commit_for_peer(state, target) != commit_index {
+        return;
+    }
+    // The target must hold every entry of this log. One that still has an older entry where this
+    // leader has a newer one would depose this leader and then lose the election, because the
+    // other voters hold the newer entries.
+    if peer.match_index < state.volatile.vol_log.last_index() {
         return;
     }
     // The target must know that an `EndLease` committed before it campaigns. Otherwise it waits
@@ -6653,7 +6819,11 @@ pub(crate) fn handle_net_append_req(
             // The leader has every committed entry, so this replica no longer needs its doubtful
             // copies. Dropping them any earlier could drop the last good copy of an entry.
             state.volatile.vol_log.distrust_behind_lost_slots(term);
-            state.persisted.log.distrust_behind_lost_slots(term);
+            // If `vol_log` has no damaged slot left, every repair is on its way to the disk. Then
+            // the entries behind them are proven, and dropping them here would only lose them.
+            if state.volatile.vol_log.has_any_faulty() {
+                state.persisted.log.distrust_behind_lost_slots(term);
+            }
             handle_net_append_entry(
                 state,
                 from,
@@ -7814,7 +7984,12 @@ pub(crate) fn handle_net_recv(
                     anchor.index > state.volatile.commit_index,
                     anchor.index >= state.volatile.known_leader_commit,
                 );
-                let covers_config = anchor.index >= state.volatile.vol_log.last_conf_change_index();
+                // If the snapshot contradicts the entry it ends at, no entry from there on is
+                // committed, so a later change in this log does not count.
+                let covers_config = bool_or(
+                    anchor.index >= state.volatile.vol_log.last_conf_change_index(),
+                    contradicts_entry(&state.volatile.vol_log, &anchor),
+                );
                 let removal_snapshot = bool_and(
                     bool_and(advances, covers_config),
                     bool_and(
@@ -7823,6 +7998,36 @@ pub(crate) fn handle_net_recv(
                     ),
                 );
                 if !removal_snapshot {
+                    // The replica may hold the snapshot's last entry and, above it, an older
+                    // change that it has not committed. Say where it matches, so the leader
+                    // sends the entries above the snapshot and they replace that change.
+                    let holds_anchor = bool_and(
+                        opt_u64_eq_val(state.persisted.log.term_of(anchor.index), anchor.term),
+                        opt_u128_eq_val(
+                            state.persisted.log.hash_of(anchor.index),
+                            anchor.entry_hash,
+                        ),
+                    );
+                    if bool_and(
+                        holds_anchor,
+                        !state.persisted.log.has_faulty_upto(anchor.index),
+                    ) {
+                        let resp = NetMsg::AppendResp {
+                            term: state.volatile.staged_term,
+                            success: false,
+                            match_idx: 0,
+                            conflict_idx: anchor.index,
+                            conflict_term: anchor.term,
+                        };
+                        if hs_pid != 0 {
+                            queue_pending_send(state, hs_pid, from, true, resp);
+                        } else {
+                            out.push(Effect::NetSendControl {
+                                to: from,
+                                msg: resp,
+                            });
+                        }
+                    }
                     return;
                 }
             }
@@ -7891,12 +8096,7 @@ pub(crate) fn handle_net_recv(
             // P0-3 & D-10: NEVER return false Nack for compacted (<= anchor.index) or staged
             // vol_log slots, and do NOT report a transiently unsynced vol_log slot as Faulty
             // (defer reply so peer retries once WAL fsync finishes instead of SafeHalting!).
-            if index > state.persisted.log.anchor.index
-                && !state.persisted.log.is_faulty(index)
-                && !state.volatile.vol_log.is_faulty(index)
-                && state.persisted.log.get(index).is_none()
-                && state.volatile.vol_log.get(index).is_some()
-            {
+            if waits_for_its_write(state, index) {
                 return;
             }
             let status = if index <= state.persisted.log.anchor.index {
@@ -7924,11 +8124,23 @@ pub(crate) fn handle_net_recv(
             index,
             status,
         } => {
-            if index != state.volatile.ctrl_query.target_index {
+            let target = state.volatile.ctrl_query.target_index;
+            if target == 0 || index < target {
                 return;
             }
             let membership = state.persisted.log.latest_membership();
             if from == state.cfg.self_id || !membership.all_voters().contains(from) {
+                return;
+            }
+            if index > target {
+                // Only a copy of the entry counts here. The other answers decide something for
+                // the slot of the current query alone.
+                match status {
+                    CtrlSlotStatus::Present(e) if e.index == index => {
+                        fill_damaged_slot(state, e, now, out);
+                    }
+                    _ => {}
+                }
                 return;
             }
             match status {
@@ -7942,45 +8154,8 @@ pub(crate) fn handle_net_recv(
                     }
                 }
                 CtrlSlotStatus::Present(e) => {
-                    if e.index != index || e.term == 0 {
-                        return;
-                    }
-                    // Bug 1 & D-7b: a slot whose own header is lost (placeholder `(0, 0)`) accepts
-                    // a peer's copy only under `can_fill_lost_header`. Otherwise it waits for a
-                    // leader `AppendReq` or `InstallSnapshot`. For a known header, check the
-                    // ENTRY's own term and hash, never the sender's current term.
-                    match state.persisted.log.get(index) {
-                        Some(existing) if existing.term == 0 || existing.entry_hash == 0 => {
-                            if !can_fill_lost_header(state, e) {
-                                return;
-                            }
-                        }
-                        Some(existing)
-                            if e.term != existing.term || e.entry_hash != existing.entry_hash =>
-                        {
-                            return;
-                        }
-                        None => return,
-                        _ => {}
-                    }
-                    // P1-#3 / D-7a, D-12 & Bug 5: Validate against `persisted.log`, stage repair
-                    // ONLY in `vol_log`, and emit `PersistWalEntry { truncate_suffix: false }`.
-                    // Bug 5: When a Leader repairs one of its OWN faulty slots, preserve existing
-                    // `local_ts` instead of bumping to `now` (prevents renewing an expired Mode B
-                    // lease on a partitioned old leader while keeping D-12 for non-leaders!).
-                    if state.persisted.log.can_repair_faulty_slot(e) {
-                        let repaired = if state.volatile.role == Role::Leader {
-                            state.volatile.vol_log.repair_faulty_slot(e)
-                        } else {
-                            state
-                                .volatile
-                                .vol_log
-                                .repair_faulty_slot_with_ts(e, now.latest)
-                        };
-                        if repaired {
-                            let pid = alloc_persist_id(state);
-                            emit_or_defer_wal_write(state, pid, e, false, out);
-                        }
+                    if e.index == index && !fill_damaged_slot(state, e, now, out) {
+                        query_highest_damaged_slot(state, from, out);
                     }
                 }
                 CtrlSlotStatus::Nack => {
@@ -8019,7 +8194,8 @@ pub(crate) fn handle_net_recv(
                                 .nack_peers
                                 .union(state.volatile.ctrl_query.faulty_peers)
                                 .insert(state.cfg.self_id);
-                            if replied.intersect(all_v) == all_v
+                            if !waits_for_its_write(state, index)
+                                && replied.intersect(all_v) == all_v
                                 && !membership.is_nack_quorum(state.volatile.ctrl_query.nack_peers)
                             {
                                 let reason = SafeHaltReason::CtrlUnrecoverableCorruption { index };
@@ -8042,7 +8218,8 @@ pub(crate) fn handle_net_recv(
                             .union(state.volatile.ctrl_query.faulty_peers)
                             .insert(from)
                             .insert(state.cfg.self_id);
-                        if replied.intersect(all_v) == all_v
+                        if !waits_for_its_write(state, index)
+                            && replied.intersect(all_v) == all_v
                             && !membership.is_nack_quorum(non_faulty)
                         {
                             let reason = SafeHaltReason::CtrlUnrecoverableCorruption { index };
@@ -8062,7 +8239,8 @@ pub(crate) fn handle_net_recv(
                         .nack_peers
                         .union(state.volatile.ctrl_query.faulty_peers)
                         .insert(state.cfg.self_id);
-                    if replied.intersect(all_v) == all_v
+                    if !waits_for_its_write(state, index)
+                        && replied.intersect(all_v) == all_v
                         && !membership.is_nack_quorum(state.volatile.ctrl_query.nack_peers)
                     {
                         let reason = SafeHaltReason::CtrlUnrecoverableCorruption { index };
@@ -8682,6 +8860,36 @@ fn sync_persisted_log_to_wal(
     }
 }
 
+/// Records the durable repair of the damaged slot `index` while an earlier slot is still damaged.
+/// The replica must not acknowledge or commit anything past that earlier slot, but the repaired
+/// entry can prove what belongs there. If a leader has replaced or cut entries in the meantime, the
+/// log stays as it is.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wave1_clean(),
+        old(state).volatile.vol_log.spec_wave1_clean(),
+        old(state).volatile.vol_log.spec_anchor() == old(state).persisted.log.spec_anchor(),
+    ensures
+        *final(state) == *old(state),
+))]
+fn record_repair_above_damaged_slot(state: &mut NodeState, index: LogIndex, now: ClockInterval) {
+    if !state.persisted.log.is_faulty(index)
+        || state.persisted.log.is_replaced_in(&state.volatile.vol_log)
+    {
+        return;
+    }
+    if let Some(e) = state.volatile.vol_log.get(index) {
+        let local_t = state
+            .volatile
+            .vol_log
+            .local_ts_of(index)
+            .unwrap_or(now.latest);
+        if state.persisted.log.repair_faulty_slot_with_ts(e, local_t) {
+            refresh_recovery_role(state);
+        }
+    }
+}
+
 #[allow(clippy::too_many_arguments)]
 #[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
@@ -8838,19 +9046,24 @@ pub(crate) fn handle_persist_ack_wal(
     now: ClockInterval,
     out: &mut StepEffects,
 ) {
-    // Reject stale WAL completions whose (index, term) no longer matches vol_log,
+    // Reject stale WAL completions whose (index, term) no longer matches vol_log, or
     // where `vol_log[durable_index]` was reverted back to a `.faulty` placeholder
-    // by an intervening `become_follower`, OR where a strictly earlier slot in
-    // `persisted.log` is `.faulty` (P0-1 / D-5: never advance or ack past a faulty prefix!).
+    // by an intervening `become_follower`.
     // P1-4: Free any pending_sends bound to this stale persist_id so slots never leak.
     if !opt_u64_eq_val(state.volatile.vol_log.term_of(durable_index), durable_term)
         || state.volatile.vol_log.is_faulty(durable_index)
-        || (durable_index > state.persisted.log.anchor.index
-            && state
-                .persisted
-                .log
-                .has_faulty_upto(durable_index.saturating_sub(1)))
     {
+        drop_pending_sends_exact(state, persist_id);
+        return;
+    }
+    // P0-1 / D-5: Never advance or ack past a strictly earlier `.faulty` slot in `persisted.log`!
+    if durable_index > state.persisted.log.anchor.index
+        && state
+            .persisted
+            .log
+            .has_faulty_upto(durable_index.saturating_sub(1))
+    {
+        record_repair_above_damaged_slot(state, durable_index, now);
         drop_pending_sends_exact(state, persist_id);
         return;
     }
@@ -9374,8 +9587,17 @@ fn handle_local_corrupt_slot(
     // CTRL safe rule: mark `.faulty`, NEVER truncate locally, stop voting if uncommitted,
     // invalidate queued votes/append acks past the damaged slot, and query peers for
     // hash-verified repair or `quorum_nack_prepare`!
+    // If the log already holds another entry in this slot, that one is not damaged: its write is
+    // still on its way. A lost header (hash 0) does not tell which entry the slot held.
+    let old_hash = state.persisted.log.hash_of(index);
+    let is_replaced = match (old_hash, state.volatile.vol_log.hash_of(index)) {
+        (Some(old), Some(new)) => old != 0 && new != old,
+        _ => false,
+    };
     if state.persisted.log.mark_faulty(index) {
-        state.volatile.vol_log.mark_faulty(index);
+        if !is_replaced {
+            state.volatile.vol_log.mark_faulty(index);
+        }
         prune_pending_wal_writes(state);
         drop_pending_append_acks_from(state, index);
         if index > state.volatile.commit_index {

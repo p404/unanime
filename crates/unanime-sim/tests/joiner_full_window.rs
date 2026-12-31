@@ -12,6 +12,8 @@ use unanime_kernel::{
 };
 use unanime_sim::{SimCluster, SimNode, SwarmConfig};
 
+/// Timings in which the leader first has to find out what the joining voter holds. They are rare.
+const RARE_SEEDS: [u64; 7] = [570, 702, 708, 786, 813, 918, 984];
 /// The leader compacted up to here. The next entry adds voter 4.
 const COMPACTED: u64 = 55;
 const LAST: u64 = 65;
@@ -155,7 +157,7 @@ fn compact_full_logs(cluster: &mut SimCluster) {
 #[test]
 fn a_voter_that_joins_with_a_full_log_does_not_stop_the_group() {
     let log = history();
-    for seed in 1..=120 {
+    for seed in (1..=120).chain(RARE_SEEDS) {
         let network = SwarmConfig {
             net_drop_pct: if seed % 3 == 0 { 10 } else { 0 },
             net_dup_pct: 0,

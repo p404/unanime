@@ -8,7 +8,8 @@
 mod support;
 
 use support::{Disk, Group, Node, at, group_with_entries, voters};
-use unanime_kernel::{ClockMode, EntryKind, EntryMeta, NodeSet};
+use unanime_kernel::{ClockMode, CtrlSlotStatus, EntryKind, EntryMeta, NetMsg, NodeSet};
+use unanime_net::{Lane, WireEnvelope, WirePayload};
 use unanime_storage::{BlockDevice, HEADER_SLOT_SIZE, SuperblockRecord, payload_digest_128};
 
 const LEGACY_PREPARES: &[u8] =
@@ -113,6 +114,143 @@ fn group_recovers_when_every_replica_loses_a_different_header() {
         group.run(5_000);
         group.assert_commits_a_new_write();
     }
+}
+
+/// Replicas 1 and 2 lose the same two headers. What the lower slot held can only be proven through
+/// the higher one, so that one must be repaired first.
+#[test]
+fn group_recovers_when_two_replicas_lose_the_same_two_headers() {
+    for failover in [false, true] {
+        for (low, high) in [(1, 2), (1, 4), (2, 3), (2, 4), (3, 4)] {
+            for lose_prepares in [false, true] {
+                let (mut disks, now) = stopped_group(failover);
+                for disk in &mut disks[..2] {
+                    disk.lose_header(low, lose_prepares);
+                    disk.lose_header(high, lose_prepares);
+                }
+                let mut group = Group::open(disks, now);
+                group.run(5_000);
+                group.assert_commits_a_new_write();
+            }
+        }
+    }
+}
+
+/// Only one good copy is left, and the replica that needs it lost every header but the last one.
+#[test]
+fn replica_repairs_many_lost_headers_from_one_peer() {
+    for failover in [false, true] {
+        let (mut disks, now) = stopped_group(failover);
+        for index in 1..=4 {
+            disks[0].lose_header(index, true);
+        }
+        let mut group = Group::open(disks, now);
+        group.nodes[2] = None;
+        assert_eq!(
+            group.nodes[0].as_ref().unwrap().faulty_at_boot,
+            [1, 2, 3, 4]
+        );
+        group.run(5_000);
+        group.assert_commits_a_new_write();
+    }
+}
+
+/// Restarts a group in which replica 1 lost the headers in `lost`. Replica 2 answers replica 1 with
+/// the entries in `answers` and stops: the first entry of `lost` comes from it as the leader, and
+/// the others are repairs. The writes of replica 1 still wait, and its host took the first `taken`.
+fn group_with_waiting_repairs(lost: &[u64], answers: &[u64], taken: usize) -> Group {
+    let (mut disks, now) = stopped_group(true);
+    for &index in lost {
+        disks[0].lose_header(index, true);
+    }
+    let mut group = Group::open(disks, now);
+    let leader = group.nodes[1].take().unwrap();
+    let log = leader.replica.kernel_state().persisted.log;
+    let damaged = group.nodes[0].as_mut().unwrap();
+    damaged.confirms_batches = true;
+    damaged.has_slow_disk = true;
+    assert_eq!(damaged.faulty_at_boot, lost);
+    let _ = damaged.drain(now);
+
+    let term = damaged.replica.term();
+    for (position, &index) in answers.iter().enumerate() {
+        if position == taken {
+            let _ = damaged.drain(now);
+        }
+        let before = log.get(index - 1).unwrap();
+        let msg = if index == lost[0] {
+            NetMsg::AppendReq {
+                term,
+                prev_idx: before.index,
+                prev_term: before.term,
+                prev_hash: before.entry_hash,
+                entry: log.get(index),
+                leader_commit: 0,
+            }
+        } else {
+            NetMsg::CtrlRepairResp {
+                term,
+                index,
+                status: CtrlSlotStatus::Present(log.get(index).unwrap()),
+            }
+        };
+        let body = leader.wal.read_payload(index).unwrap().unwrap();
+        let envelope = WireEnvelope {
+            from: 2,
+            to: 1,
+            lane: Lane::Data,
+            payload: WirePayload::Consensus { msg, body },
+        };
+        damaged.replica.step_wire(envelope, at(now), now, 400);
+    }
+    if taken == answers.len() {
+        let _ = damaged.drain(now);
+    }
+    let waiting = damaged.waiting_writes.iter().map(|w| w.1.index);
+    assert_eq!(waiting.collect::<Vec<_>>(), answers[..taken]);
+    group
+}
+
+/// Replica 1 repairs the first and the last lost slot. Its host confirms both writes with the last
+/// one, so the replica does not hear that the lower one is stored. It must ask for that slot again,
+/// or it cannot vote and the two replicas that are left elect nobody.
+fn leader_stops_after_two_repairs_with_one_confirmation(lost: &[u64]) {
+    let mut group = group_with_waiting_repairs(lost, &[lost[0], *lost.last().unwrap()], 2);
+    let now = group.now;
+    let damaged = group.nodes[0].as_mut().unwrap();
+    damaged.store_writes(2, now);
+    damaged.has_slow_disk = false;
+    group.run(3_000);
+    group.assert_commits_a_new_write();
+}
+
+/// The leader sent slot 2 twice. The host confirms the first write of it together with the repair of
+/// slot 3, and stores the second one later.
+#[test]
+fn second_write_of_a_repaired_slot_counts() {
+    for taken in [2, 3] {
+        let mut group = group_with_waiting_repairs(&[2, 3], &[2, 3, 2], taken);
+        let now = group.now;
+        let damaged = group.nodes[0].as_mut().unwrap();
+        damaged.store_writes(2, now);
+        damaged.has_slow_disk = false;
+        damaged.store_writes(1, now);
+        let _ = damaged.drain(now);
+        let log = &damaged.replica.kernel_state().persisted.log;
+        assert!(!log.has_any_faulty(), "taken {taken}");
+    }
+}
+
+#[test]
+fn leader_stops_after_the_repair_of_two_slots_side_by_side() {
+    leader_stops_after_two_repairs_with_one_confirmation(&[2, 3]);
+    leader_stops_after_two_repairs_with_one_confirmation(&[2, 3, 4]);
+}
+
+/// Slot 3 shows an entry, but the leader's entry for slot 2 makes it doubtful.
+#[test]
+fn leader_stops_after_the_repair_of_two_slots_around_another() {
+    leader_stops_after_two_repairs_with_one_confirmation(&[2, 4]);
 }
 
 const OLD_TERM: u64 = 3;

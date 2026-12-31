@@ -1146,7 +1146,9 @@ fn wal_circular_prepare_ring_wrap_sustained_load_boundaries_and_recovery() {
     assert!(rec_b.faulty_indices.is_empty());
     assert!(rec_b.truncated_torn_tail.is_empty());
     assert_eq!(rec_b.log.last_index(), 5);
-    assert_eq!(rec_b.next_prepare_offset, 400);
+    // The tail ends at 400, 112 bytes short of the next subsector boundary: less than a
+    // frame prefix, so the next frame starts on that boundary.
+    assert_eq!(rec_b.next_prepare_offset, 512);
 
     // Exact full-cap fit at offset 0 after recycling all but a small gap? Test frame_len == cap
     // after cursor > 0 (recycle all live slots is reset to 0, so test on fresh cursor > 0):
@@ -1331,7 +1333,8 @@ fn wal_circular_prepare_ring_wrap_sustained_load_boundaries_and_recovery() {
     fwal.mark_header_faulty(3, 1).unwrap();
     let frec = fwal.recover(genesis_anchor, 4, 3300).unwrap();
     assert_eq!(frec.faulty_indices, vec![3]);
-    assert_eq!(frec.next_prepare_offset, 400);
+    // The tail ends at 400, too close to the subsector boundary for another prefix.
+    assert_eq!(frec.next_prepare_offset, 512);
 
     // 5. Mid-log `repair_slot(2)` -> `recover()` -> `append_and_sync(b4)` MUST advance past
     //    repaired slot 2 (unwrapped) instead of colliding with it!

@@ -2,7 +2,62 @@
 
 All notable changes to Unanime are documented in this file.
 
-## [Unreleased]
+## [0.1.6] - 2026-12-31
+
+### Fixed
+- **A group recovers when a replica loses several WAL headers.** A replica asked its peers
+  only for its lowest damaged slot. What a lost header described is proven through the slots
+  above it, so a second lost slot there blocked the repair for good. The replica now also asks
+  for its highest damaged slot, and uses a repaired slot as proof while a lower one is still
+  damaged. In 24,000 random groups that restart with lost headers, every group whose logs
+  still show what was lost now goes on, if each damaged replica has an entry of its last term.
+  Leaders still need to call `propose_noop` after each election. A group can still stop if the
+  only good replica has compacted the lost entry: see section 4 of `docs/correctness-spec.md`.
+- **A repair is asked for again if the host skipped its confirmation.** A host may confirm a
+  batch of WAL writes with the last one. If the batch held a repair of a lower damaged slot,
+  the replica took that repair for running until its next restart and could not vote.
+- **A write counts after the repair of an older entry.** If the host confirmed a write while an
+  older entry was damaged, a leader never counted that write. With another replica down, the
+  group then committed nothing until the next write or a new leader.
+- **An entry that is damaged before it counts is written again.** `report_local_corruption`
+  ignored an entry whose write was not confirmed yet, or did not count yet because an older one
+  was damaged. The replica then counted the damaged entry once a later write was confirmed. It
+  now hands out the write of that entry again, and counts no later entry before it.
+- **Damage to an entry no longer blocks the one that replaces it.** If the host reported an entry
+  as damaged while its replacement still had to be written, the replica also took the replacement
+  for damaged. It then ignored that write and could not vote until its next restart.
+- **Damage to an old entry no longer drops newer writes.** Entries of a new term wait until the host
+  has stored that term. If the host reported an older entry as damaged in the meantime, the replica
+  forgot these writes but kept the entries. After the repair, the next write could count such an
+  entry although it was never written. The replica then acknowledged an entry it did not have.
+- **A late confirmation no longer counts a damaged repair.** The host could report an entry as
+  damaged, store its repair, find that copy damaged too, and only then confirm the repair. The
+  replica then counted the entry as intact.
+- **An entry counts only if every entry below it is confirmed.** The kernel counts all entries up
+  to a confirmed write. The driver now checks first that the host has confirmed a write for each of
+  them.
+- **Repairs that are confirmed together all count.** The replica took all but the last for lost and
+  needed its peers again.
+- **A replica no longer halts while a repair is on its way.** If its peers reported the entry as
+  missing or damaged in the meantime, it stopped although it had the entry again.
+- **An intact entry behind a repaired one is no longer forgotten** when a new leader sends its first
+  entry before the repair is stored.
+- **A repair is no longer lost while many writes wait.** If 16 writes already waited for a new term
+  to be stored, a repair of an older entry was dropped, and later answers could not repeat it.
+- **More removed replicas hear of their removal.** A replica did not learn of it if it was
+  added and removed after the last snapshot of the leader, or if it still held an older,
+  uncommitted change that adds it again. For this, a leader can now ask its host for a snapshot
+  through `persist_snapshots` when it removes a replica, not only when it adds one.
+- **`request_takeover` no longer deposes a leader for nothing.** The leader compared only
+  indexes, so it could hand over to a replica with older entries, which then lost the election.
+  The target must now hold every entry of the leader. Without `propose_end_lease`, the request
+  is still a single attempt, so ask again if the target was behind.
+- **A handover waits for an older lease.** A leader that still had to wait for the lease of
+  the leader before it could step down before its `EndLease` entry was able to commit.
+- `WalRecoveryReport::next_prepare_offset` is the offset of the next write. It could be up to
+  151 bytes too low.
+- The `background_compaction` example no longer panics if the replica cannot build a snapshot
+  anchor.
 
 ## [0.1.5] - 2026-12-30
 

@@ -77,7 +77,7 @@ pub struct WalRecoveryReport {
     pub truncated_torn_tail: Vec<LogIndex>,
     /// Indices marked CTRL `.faulty` (NOT truncated; require peer repair or `quorum_nack_prepare`).
     pub faulty_indices: Vec<LogIndex>,
-    /// Highest valid `prepare_offset` end in `wal_prepares` (for next append cursor).
+    /// Offset in `wal_prepares` where the next write starts, unless it has to wrap.
     pub next_prepare_offset: u64,
 }
 
@@ -1612,7 +1612,7 @@ impl<P: BlockDevice, H: BlockDevice> TwoRingWal<P, H> {
             payloads,
             truncated_torn_tail,
             faulty_indices,
-            next_prepare_offset: highest_prepare_end,
+            next_prepare_offset: self.next_prepare_offset,
         })
     }
 
