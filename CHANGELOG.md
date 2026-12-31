@@ -4,6 +4,8 @@ All notable changes to Unanime are documented in this file.
 
 ## [Unreleased]
 
+## [0.1.5] - 2026-12-30
+
 ### Added
 - **Commit hints (`unanime-core`, `unanime-storage`).**
   `UnanimeReplica::enable_commit_hints`, `commit_hint`, `commit_hint_due` and
@@ -13,6 +15,8 @@ All notable changes to Unanime are documented in this file.
 - `UnanimeReplica::propose_end_lease` starts a planned handover. Call `request_takeover`
   right after it: the driver sends the takeover when the `EndLease` entry has committed and
   the target has it, and repeats it on every tick.
+- `unanime_kernel::begin_wal_write` and `forget_wal_write`, for hosts that call
+  `unanime_kernel::step` themselves.
 - The `background_compaction` example stores checkpoints and the superblock on a second
   thread, so that writes do not wait for a compaction, and compares the two ways.
 
@@ -45,6 +49,12 @@ All notable changes to Unanime are documented in this file.
   that the `EndLease` entry committed before it hands over.
 - **A handover that nobody takes over no longer blocks the group.** The old leader
   refused reads and writes forever. It now steps down after `detect_ticks`.
+- **The first lease after a start is no longer 1 ms too long.** `MonotonicClock` stood still
+  in its first millisecond. A leader elected in that time could serve reads slightly longer
+  than `lease_delta` allows, if `drift_epsilon` was smaller than that.
+- **An older `EndLease` no longer hides a newer one.** A leader with a slow disk can apply an
+  old `EndLease` entry after the group has committed its own. It then forgot that its own had
+  committed and did not hand over.
 - **No inherited reads after a compacted `EndLease`.** With bounded clocks, a new
   leader that had compacted or received the `EndLease` entry in a snapshot could
   still serve reads from the ended lease, while its successor skipped the wait.
@@ -57,13 +67,45 @@ All notable changes to Unanime are documented in this file.
   0.1.3 and 0.1.4 read every uncompacted 0.1.1 entry as corrupt. Restarting all
   replicas at once on those versions halted the group with
   `CtrlUnrecoverableCorruption`. Recovery now reads both layouts.
-
 - **A replaced entry no longer comes back during a WAL write.** The replica counted on the
   old entries until the host acknowledged the write that replaced them. If the term
   changed in that time, or a snapshot was acknowledged, it took entries for durable that
   the disk had already lost, and a restart could lose a committed entry. The replica now
-  drops them when the host takes the write. Hosts of 0.1.4 and earlier must acknowledge
-  each WAL write before they give the replica any other input.
+  drops them when the host takes the write. An acknowledgement also no longer counts if a
+  later write that the host has yet to run removes or replaces the entry again. Hosts of
+  0.1.4 and earlier must acknowledge each WAL write before they give the replica any other
+  input.
+- **Entries are no longer applied again on top of a snapshot that contains them.** If a
+  heartbeat arrived or an election started while the host was installing a received
+  snapshot, `take_ready` could return entries that the snapshot already contains. It could
+  also return entries after the snapshot in the same batch, and installing the snapshot
+  then undid them.
+- **A group no longer stops for good if it compacts while voters are being added.** The
+  leader does not send a snapshot to a voter that the snapshot does not name. If the
+  leader compacted right after a change that adds voters directly, for example from one
+  replica to three, the new voters could get neither the log nor a snapshot. The leader
+  now names the voter as a learner in the snapshot that it sends. This also helps a group
+  that has already stopped. Adding the replicas as learners first was not affected.
+- **A joining voter no longer stops the group when its log is full.** The leader did not
+  tell it the commit index until the change was committed. It could then not compact, nor
+  store the entry that commits the change. It now learns the commit index once it has
+  stored the change. It does not follow it past an older change that left it out, because it
+  would take itself for removed if a new leader replaced the change that adds it.
+- **A voter that is being removed can lead until its removal commits.** If the entry that
+  ends a change had reached only voters that leave, and their leader failed, nobody could
+  be elected. The others lacked that entry, and those that had it did not campaign.
+- **Replies no longer get stuck behind writes that never finish.** A follower keeps at most
+  16 replies that wait for a WAL write. Writes that a snapshot replaced, or that the host
+  dropped, kept their places, so the follower could confirm new entries only on heartbeats
+  until the next term.
+- **A received snapshot removes old WAL entries that do not follow it.** After a crash they
+  could look like damaged entries. The replica could then not vote until a leader repaired
+  them, and with another replica down the group stopped. `take_ready` now returns the
+  truncation together with the snapshot. Hosts must run `truncate_wal_suffix_above` before
+  they store the snapshot.
+- **A slow vote write no longer deposes a healthy leader.** A candidate whose own vote was
+  not on disk yet could give up and start over. Its vote requests still went out once the
+  write finished, and the group lost its leader for nothing.
 - **A stale entry no longer hides damaged slots above it.** If a slot lost its header and
   an old entry was left behind it, the next entry from the leader removed every slot
   above, including slots that could hold acknowledged entries. Those slots now stay
@@ -102,6 +144,9 @@ All notable changes to Unanime are documented in this file.
 - Hosts that call `unanime_kernel::step` themselves must call the new `begin_wal_write`
   before they start the write of a `PersistWalEntry` effect. `UnanimeReplica` does this in
   `take_ready`.
+- After a write fails with `WalCapacityExceeded`, a host must drop the taken writes that the
+  log no longer holds, and store the failed one before any later write. `ReadyWork`
+  describes the rules.
 
 ### Compatibility
 - The WAL format is unchanged from 0.1.4: new entries still use the 152-byte
@@ -114,6 +159,9 @@ All notable changes to Unanime are documented in this file.
   0.1.4 wrote keeps one weakness until it is compacted: if the disk stores the truncation
   marker of a slot but loses the header written over it in the same sync, that entry looks
   removed.
+- Slots above a lost header now stay in the log and keep their space in the prepare ring
+  until they are repaired. A host that frees that space itself before it stores a
+  replacing entry must not expect those slots to be gone.
 - To use the id of a removed replica again, add it to the group and drop messages that
   still wait for the old replica before you start the new one. Before, the other order
   could work after a leader change. Now the new replica can hear of the old removal and
