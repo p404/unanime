@@ -1,4 +1,4 @@
-# `unanime` Protocol & Systems Specification (`0.1.6`)
+# `unanime` Protocol & Systems Specification (`0.1.7`)
 
 **Scope:** Crash- and storage-fault-tolerant, sans-IO Raft consensus library for
 Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
@@ -6,7 +6,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 
 ## 0. Implementation & Responsibility Scope
 
-| Capability | Status in `0.1.6` | Entry Point |
+| Capability | Status in `0.1.7` | Entry Point |
 | --- | --- | --- |
 | Deterministic `no_std` consensus kernel (`PersistedState` / `VolatileState`, `PersistAck` barrier) | Implemented | `unanime_kernel::step` |
 | Parallel leader forward-before-sync with strict `match_index[self]` durability gating | Implemented | `unanime_kernel::step` |
@@ -20,7 +20,7 @@ Rust targeting single-region multi-AZ deployments ($n = 3$ primary, up to
 | 2-ring WAL (`wal_prepares` + `wal_headers`), in-place recycling, CRC32C wire framing | Implemented | `TwoRingWal`, `unanime_net` |
 | Pluggable `LivenessProvider` (`NoopLiveness` and `StoreLivenessFabric` `LSU == max_lsu` guard) | Implemented | `LivenessProvider`, `StoreLivenessFabric` |
 | Safety-orthogonal fail-slow canary triggering Pre-Vote leader rotation | Implemented | `FailSlowCanary`, `Input::TriggerCanaryRotation` |
-| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.6` |
+| `SuperblockRecord::{fortified_lead, fortified_lead_epoch}` storage fields | Reserved (`0`) | Persisted in schema; unused by kernel in `0.1.7` |
 | Event loop, durable sync barriers, snapshot payload transfer, clock bounds, peer transport/auth | Host responsibility | Application driving `UnanimeReplica` |
 | Follower local reads / multi-group manager | Not implemented | Out of scope for `0.1.x` |
 
@@ -62,8 +62,8 @@ PersistedState (durable on 5-copy SuperblockStore + 2-ring TwoRingWal):
   term:                  Term             // monotonic term
   voted_for:             NodeId           // vote in `term` (0 = none)
   log:                   LogWindow        // durable anchor + up to MAX_LOG_WINDOW (64) slots + faulty_bits: u64
-  fortified_lead:        NodeId           // reserved (0 in 0.1.6)
-  fortified_lead_epoch:  u64              // reserved (0 in 0.1.6)
+  fortified_lead:        NodeId           // reserved (0 in 0.1.7)
+  fortified_lead_epoch:  u64              // reserved (0 in 0.1.7)
   dedup:                 DedupRing        // client dedup ring at `log.anchor.index`
 
 VolatileState (reconstructed by `crash_recover`):
@@ -241,7 +241,8 @@ VolatileState (reconstructed by `crash_recover`):
 - **Preallocation & recycling:** `OsFileDevice::open` synchronously pre-zeroes
   newly allocated space in 256 KiB chunks and syncs the parent directory.
   `TwoRingWal::recycle_upto` reclaims slots `<= upto_index` and zeroes evicted
-  header slots. Hosts should size the `wal_prepares` ring with spare room beyond
+  header slots. If no slot is left, not even a `.faulty` one, the next write starts at
+  offset 0. Hosts should size the `wal_prepares` ring with spare room beyond
   normal client payloads for empty control frames (`PREPARE_PREFIX_SIZE + 4`
   bytes each) appended during recovery.
 - **Recovery classification (`TwoRingWal::recover`):**
@@ -250,11 +251,27 @@ VolatileState (reconstructed by `crash_recover`):
     `max_inflight_writes`.
   - *Corrupt prefix, lost header, or view mismatch (`header.term != prepare.term`):*
     marked `.faulty` (never locally truncated).
+  - *Corrupt header* (bad checksum, foreign index, or unreadable): below an entry that another record
+    proves, it is a `.faulty` slot. Above the last such entry, it stands for a lost entry if it still
+    names its slot (the magic number and the index are intact), if Ring 1 has a frame of that index,
+    also one that was replaced, or if part of Ring 1 is unreadable. Every empty slot below it is then
+    lost too. Behind a truncation marker that no newer header follows, it never counts. Recovery
+    takes any other corrupt header for a leftover and writes a marker over it. It fails if the device
+    refuses that write. A corrupt truncation marker directly above the log can look like one lost
+    entry.
+  - *Fault budget:* one fault per slot. Each entry is stored twice, as a frame and as a header.
+    If the disk loses both copies of the newest entry, nothing shows that it was written, and the
+    replica does not know that it acknowledged it.
   - *Next write position:* behind the newest intact frame that a header names or that belongs
     to a `.faulty` slot. Compacted frames and frames that a truncation retired do not count.
   - *Overwriting a lost slot's frame:* if a write lands on a frame of a slot with an unknown
-    header, the slot is first marked `FLAG_FAULTY_INVALID` in Ring 2 and synced. The frame can
-    be the only sign that the slot was ever written.
+    header, the slot is first marked `FLAG_FAULTY_INVALID` in Ring 2, synced and read back. The
+    frame can be the only sign that the slot was ever written. If the mark cannot be read, the write
+    fails before it touches the frame, and the WAL handle is poisoned.
+  - *Dropped appends:* recovery erases every damaged frame of an index above the end of the recovered
+    log, up to the last index that fits into the log window. Otherwise a torn append could look like a
+    lost entry after the next write or compaction. An acknowledged entry is not lost this way: its
+    header is intact if its frame is damaged, so the log does not end below it.
 - **CTRL peer repair & `nack_quorum`:**
   - A `.faulty` slot never sends `Present` or `Nack`.
   - A faulty slot is discarded only upon collecting a joint-aware
@@ -269,11 +286,38 @@ VolatileState (reconstructed by `crash_recover`):
     `persisted.term`: it has that term, or the known slots after it link it by hash
     to an entry that does. That leader's log contains every entry committed before
     its election, so a different entry in the slot cannot have been committed.
-    Otherwise the slot waits for a leader `AppendReq` or `InstallSnapshot`.
+    Otherwise the slot waits for a leader `AppendReq` or for a snapshot.
   - The replica asks for its lowest damaged slot. If a peer has that entry but the replica
     cannot prove it yet, it asks that peer for its highest damaged slot too, because the
     proof runs through the slots above. A repaired slot counts as proof once it is durable.
     The replica acknowledges and commits nothing past a slot that is still damaged.
+  - A peer that has compacted the slot answers `Compacted`. If it has not heard from a leader
+    for `detect_ticks`, it also offers its snapshot, at most once per `detect_ticks` to each
+    replica. The offer is an `InstallSnapshot` with term 0, which versions before 0.1.7 refuse
+    as outdated. A leader sends its snapshot as before.
+  - The damaged replica takes an offer that contains a damaged slot, comes from a voter and
+    names this replica as a member, unless it has a leader itself. The offer changes neither
+    its leader nor its election timer, unless the snapshot is of a newer term than the replica
+    knows: then it stores that term first. What a snapshot contains is committed. Entries above it
+    that do not follow it, or that are older than its term, can never commit, so they go. If a
+    lost slot is in the log, the entries above the snapshot can hide that a newer entry was
+    lost. Then the replica takes the offer only in these cases: nothing is above the snapshot; the
+    snapshot is of a newer term than `persisted.term`; its own entry at the end of the snapshot is
+    intact, has no lost slot below it and is a different one; or the entries above follow the
+    snapshot, and either no lost slot is at or below its end, or these entries prove that the leader
+    of `persisted.term` had its last entry. It never takes an offer that would drop an entry that it
+    knows to be committed.
+  - The damaged replica does not answer an offer. The answer would carry its term, and a replica
+    that learns of a newer term can no longer prove what its own lost slots held. Versions before
+    0.1.7 do answer, with their own term. For the same reason, `UnanimeReplica` hands an `AppendResp`
+    only to a leader, and a `VoteResp` only to a candidate or a leader. A host that drives
+    `unanime-kernel` itself has to do the same.
+  - If the damaged replica has applied all that a snapshot contains, it asks its own host for a
+    snapshot at its applied index instead, if none is on its way yet. This holds for an offer and for
+    a snapshot of the leader.
+  - If the damaged entry is still in memory, `take_ready` returns its write again at once, so no
+    peer is needed. Until the host confirms that write, the replica still asks its peers. A repair
+    whose write is on its way stays when a new term starts, also if this replica starts it.
   - Weaker evidence is not enough. The next slot alone may be left over from an
     overwritten log if a disk lost a write, and delayed replies from several peers can
     describe an entry that was replaced.
@@ -281,6 +325,11 @@ VolatileState (reconstructed by `crash_recover`):
     the last elected leader wrote none, it can prove nothing. If too few undamaged replicas
     remain to elect a leader, the group then stays stopped. Leaders should call
     `propose_noop` when they are elected.
+  - *Limit:* the same holds if another replica replaced the lost entries in a newer term that the
+    damaged replica has not stored, and that replica cannot be repaired either.
+  - *Limit:* an offer repairs only slots that the snapshot contains. If the damaged entry is above
+    the end of the snapshot and the third replica is gone, nobody can send it, and the group stays
+    stopped.
 
 ### 6.2 5-Copy Redundant Superblock (`SuperblockStore`)
 
@@ -343,8 +392,10 @@ VolatileState (reconstructed by `crash_recover`):
   so add an id back before you start a new replica for it.
 - **Snapshot install (`NetMsg::InstallSnapshot`):**
   1. Steps down to `Role::Follower` if `msg.term >= staged_term` (rejecting
-     lower-term snapshots). Accepts removal snapshots omitting `self` so a
-     departed replica can close its sticky `RemovalLatch`.
+     lower-term snapshots; term 0 is an offer from a replica that does not lead, see 6.1).
+     Accepts removal snapshots omitting `self` so a departed replica can close its sticky
+     `RemovalLatch`. Never stages a snapshot that is older than the applied state: that would
+     undo entries that `take_ready` does not return again.
   2. Preserves local entries strictly above `snap.index` iff
      `LogWindow::snapshot_compatible_with_suffix` holds; otherwise discards the
      incompatible tail when the snapshot arrives, and surfaces
