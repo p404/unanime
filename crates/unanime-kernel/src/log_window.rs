@@ -951,9 +951,99 @@ impl LogWindow {
         false
     }
 
-    /// Drops the entries after `anchor.index` if this log has another entry there. The snapshot is
-    /// committed, so they can never commit. A log with a lost slot keeps everything: the entry at
-    /// `anchor.index` can be left over from before a lost write, and those after it can be good.
+    /// Takes the repairs of damaged slots that `other` holds and this log still lacks. An entry of a
+    /// term after `term` does not count: its write has not started.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires
+            old(self).spec_wf(),
+            other.spec_wf(),
+        ensures
+            final(self).spec_wf(),
+            final(self).spec_anchor() == old(self).spec_anchor(),
+            old(self).spec_faulty_bits() == 0u64 ==> *final(self) == *old(self),
+    ))]
+    pub(crate) fn keep_repairs_of(&mut self, other: &Self, term: Term) {
+        if self.faulty_bits == 0 {
+            return;
+        }
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                other.spec_wf(),
+                self.spec_anchor() == old(self).spec_anchor(),
+                old(self).spec_faulty_bits() != 0u64,
+                i <= other.len,
+            decreases other.len - i,
+        ))]
+        while i < other.len {
+            let e = other.entries[i];
+            if !other.is_faulty(e.index) && e.term <= term {
+                let _ = self.repair_faulty_slot_with_ts(e, other.local_ts[i]);
+            }
+            i += 1;
+        }
+    }
+
+    /// Whether `anchor`, a snapshot from a replica that is not the leader, can repair this log. It
+    /// can if it replaces every entry, or if this log certainly continues it.
+    ///
+    /// `term` is the newest term that this replica has stored. A lost slot can have held an entry
+    /// that this replica acknowledged, and the entries above it can be left over from before that.
+    /// So with a lost slot at or below the end of the snapshot, the entries above must prove that the
+    /// leader of `term` had its last entry, as for a repair of the lost slot itself.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
+    pub(crate) fn can_be_repaired_by(&self, anchor: &SnapshotAnchor, term: Term) -> bool {
+        // What commits after the snapshot has at least its term. If that is newer than `term`, this
+        // replica has acknowledged nothing of it.
+        if anchor.index >= self.last_index() || anchor.term > term {
+            return true;
+        }
+        if !self.has_unknown_header_upto(self.last_index()) || self.certainly_conflicts_with(anchor)
+        {
+            // Entries that do not follow a committed entry can never commit.
+            return true;
+        }
+        if !self.snapshot_compatible_with_suffix(anchor) {
+            return false;
+        }
+        let last = EntryMeta {
+            index: anchor.index,
+            term: anchor.term,
+            entry_hash: anchor.entry_hash,
+            ..EntryMeta::ZERO
+        };
+        !self.has_unknown_header_upto(anchor.index) || self.leads_to_term(last, term)
+    }
+
+    /// Whether the entries after `anchor.index` certainly do not follow `anchor`, which is committed.
+    ///
+    /// An intact entry with no lost slot below it is the last one that this replica stored at its
+    /// index. If it is not the entry of `anchor`, all that was stored above follows the wrong entry,
+    /// also what a lost slot held. In every other log with a lost slot, the entry can be left over
+    /// from before a lost write, and those above it can be good.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
+    fn certainly_conflicts_with(&self, anchor: &SnapshotAnchor) -> bool {
+        match self.get(anchor.index) {
+            None => false,
+            Some(e) => {
+                if self.has_unknown_header_upto(self.last_index()) {
+                    (e.term != anchor.term || e.entry_hash != anchor.entry_hash)
+                        && !self.is_faulty(anchor.index)
+                        && !self.has_unknown_header_upto(anchor.index)
+                } else {
+                    !self.snapshot_compatible_with_suffix(anchor)
+                }
+            }
+        }
+    }
+
+    /// Drops the entries after `anchor.index` if they certainly do not follow `anchor`. The snapshot
+    /// is committed, so they can never commit.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
         requires old(self).spec_wf(),
         ensures
@@ -963,10 +1053,7 @@ impl LogWindow {
             old(self).spec_wave1_clean() ==> final(self).spec_wave1_clean(),
     ))]
     pub(crate) fn drop_tail_that_conflicts_with(&mut self, anchor: &SnapshotAnchor) {
-        if !self.has_any_faulty()
-            && self.get(anchor.index).is_some()
-            && !self.snapshot_compatible_with_suffix(anchor)
-        {
+        if self.certainly_conflicts_with(anchor) {
             self.truncate_tail_to(anchor.index);
         }
     }

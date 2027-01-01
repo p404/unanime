@@ -203,6 +203,12 @@ impl Node {
         self.replica.report_local_corruption(index, false);
     }
 
+    /// Drops the entries that the replica has applied from its memory. If one gets damaged now, only
+    /// a peer can repair it.
+    pub fn forget_bodies(&mut self) {
+        self.replica.evict_committed_payloads(0);
+    }
+
     /// Checks that every entry the replica counts as durable is intact on disk.
     pub fn assert_counts_only_intact_entries(&self) {
         let log = &self.replica.kernel_state().persisted.log;
@@ -339,6 +345,8 @@ impl Node {
                 self.confirm_all(t);
             }
             for (pid, anchor) in work.persist_snapshots {
+                // No entry is applied twice, so the host would lose what it has applied since.
+                assert!(anchor.index >= self.replica.applied_index(), "older state");
                 let mut next = self.superblock.current().next_update();
                 next.snapshot_anchor = anchor;
                 self.superblock.commit_update(next).unwrap();

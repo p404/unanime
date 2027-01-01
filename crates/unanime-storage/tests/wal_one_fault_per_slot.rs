@@ -504,8 +504,10 @@ impl Lab {
                 Some(format!("header {index} went back by one version"))
             }
             4..=5 => {
-                let at = slot * HEADER_SLOT_SIZE + 40;
-                ring.break_at(at, &[ring.bytes[at] ^ 0xFF]);
+                // The first 16 bytes name the slot.
+                let bytes = [16, 128][rng.below(2) as usize];
+                let at = slot * HEADER_SLOT_SIZE + rng.below(bytes) as usize;
+                ring.break_at(at, &[ring.bytes[at] ^ (1 << rng.below(8))]);
                 Some(format!("header {index} is corrupt"))
             }
             kind => {

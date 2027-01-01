@@ -1775,8 +1775,40 @@ fn verifier_r20_faulty_placeholder_self_repair_race_and_snapshot_short_circuit_m
     assert!(!node.volatile.vol_log.is_faulty(1));
     assert_eq!(node.volatile.vol_log.get(1), Some(e1_real));
 
-    // Higher-term AppendReq heartbeat triggers become_follower -> reverts vol_log = persisted.log
-    // (restoring hollow_placeholder with faulty bit set in vol_log!)
+    // Higher-term AppendReq heartbeat triggers become_follower -> reverts vol_log = persisted.log,
+    // but keeps the repair, whose write is still on its way.
+    let mut kept = node;
+    // Without the repair, vol_log holds the hollow_placeholder with its faulty bit set.
+    assert!(node.volatile.vol_log.mark_faulty(1));
+    for node in [&mut kept, &mut node] {
+        let heartbeat = NetMsg::AppendReq {
+            term: 3,
+            prev_idx: 0,
+            prev_term: 0,
+            prev_hash: 0,
+            entry: None,
+            leader_commit: 0,
+        };
+        let input = Input::NetRecv {
+            from: 3,
+            msg: heartbeat,
+            now: ClockInterval::exact(22),
+        };
+        let _ = step(node, input);
+    }
+    assert_eq!(kept.volatile.vol_log.get(1), Some(e1_real));
+    assert!(!kept.volatile.vol_log.is_faulty(1));
+    let ack = Input::PersistAck {
+        persist_id: wal_pid,
+        kind: PersistAckKind::Wal {
+            durable_index: 1,
+            durable_term: 2,
+        },
+        now: ClockInterval::exact(23),
+    };
+    let _ = step(&mut kept, ack);
+    assert!(!kept.persisted.log.is_faulty(1));
+    assert_eq!(kept.persisted.log.get(1), Some(e1_real));
     let _ = step(
         &mut node,
         Input::NetRecv {

@@ -135,8 +135,6 @@ struct TakenWrite {
     entry_hash: Digest,
     /// Whether it removes what the WAL holds from `index` on.
     cuts: bool,
-    /// Term in which the host took it.
-    term: Term,
     /// Whether the log dropped the entry since. The host may then have dropped the write.
     can_be_dropped: bool,
     /// Whether the host found this slot damaged since. The copy may be the damaged one.
@@ -225,7 +223,14 @@ pub struct ReadyWork {
     pub persist_wal: Vec<(PersistId, EntryMeta, Vec<u8>, bool)>,
     /// Snapshot anchors to persist (`SuperblockStore::commit_update` with `snapshot_anchor`,
     /// including `anchor.dedup_ring`, plus application checkpoint fsync). Covers both inbound
-    /// follower `InstallSnapshot` transfers and deduplicated leader membership snapshot refreshes.
+    /// follower `InstallSnapshot` transfers and snapshots of this replica's own state: a leader asks
+    /// for one after a membership change, and a replica with a damaged entry that it has applied.
+    ///
+    /// The data of an inbound snapshot comes from the replica that sent the `InstallSnapshot`. If no
+    /// leader is active, another replica can send one, with the term 0. Pass the message to
+    /// `step_wire` once its data is here or can be fetched from that replica. If no such message with
+    /// this index arrived, the snapshot is one of this replica's own state: store the state that the
+    /// application has after `applies`, and fetch nothing.
     pub persist_snapshots: Vec<(PersistId, SnapshotAnchor)>,
     /// Framed messages ready for peer transmission (Control prioritized ahead of Data!).
     pub sends: Vec<WireEnvelope>,
@@ -1007,6 +1012,20 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
     }
 
+    /// Whether `msg` answers a request that this replica is no longer waiting for.
+    ///
+    /// Such an answer can only tell it a newer term, and without an entry of that term the replica
+    /// could not prove any more what a lost slot held. Versions before 0.1.7 send one for every offered
+    /// snapshot.
+    fn is_unexpected_answer(&self, msg: &NetMsg) -> bool {
+        let role = self.state.volatile.role;
+        match msg {
+            NetMsg::AppendResp { .. } => role != Role::Leader,
+            NetMsg::VoteResp { .. } => !matches!(role, Role::Candidate | Role::Leader),
+            _ => false,
+        }
+    }
+
     /**
      * Processes an inbound wire envelope after verifying destination and payload integrity.
      *
@@ -1040,6 +1059,9 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         }
         match env.payload {
             WirePayload::Consensus { mut msg, body } => {
+                if self.is_unexpected_answer(&msg) {
+                    return;
+                }
                 // Verify inbound AppendReq / CtrlRepairResp payload length + 128-bit digest!
                 let mut newly_staged: Option<(LogIndex, Digest)> = None;
                 let mut append_commit_hint: Option<(Term, LogIndex)> = None;
@@ -1227,7 +1249,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                         repaired.push((write.persist_id, write.index));
                     } else {
                         forget_wal_write(&mut self.state, write.persist_id);
-                        skipped.push(write.index);
+                        skipped.push((write.index, write.entry_hash));
                     }
                     if let Some(unlisted) = self.unlisted_writes.get_mut(&write.index)
                         && unlisted.persist_id == write.persist_id
@@ -1308,12 +1330,13 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
 
     /// Takes the slots of WAL writes that the host will not confirm. If one still counts as damaged
     /// on disk and no newer write of it is on its way, marks it as damaged in `vol_log` too, so that
-    /// the replica asks for the entry again.
-    fn repeat_repairs(&mut self, skipped: &[LogIndex]) {
-        for &index in skipped {
+    /// the replica asks for the entry again. The write of another entry can still wait for its term.
+    fn repeat_repairs(&mut self, skipped: &[(LogIndex, Digest)]) {
+        for &(index, entry_hash) in skipped {
+            let is_replaced = self.state.volatile.vol_log.hash_of(index) != Some(entry_hash);
             let is_on_its_way = self.taken_writes.iter().any(|w| w.index == index)
                 || self.ready.persist_wal.iter().any(|w| w.1.index == index);
-            if self.state.persisted.log.is_faulty(index) && !is_on_its_way {
+            if self.state.persisted.log.is_faulty(index) && !is_replaced && !is_on_its_way {
                 let _ = self.state.volatile.vol_log.mark_faulty(index);
             }
         }
@@ -1334,8 +1357,8 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
 
     /// Reports a CTRL disk corruption discovered by `unanime-storage`.
     ///
-    /// The replica asks its peers for an entry that it counts as durable. If the host took the write
-    /// of the entry but the replica does not count it yet, `take_ready` returns the write again.
+    /// If the entry is still in memory, `take_ready` returns its write again. Until the host confirms
+    /// that write, or if the entry is not in memory, the replica asks its peers for it.
     pub fn report_local_corruption(&mut self, index: LogIndex, is_proven_torn_tail: bool) {
         for write in &mut self.taken_writes {
             write.is_damaged |= write.index == index;
@@ -1343,10 +1366,32 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         if index > self.state.persisted.log.last_index() {
             self.write_again(index);
         }
+        let log = &self.state.volatile.vol_log;
+        let held = log.get(index).filter(|_| !log.is_faulty(index));
         self.drive(Input::LocalCorruptSlot {
             index,
             is_proven_torn_tail,
         });
+        if let Some(entry) = held {
+            self.repair_from_memory(entry);
+        }
+    }
+
+    /// Asks the host for a new write of `entry`, which the log held before its slot got damaged.
+    fn repair_from_memory(&mut self, entry: EntryMeta) {
+        if self.state.persisted.log.can_repair_faulty_slot(entry)
+            && self.verified_cached_body(&entry).is_some()
+            && self.state.volatile.vol_log.repair_faulty_slot(entry)
+        {
+            let persist_id = self.next_persist_id();
+            self.queue_wal_write(persist_id, entry, false);
+        }
+    }
+
+    fn next_persist_id(&mut self) -> PersistId {
+        let persist_id = self.state.volatile.next_persist_id;
+        self.state.volatile.next_persist_id = persist_id.saturating_add(1);
+        persist_id
     }
 
     /// Asks the host for a new write of an entry that the kernel does not list as durable yet.
@@ -1360,9 +1405,10 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
         let entry = self.state.volatile.vol_log.get(index);
         // If the log has replaced the entry, the write of the new one is already on its way.
         if let Some(entry) = entry.filter(|e| e.entry_hash == write.entry_hash) {
-            let persist_id = self.state.volatile.next_persist_id;
-            self.state.volatile.next_persist_id = persist_id.saturating_add(1);
-            write.persist_id = persist_id;
+            let persist_id = self.next_persist_id();
+            if let Some(write) = self.unlisted_writes.get_mut(&index) {
+                write.persist_id = persist_id;
+            }
             self.queue_wal_write(persist_id, entry, false);
         }
     }
@@ -1437,7 +1483,6 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 index: last.map_or(keep + 1, |cut| cut.index.min(keep + 1)),
                 entry_hash: 0,
                 cuts: true,
-                term: 0,
                 can_be_dropped: false,
                 is_damaged: false,
             });
@@ -1490,7 +1535,6 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
                 index: entry.index,
                 entry_hash: entry.entry_hash,
                 cuts: *truncate_suffix,
-                term: self.state.volatile.staged_term,
                 can_be_dropped: false,
                 is_damaged: false,
             });
@@ -1576,7 +1620,7 @@ impl<L: LivenessProvider> UnanimeReplica<L> {
             let log = &volatile.vol_log;
             let is_held =
                 log.hash_of(write.index) == Some(write.entry_hash) && !log.is_faulty(write.index);
-            write.can_be_dropped |= write.term != volatile.staged_term || !is_held;
+            write.can_be_dropped |= !is_held;
         }
         if let Some(anchor_index) = snapshot_ack_index
             && self.state.persisted.log.anchor.index >= anchor_index

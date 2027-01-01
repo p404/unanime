@@ -2,7 +2,7 @@
 
 ## One-Sentence Claim
 
-In `v0.1.6`, the Wave 1 slice of `crates/unanime-kernel` (elections, log replication and deferred persistence with a fixed set of voters) is verified in place across `types.rs`, `messages.rs`, `log_window.rs` and `machine.rs`, and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs`. It refines the abstract `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`). The specification has **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1 and P2)** and a **LeaseGuard** rule. The claim depends on the host contract in `host-contract.md` and has the limits below.
+In `v0.1.7`, the Wave 1 slice of `crates/unanime-kernel` (elections, log replication and deferred persistence with a fixed set of voters) is verified in place across `types.rs`, `messages.rs`, `log_window.rs` and `machine.rs`, and wrapped by `VerifiedKernelNode` in `reflex_bridge.rs`. It refines the abstract `UnanimeProto` specification (`reflex_spec.rs`) under ReFlex ghost-log refinement (`LogProtocol`, `LocalInv`, `ComposeProtocol`, `RunProtocol`, `ExecBridge`, `CrashRun` with `!at_close()`). The specification has **Election Safety**, **Log Matching**, **State Machine Safety**, **Leader Completeness**, **Deferred-Persistence Safety (Rules P1 and P2)** and a **LeaseGuard** rule. The claim depends on the host contract in `host-contract.md` and has the limits below.
 
 ## What the Proof Does Not Say
 
@@ -47,7 +47,7 @@ A run counts only if it is a full-crate pass with `no_cheating: true` and its `v
 |---|---|
 | `clean` / `cheat_detected` / `violations` | `true` / `false` / `[]` |
 | `external_body_fns`, `assume_or_admit_fns`, `assume_spec_fns`, `unsafe_fns`, `exec_assume_termination_fns`, `uninterp_spec_fns` | `[]` |
-| `rlimit_override_fns` | `handle_net_append_entry`, `handle_net_append_req`, `lemma_persist_fwal_inv_acked`, `lemma_step_persist_follower_wal` (`rlimit(60)`, 20 elsewhere) |
+| `rlimit_override_fns` | `handle_net_append_entry`, `handle_net_append_req`, `lemma_persist_fwal_inv_acked`, `lemma_step_persist_follower_wal`, `lemma_recv_append_entry_accepted` (`rlimit(60)`, 20 elsewhere) |
 | `reflex_glog_rollback_sites` | `[]` |
 | `reflex_glog_fresh_sites` | `reflex_bridge::VerifiedKernelNode::new` |
 | `reflex_io_cross_sites` | `accept_wire_recv`, `emit_wire_sends` |

@@ -193,7 +193,10 @@ an entry once `take_ready` has returned it, before your application runs it.
 For a local read, call `authorize_read` on the leader. If it returns
 `LocalImmediate`, serve the read from application state at the returned index.
 
-The host transfers snapshot data separately from the snapshot anchor.
+The host transfers snapshot data separately from the snapshot anchor. Get it from
+the replica that sent the `InstallSnapshot` message: that is not always the leader.
+If no such message with this index arrived, the snapshot is one of your own
+application state: store that state and fetch nothing.
 Acknowledge installation only after both are durable. Compact applied entries
 proactively with `build_local_snapshot_anchor`, `complete_local_compaction`,
 and `TwoRingWal::recycle_upto` before filling the 56-entry normal log window.

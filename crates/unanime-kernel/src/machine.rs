@@ -318,8 +318,10 @@ pub struct VolatileState {
     pub(crate) staged_snapshot_id: PersistId,
     /// Staged inbound snapshot anchor awaiting `PersistAck(Snapshot)`.
     pub(crate) staged_snapshot_anchor: SnapshotAnchor,
-    /// Leader peer that sent the staged inbound snapshot (`0` = local compaction).
+    /// Peer that sent the staged inbound snapshot (`0` = local compaction).
     pub(crate) staged_snapshot_from: NodeId,
+    /// When this replica last offered its snapshot to each damaged peer (`0` = never).
+    pub(crate) snapshot_offer_tick: [u64; MAX_PEERS],
     /// Highest index for which the leader has already emitted a local compaction request.
     pub(crate) staged_compaction_index: LogIndex,
     /// Current `LeadSupportUntil` reported by `LivenessProvider`.
@@ -708,6 +710,7 @@ pub fn crash_recover(
         staged_snapshot_id: 0,
         staged_snapshot_anchor: boot_anchor,
         staged_snapshot_from: 0,
+        snapshot_offer_tick: [0; MAX_PEERS],
         staged_compaction_index: 0,
         current_lsu: 0,
         max_lsu: 0,
@@ -2210,6 +2213,156 @@ fn query_highest_damaged_slot(state: &NodeState, to: NodeId, out: &mut StepEffec
     }
 }
 
+/// Whether this replica leads, or heard from a leader not long ago.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires true,
+))]
+fn has_fresh_leader(state: &NodeState, now: ClockInterval) -> bool {
+    is_leader_fresh(
+        state.volatile.role,
+        state.volatile.current_leader,
+        0,
+        now.earliest,
+        state.volatile.last_leader_contact_tick,
+        state.cfg.detect_ticks,
+    )
+}
+
+/// Offers this replica's snapshot to `to`, which has a damaged slot that the snapshot contains.
+///
+/// A leader sends its snapshot anyway. But without a leader, the group may need the vote of the
+/// damaged replica to elect one. The offer has the term 0, which no leader has: versions before
+/// 0.1.7 refuse it as outdated.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wf(),
+        old(state).volatile.vol_log.spec_wf(),
+        old(out).spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted == old(state).persisted,
+        final(state).volatile == (VolatileState {
+            snapshot_offer_tick: final(state).volatile.snapshot_offer_tick,
+            ..old(state).volatile
+        }),
+        final(out).spec_wf(),
+))]
+fn offer_snapshot(state: &mut NodeState, to: NodeId, now: ClockInterval, out: &mut StepEffects) {
+    let anchor = state.persisted.log.anchor;
+    if anchor.index == 0
+        || !NodeSet::valid_id(to)
+        || !anchor.membership.all_members().contains(to)
+        || has_fresh_leader(state, now)
+    {
+        return;
+    }
+    // The damaged replica asks on every tick, and hosts send their state with the snapshot.
+    let last_offer = state.volatile.snapshot_offer_tick[(to - 1) as usize];
+    if last_offer != 0 && now.earliest.saturating_sub(last_offer) < state.cfg.detect_ticks {
+        return;
+    }
+    let msg = NetMsg::InstallSnapshot { term: 0, anchor };
+    if out.push(Effect::NetSendData { to, msg }) {
+        state.volatile.snapshot_offer_tick[(to - 1) as usize] = now.earliest.max(1);
+    }
+}
+
+/// Repairs damaged slots with the snapshot of a replica that is not the leader. What a snapshot
+/// contains is committed, so it is good whoever sends it. But the sender does not know the log of
+/// this replica, so nothing that this replica may have acknowledged after it can go.
+#[cfg_attr(verus_keep_ghost, verifier::spinoff_prover)]
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        old(state).persisted.log.spec_wf(),
+        old(state).volatile.vol_log.spec_wf(),
+        old(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        old(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        old(out).spec_wf(),
+    ensures
+        final(state).cfg == old(state).cfg,
+        final(state).persisted.term == old(state).persisted.term,
+        final(state).persisted.voted_for == old(state).persisted.voted_for,
+        final(state).persisted.log.spec_wf(),
+        final(state).volatile.vol_log.spec_wf(),
+        final(state).volatile.spec_pending_sends_len() <= MAX_PENDING_SENDS as int,
+        final(state).volatile.spec_pending_wal_writes_len() <= MAX_PENDING_WAL as int,
+        final(out).spec_wf(),
+        old(state).persisted.log.spec_faulty_bits() == 0u64 ==> (
+            *final(state) == *old(state)
+            && final(out).spec_effects() == old(out).spec_effects()
+        ),
+))]
+#[allow(clippy::collapsible_if)]
+fn handle_offered_snapshot(
+    state: &mut NodeState,
+    from: NodeId,
+    anchor: SnapshotAnchor,
+    now: ClockInterval,
+    out: &mut StepEffects,
+) {
+    let log = &state.persisted.log;
+    if !log.has_faulty_upto(anchor.index)
+        || from == state.cfg.self_id
+        || !log.latest_membership().all_voters().contains(from)
+        || !anchor.membership.all_members().contains(state.cfg.self_id)
+        || has_fresh_leader(state, now)
+    {
+        return;
+    }
+    let applied_index = state.volatile.applied_index;
+    if anchor.index <= applied_index {
+        // The host of this replica already has a newer state. A snapshot of that one contains the
+        // damaged slot too.
+        if out.has_room() && state.volatile.staged_compaction_index < applied_index {
+            if let Some(anchor) = build_local_snapshot_anchor(state, applied_index) {
+                let persist_id = alloc_persist_id(state);
+                if out.push(Effect::PersistSnapshot { persist_id, anchor }) {
+                    state.volatile.staged_compaction_index = applied_index;
+                }
+            }
+        }
+        return;
+    }
+    let is_staged = state.volatile.staged_snapshot_id != 0
+        && state.volatile.staged_snapshot_anchor.index >= anchor.index;
+    let drops_committed =
+        anchor.index < state.volatile.commit_index && !log.snapshot_compatible_with_suffix(&anchor);
+    if is_staged || drops_committed || !log.can_be_repaired_by(&anchor, state.persisted.term) {
+        return;
+    }
+    if anchor.term > state.persisted.term {
+        // None of these entries can commit any more. Lost slots among them would stay damaged.
+        state.persisted.log.truncate_tail_to(anchor.index);
+        state.volatile.vol_log.truncate_tail_to(anchor.index);
+    } else {
+        // The host cuts what these drop before it stores the snapshot. After a crash between the
+        // two, entries that do not follow the snapshot would look damaged.
+        state.persisted.log.drop_tail_that_conflicts_with(&anchor);
+        state
+            .volatile
+            .vol_log
+            .drop_tail_that_conflicts_with(&anchor);
+    }
+    prune_pending_wal_writes(state);
+    if anchor.term > state.volatile.staged_term {
+        // A host must not store a snapshot of a later term than its own.
+        become_follower(state, anchor.term, 0, now.earliest);
+        let persist_id = alloc_persist_id(state);
+        out.push(Effect::PersistHardState {
+            persist_id,
+            term: state.volatile.staged_term,
+            voted_for: state.volatile.staged_voted_for,
+        });
+    }
+    let persist_id = alloc_persist_id(state);
+    state.volatile.staged_snapshot_id = persist_id;
+    state.volatile.staged_snapshot_anchor = anchor;
+    // Nobody waits for an answer. It would carry the term of this replica, and a replica that learns
+    // of a new term can no longer prove what its lost slots held.
+    state.volatile.staged_snapshot_from = 0;
+    out.push(Effect::PersistSnapshot { persist_id, anchor });
+}
+
 /// Recomputes `RecoveringHead` role and next CTRL query target after any fault-bit change.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires
@@ -2906,7 +3059,10 @@ fn reset_election_deadline(state: &mut NodeState, now: u64, retry_jitter: u64) {
     ensures
         final(state).cfg == old(state).cfg,
         final(state).persisted == old(state).persisted,
-        final(state).volatile.vol_log == old(state).persisted.log,
+        final(state).volatile.vol_log.spec_wf(),
+        final(state).volatile.vol_log.spec_anchor() == old(state).persisted.log.spec_anchor(),
+        old(state).persisted.log.spec_faulty_bits() == 0u64 ==>
+            final(state).volatile.vol_log == old(state).persisted.log,
         final(state).volatile.staged_term == (if new_term > old(state).volatile.staged_term { new_term } else { old(state).volatile.staged_term }),
         final(state).volatile.staged_voted_for == (if new_term > old(state).volatile.staged_term { 0u16 } else { old(state).volatile.staged_voted_for }),
         old(state).volatile.role != Role::RecoveringHead ==> final(state).volatile.role == Role::Follower,
@@ -2985,7 +3141,14 @@ fn become_follower(state: &mut NodeState, new_term: Term, leader: NodeId, now: u
     clear_pending_wal_writes(state);
     #[cfg(verus_keep_ghost)]
     vstd::prelude::proof_decl! { let ghost after_clear_sends = state.volatile.spec_pending_sends(); }
+    // The host still writes the repairs of damaged slots. A repair is a copy of the entry that this
+    // log held, so it is good in the new term too.
+    let held = state.volatile.vol_log;
     state.volatile.vol_log = state.persisted.log;
+    state
+        .volatile
+        .vol_log
+        .keep_repairs_of(&held, state.persisted.term);
     state.volatile.staged_leader_commit = state.volatile.commit_index;
     #[cfg(verus_keep_ghost)]
     vstd::prelude::proof! {
@@ -3168,7 +3331,13 @@ pub(crate) fn start_real_election(
     }
     // D-3: Drop unpersisted vol_log suffix (e.g., staged LeaveJoint) and clear stale
     // pending_sends so election quorum uses durable membership and VoteReqs never drop!
+    // The host still writes the repairs of damaged slots, and they stay good (see `become_follower`).
+    let held = state.volatile.vol_log;
     state.volatile.vol_log = state.persisted.log;
+    state
+        .volatile
+        .vol_log
+        .keep_repairs_of(&held, state.persisted.term);
     state.volatile.staged_leader_commit = state.volatile.commit_index;
     clear_pending_sends(state);
     clear_pending_wal_writes(state);
@@ -3214,7 +3383,9 @@ pub(crate) fn start_real_election(
             persist_id == old(state).volatile.next_persist_id,
             state.cfg == old(state).cfg,
             state.persisted == old(state).persisted,
-            state.volatile.vol_log == old(state).persisted.log,
+            state.volatile.vol_log.spec_wf(),
+            old(state).persisted.log.spec_wave1_clean() ==>
+                state.volatile.vol_log == old(state).persisted.log,
             state.volatile.role == Role::Candidate,
             state.volatile.staged_term == target_term,
             state.volatile.staged_voted_for == old(state).cfg.self_id,
@@ -3297,7 +3468,10 @@ pub(crate) fn start_real_election(
     ensures
         final(state).cfg == old(state).cfg,
         final(state).persisted == old(state).persisted,
-        final(state).volatile.vol_log == old(state).persisted.log,
+        final(state).volatile.vol_log.spec_wf(),
+        final(state).volatile.vol_log.spec_anchor() == old(state).persisted.log.spec_anchor(),
+        old(state).persisted.log.spec_faulty_bits() == 0u64 ==>
+            final(state).volatile.vol_log == old(state).persisted.log,
         final(state).volatile.role == Role::Leader,
         final(state).volatile.staged_term == old(state).volatile.staged_term,
         final(state).volatile.staged_voted_for == old(state).volatile.staged_voted_for,
@@ -3371,7 +3545,13 @@ fn become_leader(state: &mut NodeState, now: u64, out: &mut StepEffects) {
     state.volatile.staged_snapshot_id = 0;
     state.volatile.staged_snapshot_from = 0;
     state.volatile.staged_compaction_index = 0;
+    // The host still writes the repairs of damaged slots, and they stay good (see `become_follower`).
+    let held = state.volatile.vol_log;
     state.volatile.vol_log = state.persisted.log;
+    state
+        .volatile
+        .vol_log
+        .keep_repairs_of(&held, state.persisted.term);
     state.volatile.staged_leader_commit = state.volatile.commit_index;
     restore_departure_notices(state);
     let membership = state.volatile.vol_log.latest_membership();
@@ -3405,7 +3585,10 @@ fn become_leader(state: &mut NodeState, now: u64, out: &mut StepEffects) {
             last_idx == old(state).persisted.log.spec_last_index(),
             state.cfg == old(state).cfg,
             state.persisted == old(state).persisted,
-            state.volatile.vol_log == old(state).persisted.log,
+            state.volatile.vol_log.spec_wf(),
+            state.volatile.vol_log.spec_anchor() == old(state).persisted.log.spec_anchor(),
+            old(state).persisted.log.spec_faulty_bits() == 0u64 ==>
+                state.volatile.vol_log == old(state).persisted.log,
             state.volatile.role == Role::Leader,
             state.volatile.staged_term == old(state).volatile.staged_term,
             state.volatile.staged_voted_for == old(state).volatile.staged_voted_for,
@@ -7089,6 +7272,11 @@ pub(crate) fn handle_net_append_resp(
         return;
     }
     if term > state.volatile.staged_term {
+        // Versions before 0.1.7 answer an offered snapshot. In a newer term, a damaged replica could
+        // not prove any more what it lost. If that term still has a leader, it will tell it.
+        if state.volatile.role != Role::Leader && state.persisted.log.has_any_faulty() {
+            return;
+        }
         become_follower(state, term, 0, now.earliest);
         let pid = alloc_persist_id(state);
         out.push(Effect::PersistHardState {
@@ -7932,6 +8120,10 @@ pub(crate) fn handle_net_recv(
             }
         }
         NetMsg::InstallSnapshot { term, anchor } => {
+            if term == 0 {
+                handle_offered_snapshot(state, from, anchor, now, out);
+                return;
+            }
             if term < state.volatile.staged_term {
                 if state.persisted.term >= term {
                     out.push(Effect::NetSendControl {
@@ -8063,6 +8255,13 @@ pub(crate) fn handle_net_recv(
                     return;
                 }
             }
+            // The host already has a newer state, and no entry is applied twice. A snapshot of that
+            // state contains the damaged slot too.
+            let applied_index = state.volatile.applied_index;
+            if anchor.index <= applied_index {
+                stage_departure_snapshot(state, applied_index, out);
+                return;
+            }
             // D-13: Do NOT overwrite an in-flight staged InstallSnapshot covering >= anchor.index
             // (prevents duplicate per-tick resends from corrupting staged_snapshot_id!).
             if state.volatile.staged_snapshot_id != 0
@@ -8118,6 +8317,9 @@ pub(crate) fn handle_net_recv(
                     status,
                 },
             });
+            if matches!(status, CtrlSlotStatus::Compacted) {
+                offer_snapshot(state, from, now, out);
+            }
         }
         NetMsg::CtrlRepairResp {
             term,
@@ -8152,6 +8354,8 @@ pub(crate) fn handle_net_recv(
                     if state.volatile.role == Role::Leader {
                         become_follower(state, state.volatile.staged_term, 0, now.earliest);
                     }
+                    // The snapshot can need the same proof as a copy of the entry.
+                    query_highest_damaged_slot(state, from, out);
                 }
                 CtrlSlotStatus::Present(e) => {
                     if e.index == index && !fill_damaged_slot(state, e, now, out) {

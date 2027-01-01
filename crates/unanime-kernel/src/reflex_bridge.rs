@@ -8041,6 +8041,7 @@ impl VerifiedKernelNode {
     /// Isolated proof helper for non-stale `AppendReq { entry: Some(e) }` Case (b)
     /// (accepted & staged behind WAL barrier, zero wire sends emitted).
     #[verifier::spinoff_prover]
+    #[verifier::rlimit(60)]
     proof fn lemma_recv_append_entry_accepted(
         tracked &mut self,
         old_st: NodeState,

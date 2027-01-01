@@ -151,7 +151,7 @@ impl History {
             let log = &node.replica.kernel_state().persisted.log;
             // A leader can commit an entry before its own disk has it.
             for index in 1..=node.replica.commit_index().min(log.last_index()) {
-                if log.is_faulty(index) {
+                if index < log.anchor.index || log.is_faulty(index) {
                     continue;
                 }
                 let hash = log.hash_of(index).unwrap();
@@ -191,6 +191,16 @@ impl History {
         }
     }
 
+    /// Some of the hosts compact what they have applied.
+    fn compact(&mut self, rng: &mut Rng) {
+        for node in self.group.nodes.iter_mut().flatten() {
+            let anchor = node.replica.kernel_state().persisted.log.anchor.index;
+            if rng.percent(30) && node.replica.applied_index() > anchor {
+                node.compact(self.group.now);
+            }
+        }
+    }
+
     fn has_repair_on_its_way(&self) -> bool {
         let node = self.group.nodes[self.unlucky].as_ref().unwrap();
         let state = node.replica.kernel_state();
@@ -205,10 +215,13 @@ impl History {
         let others: Vec<_> = others
             .filter_map(|id| self.group.nodes[id].as_ref().map(log_of))
             .collect();
-        let mut damaged = (1..=log.last_index()).filter(|&i| log.is_faulty(i));
+        let first = log.anchor.index + 1;
+        let mut damaged = (first..=log.last_index()).filter(|&i| log.is_faulty(i));
         damaged.all(|i| {
             let mut peers = others.iter();
-            peers.any(|peer| !peer.is_faulty(i) && peer.hash_of(i) == log.hash_of(i))
+            peers.any(|peer| {
+                peer.anchor.index >= i || (!peer.is_faulty(i) && peer.hash_of(i) == log.hash_of(i))
+            })
         })
     }
 
@@ -230,7 +243,7 @@ impl History {
     fn logs(&self) -> Vec<Log> {
         let log_of = |node: &support::Node| {
             let log = &node.replica.kernel_state().persisted.log;
-            let entries = (1..=log.last_index()).filter_map(|i| log.get(i));
+            let entries = (log.anchor.index + 1..=log.last_index()).filter_map(|i| log.get(i));
             entries.map(|e| (e.index, e.term, e.entry_hash)).collect()
         };
         let nodes = self.group.nodes.iter();
@@ -256,12 +269,12 @@ fn random_cut(rng: &mut Rng) -> Vec<(usize, usize)> {
 /// Loses or corrupts up to two headers on most disks.
 fn damage(disks: &mut [Disk], logs: &[Log], rng: &mut Rng) {
     for (disk, log) in disks.iter_mut().zip(logs) {
-        let last = log.len() as u64;
+        let last = log.last().map_or(0, |e| e.0);
         if last == 0 || !rng.percent(75) {
             continue;
         }
-        let first = 1 + rng.below(last);
-        let second = 1 + rng.below(last);
+        let mut index = || log[rng.below(log.len() as u64) as usize].0;
+        let (first, second) = (index(), index());
         for index in [
             Some(first),
             Some(second).filter(|&i| i != first && rng.percent(50)),
@@ -282,15 +295,20 @@ fn is_decidable(history: &History, before: &[Log], after: &[Log]) -> bool {
     let nodes = &history.group.nodes;
     let alive: Vec<usize> = (0..3).filter(|&n| nodes[n].is_some()).collect();
     let damaged = |n: usize| &nodes[n].as_ref().unwrap().faulty_at_boot;
+    let compacted = |n: usize| {
+        let state = nodes[n].as_ref().unwrap().replica.kernel_state();
+        state.persisted.log.anchor.index
+    };
     alive.iter().all(|&n| {
         let others = || alive.iter().filter(move |&&p| p != n);
         let is_known = |&index: &u64| {
             let entry = before[n].iter().find(|e| e.0 == index);
             let on_a_peer = others().any(|&p| {
-                !damaged(p).contains(&index) && after[p].iter().any(|e| Some(e) == entry)
+                compacted(p) >= index
+                    || (!damaged(p).contains(&index) && after[p].iter().any(|e| Some(e) == entry))
             });
             let never_committed = others()
-                .filter(|&&p| after[p].iter().all(|e| e.0 != index))
+                .filter(|&&p| compacted(p) < index && after[p].iter().all(|e| e.0 != index))
                 .count()
                 == 2;
             on_a_peer || never_committed
@@ -317,6 +335,7 @@ fn random_history(seed: u64) -> (History, Rng) {
         coming_damage: None,
         coming_writes: 0,
     };
+    let compacts = seed / 12 % 2 == 1;
     history.run(60, &[]);
     history.unlucky = rng.below(3) as usize;
     if rng.percent(60) {
@@ -341,6 +360,9 @@ fn random_history(seed: u64) -> (History, Rng) {
             }
             let ticks = [1, 5, 40, 300, 700][rng.below(5) as usize];
             history.run(ticks, &cut);
+            if compacts {
+                history.compact(&mut rng);
+            }
         }
     }
     // From here on the group may need every replica.

@@ -2,6 +2,59 @@
 
 All notable changes to Unanime are documented in this file.
 
+## [0.1.7] - 2027-01-01
+
+### Fixed
+- **A replica that has compacted an entry can now repair it without a leader.** Only a leader sent
+  its snapshot. If the group needed the vote of the damaged replica to elect one, it stopped for
+  good although a snapshot held the entry. A replica that hears of no leader now offers its
+  snapshot to a damaged one. Snapshot data can therefore come from a replica that does not lead: a
+  host that fetches it separately must ask the sender of the `InstallSnapshot` message. A replica
+  that has already applied the damaged entry asks its own host for a snapshot instead, also while it
+  does not lead: see `ReadyWork::persist_snapshots` for how to tell the two apart.
+- **A snapshot of the leader no longer undoes what a replica has applied.** A replica that found a
+  damaged entry could get a snapshot from the leader that was older than the state of its own host.
+  The host went back to the older state, and `take_ready` did not return the entries in between
+  again. The replica now asks its own host for a snapshot.
+- **A damaged entry that is still in memory is written again at once.** The replica asked its peers
+  for it. If none could answer, it did not vote, although it still had the entry.
+- **A repair survives a new term.** If a new term started while the host still wrote a repair, the
+  replica forgot it and needed its peers again, although the copy on its disk was good. This also
+  holds if the replica starts the new term itself.
+- **A late answer no longer changes the term of a replica.** A replica took over a newer term from an
+  answer that it was not waiting for any more, for example a late vote. If it had lost a header, it
+  could then no longer prove what the slot had held, because it had no entry of that term. With
+  another replica down, the group could stop.
+- **A new entry is no longer taken for damaged** if the host skips the write of an older repair in its
+  slot while the new entry waits for its term. The leader had to send it again.
+- **The WAL no longer reports that it is full because a damaged entry turned out intact.** After a
+  snapshot replaced all intact entries, it wrote from the start of the ring again. If a damaged entry
+  above the snapshot turned out intact after a restart, the next writes ran into it, and
+  `append_and_sync` returned `WalCapacityExceeded` until the host compacted that entry.
+- **A corrupt header that belongs to no entry no longer counts as up to 64 lost entries.** WAL
+  recovery took a bad header in an unused slot for the header of a lost entry, and every empty slot
+  between the log and it for lost too. The replica did not vote until its peers denied each of these
+  entries, so with another replica down the group could stop. A bad header of a compacted entry had
+  the same effect if the host stopped between storing the snapshot and `recycle_upto`. Such a header
+  still counts if a part of the frame ring cannot be read, or if the damage makes it name the next
+  entry of its slot. A corrupt truncation marker directly above the log can still count as one lost
+  entry. In return, recovery no longer notices a lost entry
+  if its header and its frame are both so damaged that neither names it.
+- **A power loss during an append no longer looks like a lost entry** if the replica had just dropped a
+  damaged entry, or had compacted an entry that it repaired last. The same could happen one restart
+  later, if the replica stored a snapshot of its whole log in between, or if the append was the second
+  one of a batch.
+
+The wire format is unchanged, and replicas of 0.1.6 and 0.1.7 work in one group. Versions before
+0.1.7 refuse the offered snapshots, so a damaged replica profits only once it and the replica with
+the snapshot run 0.1.7. Do not leave a group mixed for long: with two damaged replicas and the third
+one down, a mixed group can in rare cases stop where a group of only one version goes on.
+
+**If you upgrade from 0.1.4 or older, do it while the replica has no damaged slot.** When the frame
+ring is nearly full, a repair in these versions can overwrite the last readable trace of another
+damaged entry. 0.1.5 and 0.1.6 still see from a corrupt header that an entry is missing there, and
+0.1.7 does not. A replica that has damaged slots should run 0.1.6 until its repairs are done.
+
 ## [0.1.6] - 2026-12-31
 
 ### Fixed
