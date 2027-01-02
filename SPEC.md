@@ -287,10 +287,18 @@ VolatileState (reconstructed by `crash_recover`):
     to an entry that does. That leader's log contains every entry committed before
     its election, so a different entry in the slot cannot have been committed.
     Otherwise the slot waits for a leader `AppendReq` or for a snapshot.
-  - The replica asks for its lowest damaged slot. If a peer has that entry but the replica
-    cannot prove it yet, it asks that peer for its highest damaged slot too, because the
-    proof runs through the slots above. A repaired slot counts as proof once it is durable.
-    The replica acknowledges and commits nothing past a slot that is still damaged.
+  - The replica asks all voters for its lowest damaged slot in each tick. If a peer has that entry
+    but the replica cannot prove it yet, or has compacted it, the replica asks that peer for its
+    highest damaged slot too, because the proof runs through the slots above. A repaired slot
+    counts as proof once it is durable. The replica acknowledges and commits nothing past a
+    slot that is still damaged.
+  - The peer that has the lowest entry can have lost the higher one itself. So a replica in the
+    role `RecoveringHead` also asks all voters for one more damaged slot in each tick, if there is
+    one above the lowest. If one of these has a lost header, it asks about every second time for
+    the one that the proof needs first: the highest below the next known entry of
+    `persisted.term`, or the highest of all if no such entry is known above. Otherwise it is any
+    damaged slot: perhaps no peer has that first one, and a peer that has another one can be gone
+    later. In other roles the replica asks only the two questions above.
   - A peer that has compacted the slot answers `Compacted`. If it has not heard from a leader
     for `detect_ticks`, it also offers its snapshot, at most once per `detect_ticks` to each
     replica. The offer is an `InstallSnapshot` with term 0, which versions before 0.1.7 refuse

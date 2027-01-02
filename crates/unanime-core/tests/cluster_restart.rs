@@ -136,6 +136,59 @@ fn group_recovers_when_two_replicas_lose_the_same_two_headers() {
     }
 }
 
+/// Every replica loses two headers, and each entry survives on one replica. After a failover, what
+/// the lower slot held can only be proven through the higher one, and the replica that still has the
+/// lower one has lost the higher one too. So each replica must also ask the third one.
+#[test]
+fn group_recovers_when_the_losses_form_a_circle() {
+    for failover in [false, true] {
+        for (low, middle, high) in [(1, 2, 3), (1, 3, 5), (1, 4, 5), (2, 3, 4), (3, 4, 5)] {
+            for lose_prepares in [false, true] {
+                for turn in 0..3 {
+                    let (mut disks, now) = stopped_group(failover);
+                    let losses = [(middle, high), (low, middle), (low, high)];
+                    for (i, (first, second)) in losses.into_iter().enumerate() {
+                        let disk = &mut disks[(i + turn) % 3];
+                        disk.lose_header(first, lose_prepares);
+                        disk.lose_header(second, lose_prepares);
+                    }
+                    let mut group = Group::open(disks, now);
+                    group.run(5_000);
+                    group.assert_commits_a_new_write();
+                }
+            }
+        }
+    }
+}
+
+/// While replica 3 is down, replica 1 cannot repair slot 2 yet, but it can get entry 8 from
+/// replica 2. It must not wait with that: soon replica 2 is down, and only it has entry 8.
+#[test]
+fn replica_repairs_what_it_can_while_a_peer_is_up() {
+    let (disks, now) = stopped_group(true);
+    let mut group = Group::open(disks, now);
+    group.run(600);
+    for _ in 7..=9 {
+        assert!(group.write());
+        group.run(5);
+    }
+    group.run(20);
+    assert_eq!(group.commits(), [9; 3]);
+    let (mut disks, now) = group.stop();
+    for (disk, lost) in disks.iter_mut().zip([&[2, 3, 8][..], &[3], &[8]]) {
+        for &index in lost {
+            disk.lose_header(index, true);
+        }
+    }
+    let mut group = Group::open(disks, now);
+    let replica_3 = group.nodes[2].take();
+    group.run(2);
+    group.nodes[1] = None;
+    group.nodes[2] = replica_3;
+    group.run(5_000);
+    group.assert_commits_a_new_write();
+}
+
 /// Only one good copy is left, and the replica that needs it lost every header but the last one.
 #[test]
 fn replica_repairs_many_lost_headers_from_one_peer() {

@@ -625,7 +625,7 @@ impl EntryMeta {
 
 #[inline]
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec)]
-const fn mix128(mut x: u128) -> u128 {
+pub(crate) const fn mix128(mut x: u128) -> u128 {
     x ^= x >> 61;
     x = x.wrapping_mul(0x9e37_79b9_7f4a_7c15_f39c_c060_5ced_c835);
     x ^= x >> 57;

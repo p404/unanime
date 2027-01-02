@@ -12,6 +12,11 @@ All notable changes to Unanime are documented in this file.
   host that fetches it separately must ask the sender of the `InstallSnapshot` message. A replica
   that has already applied the damaged entry asks its own host for a snapshot instead, also while it
   does not lead: see `ReadyWork::persist_snapshots` for how to tell the two apart.
+- **Replicas that lost different headers in a circle now repair each other.** What a lost header
+  described is proven through the slots above it. A replica asked only one peer for the slot that it
+  needs for this: the one that still had the lower entry. If that peer had lost the same slot, nobody
+  asked the third replica, and the group stopped for good although it still held every entry. The
+  replica now asks all voters too, and while it recovers, every damaged slot gets its turn.
 - **A snapshot of the leader no longer undoes what a replica has applied.** A replica that found a
   damaged entry could get a snapshot from the leader that was older than the state of its own host.
   The host went back to the older state, and `take_ready` did not return the entries in between

@@ -601,3 +601,44 @@ fn replica_asks_for_its_highest_damaged_slot_if_the_lowest_is_compacted() {
     };
     assert_eq!(effects, [request]);
 }
+/// The peer that has compacted the lowest slot can have lost the higher one itself. So the replica also
+/// asks the others for it, and takes the snapshot once that slot is repaired.
+#[test]
+fn replica_takes_an_offer_once_the_lost_slot_above_it_is_repaired() {
+    let log = chain(&[1, 1, 2, 2]);
+    let mut state = damaged_replica(2, &[log[0], lost(2), lost(3), log[3]], &[]);
+    assert!(!takes(&mut state, snapshot_at(&log[1])));
+
+    let mut asks_for_slot_3 = |now| {
+        let now = ClockInterval::exact(now);
+        let tick = Input::Tick {
+            now,
+            retry_jitter: 0,
+        };
+        let request = |to| Effect::NetSendControl {
+            to,
+            msg: NetMsg::CtrlRepairReq { term: 2, index: 3 },
+        };
+        let effects = run(&mut state, tick);
+        effects.contains(&request(2)) && effects.contains(&request(3))
+    };
+    assert!((START + 1..START + 20).any(&mut asks_for_slot_3));
+
+    let present = NetMsg::CtrlRepairResp {
+        term: 2,
+        index: 3,
+        status: CtrlSlotStatus::Present(log[2]),
+    };
+    let effects = receive(&mut state, 3, present, START + 20);
+    let write = effects.iter().find_map(|e| match e {
+        Effect::PersistWalEntry { persist_id, .. } => Some(*persist_id),
+        _ => None,
+    });
+    assert!(write.is_some(), "{effects:?}");
+    let stored = PersistAckKind::Wal {
+        durable_index: 3,
+        durable_term: 2,
+    };
+    confirm(&mut state, write.unwrap(), stored);
+    assert!(takes(&mut state, snapshot_at(&log[1])));
+}

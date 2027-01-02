@@ -951,6 +951,86 @@ impl LogWindow {
         false
     }
 
+    /// The lost slot that a replica must repair before it can prove what the slots from `index` on
+    /// held: the highest one below the first known entry of `term` above `index`. All slots between
+    /// the two are known, so a copy of it can be checked at once (`leads_to_term`). If no entry of
+    /// `term` is known there, it is the highest lost slot, which may have held one. None if no lost
+    /// slot above `index` is in the way.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
+    pub(crate) fn lost_slot_to_repair_first(
+        &self,
+        index: LogIndex,
+        term: Term,
+    ) -> Option<LogIndex> {
+        let mut lost = None;
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let entry = self.entries[i];
+            if entry.index > index {
+                if entry.term == 0 || entry.entry_hash == 0 {
+                    lost = Some(entry.index);
+                } else if entry.term == term {
+                    return lost;
+                }
+            }
+            i += 1;
+        }
+        lost
+    }
+
+    /// One of the `.faulty` slots above `index`, if there is any. `turn` picks it.
+    #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+        requires self.spec_wf(),
+    ))]
+    pub(crate) fn faulty_slot_above(&self, index: LogIndex, turn: u64) -> Option<LogIndex> {
+        let mut count: u64 = 0;
+        let mut i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+                count <= i,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let at = self.entries[i].index;
+            if at > index && self.is_faulty(at) {
+                count += 1;
+            }
+            i += 1;
+        }
+        if count == 0 {
+            return None;
+        }
+        let mut skip = turn % count;
+        i = 0;
+        #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+            invariant
+                self.spec_wf(),
+                i <= self.len,
+            decreases self.len - i,
+        ))]
+        while i < self.len {
+            let at = self.entries[i].index;
+            if at > index && self.is_faulty(at) {
+                if skip == 0 {
+                    return Some(at);
+                }
+                skip -= 1;
+            }
+            i += 1;
+        }
+        None
+    }
+
     /// Takes the repairs of damaged slots that `other` holds and this log still lacks. An entry of a
     /// term after `term` does not count: its write has not started.
     #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(

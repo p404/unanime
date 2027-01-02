@@ -14,7 +14,7 @@ use crate::types::{
     ClientId, ClockInterval, ClockMode, EntryKind, EntryMeta, KernelConfig, KeyId,
     LOG_WINDOW_CONTROL_HEADROOM, LogIndex, MAX_LOG_WINDOW, MAX_PEERS, MAX_PENDING_SENDS,
     MAX_PENDING_WAL, Membership, NodeId, NodeSet, PersistId, ReadAuth, Role, SeqNo, SnapshotAnchor,
-    Term,
+    Term, mix128,
 };
 pub use crate::types::{DedupEntry, DedupRing};
 
@@ -2213,6 +2213,46 @@ fn query_highest_damaged_slot(state: &NodeState, to: NodeId, out: &mut StepEffec
     }
 }
 
+/// Asks all voters for one more damaged slot than the one of the current query. About every second
+/// time, it is the lost slot that the proof for that one needs first: the peer that holds a copy of
+/// the lower slot can have lost the higher one itself, so `query_highest_damaged_slot` is not enough.
+/// Otherwise it is any damaged slot, because perhaps no peer has that first one, and a peer can be
+/// gone by the time this replica needs its copy.
+#[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
+    requires
+        state.persisted.log.spec_wf(),
+        old(out).spec_wf(),
+    ensures
+        final(out).spec_wf(),
+        old(out).spec_len() <= final(out).spec_len() <= old(out).spec_len() + MAX_PEERS as int,
+        forall|k: int| 0 <= k < old(out).spec_len() ==> final(out).spec_effects()[k] == old(out).spec_effects()[k],
+))]
+fn query_one_more_damaged_slot(
+    state: &NodeState,
+    membership: Membership,
+    now: ClockInterval,
+    out: &mut StepEffects,
+) {
+    let log = &state.persisted.log;
+    let target = state.volatile.ctrl_query.target_index;
+    // Mixed, so that every slot gets its turn whatever the time between two ticks is.
+    let turn = mix128(now.earliest as u128) as u64;
+    let mut next = None;
+    if turn & 1 == 0 {
+        next = log.lost_slot_to_repair_first(target, state.persisted.term);
+    }
+    if next.is_none() {
+        next = log.faulty_slot_above(target, turn / 2);
+    }
+    if let Some(index) = next {
+        let req = NetMsg::CtrlRepairReq {
+            term: state.volatile.staged_term,
+            index,
+        };
+        broadcast_to_voters(state, membership, true, req, out);
+    }
+}
+
 /// Whether this replica leads, or heard from a leader not long ago.
 #[cfg_attr(verus_keep_ghost, vstd::prelude::verus_spec(
     requires true,
@@ -4403,6 +4443,8 @@ pub(crate) fn handle_tick(
         Role::RecoveringHead => {
             // Re-issue CTRL repair query for lowest faulty slot
             if state.volatile.ctrl_query.target_index > 0 {
+                // The lowest slot comes last: a full control lane drops the older message.
+                query_one_more_damaged_slot(state, membership, now, out);
                 let req = NetMsg::CtrlRepairReq {
                     term: state.volatile.staged_term,
                     index: state.volatile.ctrl_query.target_index,

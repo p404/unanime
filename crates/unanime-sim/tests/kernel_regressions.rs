@@ -10,7 +10,7 @@
     clippy::too_many_lines
 )]
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use unanime_kernel::{
     ClockInterval, ClockMode, CtrlSlotStatus, DedupEntry, DedupRing, Effect, EntryKind, EntryMeta,
@@ -318,6 +318,120 @@ fn ctrl_fills_a_lost_header_only_with_a_proven_copy() {
             "agreement is not proof"
         );
         assert_eq!(later.volatile.role, Role::RecoveringHead);
+    }
+}
+
+/// The slots that a tick asks the two other replicas for, in the order of the questions.
+fn slots_asked_for(state: &NodeState, now: u64) -> Vec<LogIndex> {
+    let fx = step(
+        &mut state.clone(),
+        Input::Tick {
+            now: ClockInterval::exact(now),
+            retry_jitter: 0,
+        },
+    );
+    let mut asked = [Vec::new(), Vec::new()];
+    for effect in fx_vec(&fx) {
+        match effect {
+            Effect::NetSendControl {
+                to: to @ (2 | 3),
+                msg: NetMsg::CtrlRepairReq { term, index },
+            } if term == state.persisted.term => asked[usize::from(to) - 2].push(index),
+            other => panic!("expected only questions, got {other:?}"),
+        }
+    }
+    let [of_2, of_3] = asked;
+    assert_eq!(of_2, of_3, "every voter gets the same questions");
+    of_2
+}
+
+/// Each tick asks for one more damaged slot and then for slot 2, the lowest one. About every second time it is the one
+/// that the proof for slot 2 needs first, and every other slot gets its turn too: perhaps no peer
+/// has that first one, or a peer that has another one is gone later.
+#[test]
+fn ctrl_asks_every_voter_for_the_slot_that_the_proof_needs_first_and_for_all_others() {
+    const TICKS: u64 = 600;
+    let e1 = make_entry(1, 1, 0, 1, 1);
+    let e2 = make_entry(2, 1, e1.entry_hash, 1, 2);
+    let e3 = make_entry(3, 1, e2.entry_hash, 1, 3);
+    let e4 = make_entry(4, 1, e3.entry_hash, 1, 4);
+    let e5 = make_entry(5, 9, e4.entry_hash, 1, 5);
+    let e6 = make_entry(6, 9, e5.entry_hash, 1, 6);
+    let lost = |index, parent_hash| EntryMeta {
+        index,
+        parent_hash,
+        ..EntryMeta::ZERO
+    };
+    let (lost_3, lost_4) = (lost(3, 0), lost(4, 0));
+    let (lost_5, lost_6) = (lost(5, e4.entry_hash), lost(6, e5.entry_hash));
+    for (log, damaged, first, others) in [
+        (&[e1, e2, e3, e4, e5][..], None, None, &[][..]),
+        // Entry 5 has the term of the replica: the proof begins there, and slot 4 comes first.
+        (&[e1, e2, lost_3, lost_4, e5], None, Some(4), &[3]),
+        (&[e1, e2, lost_3, e4, e5], None, Some(3), &[]),
+        (&[e1, e2, lost_3, e4, e5, lost_6], None, Some(3), &[6]),
+        // Slot 2 can be proven at once.
+        (&[e1, e2, e3, e4, e5, lost_6], None, None, &[6]),
+        // No known entry has that term, but slot 5 may have held one.
+        (&[e1, e2, lost_3, e4, lost_5], None, Some(5), &[3]),
+        (
+            &[e1, e2, lost_3, lost_4, lost(5, 0)],
+            None,
+            Some(5),
+            &[3, 4],
+        ),
+        // The header of slot 4 is good, so the proof does not need its entry.
+        (&[e1, e2, e3, e4, e5, e6], Some(4), None, &[4]),
+        (&[e1, e2, lost_3, e4, e5, e6], Some(4), Some(3), &[4]),
+    ] {
+        let mut state = replica_with_lost_slot_2(9, log);
+        if let Some(index) = damaged {
+            assert!(state.persisted.log.mark_faulty(index));
+            assert!(state.volatile.vol_log.mark_faulty(index));
+        }
+        for period in [1, 2, 3, 4, 8, 10, 64, 100, 1_000, 1 << 33] {
+            let mut asked = BTreeMap::new();
+            for tick in 1..=TICKS {
+                match slots_asked_for(&state, 20 + tick * period)[..] {
+                    [2] if first.is_none() && others.is_empty() => {}
+                    [index, 2] => *asked.entry(index).or_insert(0) += 1,
+                    ref slots => panic!("{slots:?} for {log:?}"),
+                }
+            }
+            let case = format!("a tick every {period}, first {first:?}: {asked:?}");
+            let wanted = first.iter().chain(others).copied();
+            assert!(
+                asked.keys().copied().eq(wanted.collect::<BTreeSet<_>>()),
+                "{case}"
+            );
+            assert!(
+                first.is_none_or(|index| asked[&index] > TICKS * 2 / 5),
+                "{case}"
+            );
+            assert!(
+                others.iter().all(|index| asked[index] > TICKS / 12),
+                "{case}"
+            );
+        }
+    }
+}
+
+/// The same in a full log window, where a search must stop at the last slot.
+#[test]
+fn ctrl_asks_for_damaged_slots_in_a_full_window() {
+    let mut log: Vec<EntryMeta> = Vec::new();
+    for index in 1..=MAX_LOG_WINDOW as u64 {
+        let parent_hash = log.last().map_or(0, |e| e.entry_hash);
+        log.push(make_entry(index, 1, parent_hash, 1, index));
+    }
+    let mut state = replica_with_lost_slot_2(9, &log);
+    for now in 21..40 {
+        assert_eq!(slots_asked_for(&state, now), [2]);
+    }
+    let last = MAX_LOG_WINDOW as u64;
+    assert!(state.persisted.log.mark_faulty(last) && state.volatile.vol_log.mark_faulty(last));
+    for now in 21..40 {
+        assert_eq!(slots_asked_for(&state, now), [last, 2]);
     }
 }
 
